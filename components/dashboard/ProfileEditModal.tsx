@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useKeyboardInset } from "@/components/dashboard/shell/useKeyboardInset";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Camera, Loader2, X, Link2, User, AlertTriangle } from "lucide-react";
@@ -33,7 +34,7 @@ interface Props {
 
 const LABEL = "text-[10px] uppercase font-mono tracking-widest text-white/40 px-1 font-bold";
 const INPUT =
-    "w-full p-4 rounded-2xl bg-black/40 border border-white/10 outline-none text-sm focus:border-[var(--accent)] transition-all";
+    "w-full min-h-12 p-4 rounded-2xl bg-black/40 border border-white/10 outline-none text-base md:text-sm focus:border-[var(--accent)] transition-all";
 
 export function ProfileEditModal({
     isOpen,
@@ -46,6 +47,7 @@ export function ProfileEditModal({
     onSave,
 }: Props) {
     const t = useTranslations("dashboard");
+    const keyboardInset = useKeyboardInset();
     const supabase = createClient();
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -84,7 +86,7 @@ export function ProfileEditModal({
     return (
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[500] flex items-end justify-center p-0 sm:items-center sm:p-4">
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -96,10 +98,11 @@ export function ProfileEditModal({
                         initial={{ opacity: 0, scale: 0.95, y: 30 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: 30 }}
-                        className="relative w-full max-w-md bg-[var(--surface)] border border-white/10 rounded-[2.5rem] shadow-2xl overflow-hidden z-[510] flex flex-col max-h-[90dvh]"
+                        className="dashboard-editor-sheet relative z-[510] flex w-full max-w-md flex-col overflow-hidden rounded-t-[2rem] border border-white/10 bg-[var(--surface)] shadow-2xl max-h-[100dvh] sm:max-h-[90dvh] sm:rounded-[2.5rem]"
+                        style={keyboardInset > 0 ? { marginBottom: keyboardInset, maxHeight: `calc(100dvh - ${keyboardInset}px)` } : undefined}
                     >
                         {/* Header (fixed) */}
-                        <div className="shrink-0 flex items-start justify-between px-8 pt-8 pb-5 border-b border-white/5">
+                        <div className="shrink-0 flex items-start justify-between px-5 pt-6 pb-5 border-b border-white/5 sm:px-8 sm:pt-8">
                             <div>
                                 <div className="section-label mb-1.5">
                                     // {t("page.identity")} {isSubSite ? t("page.subSiteParenthetical") : ""}
@@ -110,7 +113,7 @@ export function ProfileEditModal({
                             </div>
                             <button
                                 onClick={onClose}
-                                className="w-9 h-9 -mr-1 -mt-1 rounded-full bg-white/5 flex items-center justify-center hover:bg-white/10 transition-all text-white/40 hover:text-white"
+                                className="grid h-11 w-11 -mr-1 -mt-1 place-items-center rounded-full bg-white/5 text-white/40 transition-all hover:bg-white/10 hover:text-white"
                                 aria-label={t("page.cancel")}
                             >
                                 <X size={18} />
@@ -118,7 +121,7 @@ export function ProfileEditModal({
                         </div>
 
                         {/* Body (scrollable) */}
-                        <div className="flex-1 overflow-y-auto custom-scrollbar px-8 py-6 space-y-6">
+                        <div className="flex-1 overflow-y-auto custom-scrollbar px-5 py-6 space-y-6 sm:px-8">
                             {/* Avatar */}
                             <div className="flex flex-col items-center gap-3">
                                 <div className="relative">
@@ -255,7 +258,7 @@ export function ProfileEditModal({
                         </div>
 
                         {/* Footer (fixed) */}
-                        <div className="shrink-0 flex gap-4 px-8 py-5 border-t border-white/5 bg-black/20">
+                        <div className="shrink-0 flex gap-3 px-5 py-4 border-t border-white/5 bg-black/20 sm:px-8" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
                             <button
                                 onClick={onClose}
                                 className="flex-1 py-4 text-sm font-bold text-white/30 hover:text-white transition-colors"

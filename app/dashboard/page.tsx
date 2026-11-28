@@ -52,6 +52,7 @@ import { ScoreInfoModal } from "@/components/social/ScoreInfoModal";
 import { TestimonialNudgeToast } from "@/components/dashboard/TestimonialNudgeToast";
 import { UpgradeModal } from "@/components/dashboard/UpgradeModal";
 import { DashboardBar, MobileTabBar, type DashboardTab, type SaveState } from "@/components/dashboard/shell/DashboardBar";
+import { DashboardHome } from "@/components/dashboard/shell/DashboardHome";
 import { ProLine } from "@/components/dashboard/shell/ProLine";
 import { DesignPanel } from "@/components/dashboard/shell/DesignPanel";
 import { ScopeSelector } from "@/components/dashboard/shell/ScopeSelector";
@@ -117,6 +118,7 @@ export default function DashboardPage() {
   const [isShareProfileOpen, setIsShareProfileOpen] = useState(false);
   const [shareCelebrate, setShareCelebrate] = useState(false);
   const dashboardShareButtonRef = useRef<HTMLButtonElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const shareOpenerRef = useRef<HTMLButtonElement | null>(null);
   const [isClaimingTrial, setIsClaimingTrial] = useState(false);
   const [trialBannerDismissed, setTrialBannerDismissed] = useState(false);
@@ -480,23 +482,31 @@ export default function DashboardPage() {
 
   // Las pestañas viejas (?tab=home|board|projects|insights|more|domain|subsites|transfer
   // y ?scrollTo=referrals) siguen llegando desde mails, avisos y /referrals: cada una
-  // cae en su lugar nuevo.
+  // cae en su lugar nuevo. Sin ?tab=, en el celular se abre Inicio.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const legacy = params.get("tab");
     if (params.get("scrollTo") === "referrals") { setTab("settings"); setSettingsSection("referrals"); return; }
-    if (!legacy) return;
-    if (legacy === "insights" || legacy === "stats") setTab("stats");
-    else if (legacy === "projects") { setTab("profile"); setProfileView("projects"); }
-    else if (legacy === "more" || legacy === "settings") setTab("settings");
-    else if (legacy === "domain") { setTab("settings"); setSettingsSection("domain"); }
-    else if (legacy === "subsites") { setTab("settings"); setSettingsSection("subsites"); }
-    else setTab("profile");
+    if (legacy === "home") { setTab("home"); return; }
+    if (legacy === "insights" || legacy === "stats") { setTab("stats"); return; }
+    if (legacy === "projects") { setTab("profile"); setProfileView("projects"); return; }
+    if (legacy === "more" || legacy === "settings") { setTab("settings"); return; }
+    if (legacy === "domain") { setTab("settings"); setSettingsSection("domain"); return; }
+    if (legacy === "subsites") { setTab("settings"); setSettingsSection("subsites"); return; }
+    if (legacy) { setTab("profile"); return; }
+    if (window.matchMedia("(max-width: 767px)").matches) setTab("home");
+  }, []);
+
+  // En el teléfono el tablero de escritorio se aplasta a una columna y los
+  // controles tapan el bloque. La lista de orden es el editor usable.
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) setViewMode("mobile");
   }, []);
 
   const goTab = (next: DashboardTab) => {
     if (next !== "settings") setSettingsSection(null);
     setTab(next);
+    mainRef.current?.scrollTo({ top: 0 });
   };
 
   // Load the profile initially, then fetch only blocks when the scope changes.
@@ -1733,14 +1743,18 @@ export default function DashboardPage() {
     />
   );
 
+  const showDeviceToggle = profileView === "grid" && !(isLinksLayout && !selectedSubSiteId);
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[var(--bg)] font-display">
+    <div className="dashboard-touch flex h-screen flex-col overflow-hidden bg-[var(--bg)] font-display">
       <style dangerouslySetInnerHTML={{
         __html: `:root { --accent: ${profile.accentColor}; --accent-dim: ${profile.accentColor}1f; --btn-border: ${isDarkColor(profile.accentColor) ? 'rgba(255,255,255,0.15)' : 'transparent'}; --dashboard-radius: ${profile.borderRadius || '1.5rem'}; --radius-xl: ${profile.borderRadius || '1.5rem'}; }`
       }} />
-      <DiscoveryHeader currentUserId={profile?.id} username={profile?.username} />
+      <div className="hidden md:block">
+        <DiscoveryHeader currentUserId={profile?.id} username={profile?.username} />
+      </div>
 
-      <main className="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto pb-24 md:pb-0">
+      <main ref={mainRef} className="custom-scrollbar relative min-h-0 flex-1 overflow-x-clip overflow-y-auto pb-28 md:pb-0">
         <DashboardBar
           tab={tab}
           onTab={goTab}
@@ -1760,14 +1774,33 @@ export default function DashboardPage() {
           onOpenStats={() => goTab("stats")}
         />
 
-        <div className="mx-auto max-w-[1600px] px-4 pb-16 pt-6 md:px-8 md:pt-8 lg:px-10">
+        <div className="mx-auto max-w-[1600px] px-4 pb-16 pt-5 md:px-8 md:pt-8 lg:px-10">
+          {tab === "home" && (
+            <DashboardHome
+              profile={profile}
+              pulse={pulse}
+              visibleBlockCount={visibleBlocks.length}
+              onEdit={() => goTab("profile")}
+              onAddBlock={(type) => { goTab("profile"); void addBlock(type); }}
+              onEditProfile={() => setIsProfileModalOpen(true)}
+              onShare={openShare}
+              onUpgrade={() => setIsUpgradeModalOpen(true)}
+              onScoreInfo={(event) => {
+                scoreOpenerRef.current = event.currentTarget;
+                setIsScoreInfoOpen(true);
+              }}
+              onOpenStats={() => goTab("stats")}
+            />
+          )}
           {tab === "profile" && (
             <div className="flex gap-8">
               <div className="flex min-w-0 flex-1 flex-col gap-5">
-                {/* Lo que está pasando con tu perfil: visitas y tu lugar en el muro */}
-                <PulseStrip pulse={pulse} onOpenStats={() => goTab("stats")} />
+                {/* En el celular esto vive en Inicio. Acá queda para el escritorio. */}
+                <div className="hidden md:block">
+                  <PulseStrip pulse={pulse} onOpenStats={() => goTab("stats")} />
+                </div>
                 {/* Qué estás editando + cómo lo ves + agregar */}
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
                   <ScopeSelector
                     profile={profile}
                     isPro={isPro}
@@ -1776,39 +1809,42 @@ export default function DashboardPage() {
                     onCreate={() => setIsCreateSubSiteOpen(true)}
                     onUpgrade={() => setIsUpgradeModalOpen(true)}
                   />
-                  <div className="flex rounded-xl border border-white/10 bg-white/[0.03] p-1" role="group" aria-label={t("shell.viewLabel")}>
-                    {(["grid", "projects"] as const).map((view) => (
-                      <button
-                        key={view}
-                        type="button"
-                        aria-pressed={profileView === view}
-                        onClick={() => setProfileView(view)}
-                        className={`min-h-8 rounded-lg px-3 text-[12.5px] font-bold transition-colors ${profileView === view ? "bg-white/[0.08] text-white" : "text-white/45 hover:text-white"}`}
-                      >
-                        {view === "projects" ? t("shell.viewProjects") : isLinksLayout && !selectedSubSiteId ? t("shell.viewList") : t("shell.viewGrid")}
-                      </button>
-                    ))}
-                  </div>
-                  {profileView === "grid" && !(isLinksLayout && !selectedSubSiteId) && (
-                    <div className="flex rounded-xl border border-white/10 bg-white/[0.03] p-1" role="group" aria-label={t("page.viewToggleLabel")}>
-                      {(["desktop", "mobile"] as const).map((mode) => (
+                  <div className={`grid gap-2 md:contents ${showDeviceToggle ? "grid-cols-2" : "grid-cols-1"}`}>
+                    <div className="flex min-h-11 rounded-xl border border-white/10 bg-white/[0.03] p-1 md:min-h-0" role="group" aria-label={t("shell.viewLabel")}>
+                      {(["grid", "projects"] as const).map((view) => (
                         <button
-                          key={mode}
+                          key={view}
                           type="button"
-                          aria-pressed={viewMode === mode}
-                          onClick={() => setViewMode(mode)}
-                          className={`min-h-8 rounded-lg px-3 text-[12.5px] font-bold transition-colors ${viewMode === mode ? "bg-white/[0.08] text-white" : "text-white/45 hover:text-white"}`}
+                          aria-pressed={profileView === view}
+                          onClick={() => setProfileView(view)}
+                          className={`min-h-11 flex-1 rounded-lg px-3 text-[13px] font-bold transition-colors md:min-h-8 md:flex-none md:text-[12.5px] ${profileView === view ? "bg-white/[0.08] text-white" : "text-white/45 hover:text-white"}`}
                         >
-                          {mode === "desktop" ? t("page.viewDesktop") : t("page.viewMobile")}
+                          {view === "projects" ? t("shell.viewProjects") : isLinksLayout && !selectedSubSiteId ? t("shell.viewList") : t("shell.viewGrid")}
                         </button>
                       ))}
                     </div>
-                  )}
-                  <div className="flex-1" />
+                    {showDeviceToggle && (
+                      <div className="flex min-h-11 rounded-xl border border-white/10 bg-white/[0.03] p-1 md:min-h-0" role="group" aria-label={t("page.viewToggleLabel")}>
+                        {(["desktop", "mobile"] as const).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            aria-pressed={viewMode === mode}
+                            onClick={() => setViewMode(mode)}
+                            className={`min-h-11 flex-1 rounded-lg px-3 text-[13px] font-bold transition-colors md:min-h-8 md:flex-none md:text-[12.5px] ${viewMode === mode ? "bg-white/[0.08] text-white" : "text-white/45 hover:text-white"}`}
+                          >
+                            {mode === "desktop" ? t("page.viewDesktop") : t("page.viewMobile")}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="hidden flex-1 md:block" />
+                  <div className="flex gap-2 md:contents">
                   <button
                     type="button"
                     onClick={() => setIsDesignOpen(true)}
-                    className="flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold text-white/80 transition-colors hover:border-white/20 hover:text-white xl:hidden"
+                    className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold text-white/80 transition-colors hover:border-white/20 hover:text-white md:flex-none md:min-h-10 xl:hidden"
                   >
                     <Palette size={15} /> {t("shell.design")}
                   </button>
@@ -1823,6 +1859,7 @@ export default function DashboardPage() {
                     extraBlocksFromShare={profile.extraBlocksFromShare}
                     onShareUnlocked={(extraBlocks) => setProfile(prev => prev ? { ...prev, twitterShareUnlocked: true, extraBlocksFromShare: extraBlocks } : null)}
                   />
+                  </div>
                 </div>
 
                 {/* Boards (Pro): hasta 3 versiones del perfil, una publicada */}
@@ -1918,7 +1955,7 @@ export default function DashboardPage() {
 
                 {profileView === "grid" && !(isLinksLayout && !selectedSubSiteId) && (
                   <>
-                    <p className="text-[12.5px] text-white/35">{viewMode === "mobile" ? t("page.mobileHint") : t("page.boardHint")}</p>
+                    <p className="text-[13px] leading-relaxed text-white/50 md:text-[12.5px] md:text-white/35">{viewMode === "mobile" ? t("page.mobileHint") : t("page.boardHint")}</p>
 
                     {viewMode === "mobile" && (
                       <div className="flex flex-col items-start gap-6 lg:flex-row lg:gap-8">
@@ -1935,6 +1972,7 @@ export default function DashboardPage() {
                             typeLabels={BLOCK_TYPE_LABELS}
                             onDragEnd={handleMobileDragEnd}
                             sensors={sensors}
+                            onEdit={(block) => setEditingBlock(block)}
                             onViewChange={isPro ? handleViewChange : undefined}
                             onDeleteProject={(id) => setIsDeletingId(id)}
                           />
@@ -1947,7 +1985,7 @@ export default function DashboardPage() {
                             <p className="mt-4 text-[12px] font-medium text-white/40">{t("page.hiddenBlocksMobileNote", { count: hiddenBlocks.length })}</p>
                           )}
                         </div>
-                        <div className="flex w-full justify-center lg:w-auto lg:shrink-0">
+                        <div className="hidden w-full justify-center md:flex lg:w-auto lg:shrink-0">
                           <MobilePreviewFrame
                             path={profilePath}
                             reloadKey={lastSaved ? lastSaved.getTime() : 0}
@@ -1962,7 +2000,7 @@ export default function DashboardPage() {
                         <SortableContext items={visibleBlocks.map(b => b.id)} strategy={rectSortingStrategy}>
                           <div className="dashboard-board-grid huevsite-grid min-h-[560px] rounded-[calc(var(--dashboard-radius)+0.5rem)] border border-dashed border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.008))] p-3 sm:p-6 lg:p-8">
                             {visibleBlocks.length === 0 ? (
-                              <div className="col-span-full flex flex-col items-center justify-center py-40 text-center text-sm font-bold uppercase tracking-widest text-white/25">
+                              <div className="col-span-full flex flex-col items-center justify-center py-16 text-center text-sm font-bold uppercase tracking-widest text-white/25 md:py-40">
                                 <Plus className="mb-4 opacity-40" size={36} />
                                 {t("page.addFirstBlock")}
                               </div>
@@ -2087,7 +2125,7 @@ export default function DashboardPage() {
         </div>
       </main>
 
-      <MobileTabBar tab={tab} onTab={goTab} statsLocked={!canSeeInsights} accentColor={profile.accentColor} />
+      <MobileTabBar tab={tab} onTab={goTab} statsLocked={!canSeeInsights} accentColor={profile.accentColor} saveState={saveState} />
 
       {/* Diseño en pantallas chicas: cajón desde la derecha */}
       <AnimatePresence>
@@ -2104,7 +2142,7 @@ export default function DashboardPage() {
             >
               <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
                 <h2 className="text-[15px] font-extrabold tracking-tight text-white">{t("shell.design")}</h2>
-                <button type="button" onClick={() => setIsDesignOpen(false)} aria-label={t("shell.closeDesign")} className="grid h-9 w-9 place-items-center rounded-lg text-white/50 hover:bg-white/[0.06] hover:text-white">
+                <button type="button" onClick={() => setIsDesignOpen(false)} aria-label={t("shell.closeDesign")} className="grid h-11 w-11 place-items-center rounded-lg text-white/50 hover:bg-white/[0.06] hover:text-white">
                   <X size={16} />
                 </button>
               </div>

@@ -13,7 +13,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, EyeOff, Trash2 } from "lucide-react";
+import { GripVertical, EyeOff, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { BlockData } from "@/lib/profile-types";
 
@@ -26,6 +26,8 @@ interface Props {
   sensors: SensorDescriptor<SensorOptions>[];
   /** Solo se pasa con acceso Pro (mismo criterio que onHide): sin esto no hay selector. */
   onViewChange?: (id: string, view: ViewOption) => void;
+  /** Abre el editor del bloque. En el celular esta lista es el editor. */
+  onEdit?: (block: BlockData) => void;
   /** Borra un proyecto (el padre muestra el diálogo de confirmación). */
   onDeleteProject?: (id: string) => void;
 }
@@ -42,7 +44,7 @@ function blockTitle(b: BlockData): string {
   return String(x.title || x.name || x.project || x.label || x.username || "").trim();
 }
 
-function Row({ block, label, onViewChange, onDeleteProject }: { block: BlockData; label: string; onViewChange?: Props["onViewChange"]; onDeleteProject?: Props["onDeleteProject"] }) {
+function Row({ block, label, onViewChange, onEdit, onDeleteProject }: { block: BlockData; label: string; onViewChange?: Props["onViewChange"]; onEdit?: Props["onEdit"]; onDeleteProject?: Props["onDeleteProject"] }) {
   const t = useTranslations("dashboard");
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
   const title = blockTitle(block);
@@ -60,7 +62,7 @@ function Row({ block, label, onViewChange, onDeleteProject }: { block: BlockData
         {...attributes}
         {...listeners}
         aria-label={t("page.mobileDragHandle")}
-        className="shrink-0 touch-none cursor-grab active:cursor-grabbing text-white/40 hover:text-white p-1 -m-1"
+        className="grid min-h-11 min-w-11 shrink-0 touch-none cursor-grab place-items-center rounded-xl text-white/40 active:cursor-grabbing hover:text-white"
       >
         <GripVertical size={16} />
       </button>
@@ -76,6 +78,16 @@ function Row({ block, label, onViewChange, onDeleteProject }: { block: BlockData
           </p>
         )}
       </div>
+      {onEdit && (
+        <button
+          type="button"
+          onClick={() => onEdit(block)}
+          aria-label={t("sortableBlock.edit")}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/15 text-[var(--accent)]"
+        >
+          <Pencil size={16} />
+        </button>
+      )}
       {block.type === "project" && onDeleteProject && (
         <button
           type="button"
@@ -94,7 +106,7 @@ function Row({ block, label, onViewChange, onDeleteProject }: { block: BlockData
               type="button"
               aria-pressed={current === o.value}
               onClick={() => current !== o.value && onViewChange(block.id, o.value)}
-              className={`px-3 py-2 min-h-[40px] rounded-lg text-[10px] font-black uppercase tracking-wider border transition-all ${current === o.value ? "bg-white/15 border-white/30 text-white" : "border-white/10 text-white/45 hover:text-white hover:border-white/25"}`}
+              className={`min-h-11 flex-1 rounded-lg border px-3 py-2 text-[11px] font-bold transition-all ${current === o.value ? "bg-white/15 border-white/30 text-white" : "border-white/10 text-white/45 hover:text-white hover:border-white/25"}`}
             >
               {t(o.key)}
             </button>
@@ -106,14 +118,14 @@ function Row({ block, label, onViewChange, onDeleteProject }: { block: BlockData
 }
 
 /** Lista lateral reordenable (@dnd-kit) con el orden que ve un celular. */
-export function MobileOrderList({ blocks, typeLabels, onDragEnd, sensors, onViewChange, onDeleteProject }: Props) {
+export function MobileOrderList({ blocks, typeLabels, onDragEnd, sensors, onViewChange, onEdit, onDeleteProject }: Props) {
   const t = useTranslations("dashboard");
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
         <ol aria-label={t("page.mobileOrderListLabel")} className="flex flex-col gap-2">
           {blocks.map((b) => (
-            <Row key={b.id} block={b} label={typeLabels[b.type] || b.type} onViewChange={onViewChange} onDeleteProject={onDeleteProject} />
+            <Row key={b.id} block={b} label={typeLabels[b.type] || b.type} onViewChange={onViewChange} onEdit={onEdit} onDeleteProject={onDeleteProject} />
           ))}
         </ol>
       </SortableContext>

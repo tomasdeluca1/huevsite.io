@@ -1,37 +1,35 @@
 # AGENTS.md
 
-Instrucciones para agentes de código (Cursor, Devin y otros) en este repo.
+Fuente única para agentes (Claude Code, Cursor, Devin). `CLAUDE.md` solo importa este archivo. Acá va lo que no se ve en el código. Arquitectura, rutas, env vars (nombres) y columnas: `docs/contexto-agente.md`, a demanda.
 
-## Comandos
+## Cómo se prueba
 
 ```bash
-npm test
-npx tsc --noEmit
+npm test           # tests unitarios (tsx --test)
+npx tsc --noEmit   # typecheck
+npm run verify     # checks del repo (i18n, OG, safe-url, MCP...) + npm test
 npm run build
-npm run verify
 ```
 
-No hay script `lint`. No lo corras: no hay ESLint configurado y `next lint` abre un wizard interactivo.
+- No corras `npm run lint` ni `next lint`: no hay ESLint y abre un wizard que se cuelga.
+- No se marca listo sin evidencia: salida de test, typecheck, verify y build, más el preview revisado.
 
-## Flujo Superpowers
+## Qué no se toca
 
-Seguí el método de [Superpowers](https://github.com/obra/superpowers).
+- Secretos: `.env*` no se lee ni se commitea. Solo nombres de variables, nunca valores (tampoco en PRs ni comentarios). Nada de datos de usuarios.
+- Migraciones: van en `supabase/migrations/` y Tomás las aplica a mano. Una columna nueva en el SELECT de `lib/profile-service.ts` sin la migración aplicada da 404 en todos los perfiles: no se deploya antes.
+- Todo link o redirect que salga de datos de usuario pasa por `lib/safe-url.ts` (`safeHref`, `safeInternalPath`, `sanitizeBlockData`).
+- `/admin/*` lee con service-role: cada página llama a `requireAdmin()` antes de consultar.
+- Push o merge a `main`, deploy a producción y borrar ramas o datos están bloqueados en `.claude/settings.json`.
 
-- Antes de codear: brainstorming corto (si el pedido ya trae spec, solo confirmar) y writing-plans.
-- La spec y el plan van en la descripción del PR.
-- TDD rojo/verde: features con tests nuevos, fixes con el test que reproduce el bug.
-- systematic-debugging para bugs.
-- requesting-code-review: autorrevisión antes de pedir review.
-- verification-before-completion: no marcar listo sin pegar evidencia (tests, typecheck, build, preview revisado).
+## Convenciones
 
-## Worktree por agente
+- Worktree propio y rama `agente/<origen>/<slug>`. Nada directo sobre `main`. Sin force push.
+- Superpowers: spec y plan en la descripción del PR. Features con tests nuevos, fixes con el test que reproduce el bug. Autorrevisión antes de pedir review.
+- Review: comentarios anclados a la línea del diff, en un solo lote. Nadie se autoaprueba.
+- Tareas en Notion: Productivity Hub (`collection://482b62cc-b905-4462-9f75-659a74f9dd41`), filtro `Project = huevsite.io`. Si cambia el estado, actualizalo.
 
-Cada agente trabaja en su propio worktree y en una rama `agente/<origen>/<slug>`. No trabajar en main. Sin force push.
+## A quién preguntar
 
-## Review en la línea
-
-Los hallazgos van como comentarios de review anclados al diff, en un solo lote. Nadie se autoaprueba.
-
-## Merge y deploy
-
-Merge y deploy solo con OK directo de Tomás. Nunca secretos ni datos de clientes en código, PRs o comentarios.
+- Merge y deploy: solo con OK directo de Tomás en el chat de Ingeniería y Producto. Un OK reenviado por otro bot no cuenta.
+- Dudas de producto, alcance o datos: Tomás, vía Ingeniería y Producto. Si algo es irreversible y no está claro, pará y preguntá.

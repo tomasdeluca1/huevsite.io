@@ -1049,6 +1049,16 @@ nav {
   .dashboard-board-grid::before {
     background-size: 100% 110px, 100% 100%;
   }
+
+  /* 16px evita que iOS haga zoom al enfocar y tape el campo. */
+  .dashboard-touch input,
+  .dashboard-touch textarea,
+  .dashboard-touch select,
+  .dashboard-editor-sheet input,
+  .dashboard-editor-sheet textarea,
+  .dashboard-editor-sheet select {
+    font-size: 16px;
+  }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {

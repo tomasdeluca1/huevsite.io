@@ -76,7 +76,7 @@ export function SortableBlock({ id, block, children, onRemove, onEdit, onResize,
 
       {/* RESIZE CONTROLS (BOTTOM RIGHT) */}
       {onResize && (
-        <div className="absolute bottom-3 right-3 flex flex-col gap-1 z-[60] opacity-100 transition-all [@media(hover:hover)_and_(min-width:768px)]:opacity-0 [@media(hover:hover)_and_(min-width:768px)]:translate-y-1 [@media(hover:hover)_and_(min-width:768px)]:group-hover:opacity-100 [@media(hover:hover)_and_(min-width:768px)]:group-hover:translate-y-0 group-focus-within:opacity-100">
+        <div className="absolute bottom-3 right-3 z-[60] hidden flex-col gap-1 opacity-100 transition-all md:flex [@media(hover:hover)_and_(min-width:768px)]:opacity-0 [@media(hover:hover)_and_(min-width:768px)]:translate-y-1 [@media(hover:hover)_and_(min-width:768px)]:group-hover:opacity-100 [@media(hover:hover)_and_(min-width:768px)]:group-hover:translate-y-0 group-focus-within:opacity-100">
           <div className="flex items-center bg-[var(--surface)]/80 backdrop-blur-md border border-[var(--border-bright)] rounded-lg overflow-hidden shadow-lg">
             <button
               onClick={() => onResize(id, Math.max(1, block.col_span - 1), block.row_span)}

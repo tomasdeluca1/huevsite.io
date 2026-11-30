@@ -32,7 +32,7 @@ export function ColorPicker({ value, onChange, subscriptionTier = "free" }: Prop
             key={color}
             onClick={() => handlePreset(color)}
             title={color}
-            className="group relative w-8 h-8 shrink-0 rounded-lg border border-white/5 transition-all hover:scale-110 active:scale-95 shadow-lg overflow-hidden snap-center"
+            className="group relative h-11 w-11 shrink-0 rounded-xl border border-white/5 shadow-lg overflow-hidden snap-center transition-all hover:scale-110 active:scale-95 md:h-8 md:w-8 md:rounded-lg"
             style={{ backgroundColor: color }}
           >
             {displayed.toLowerCase() === color.toLowerCase() && (

@@ -41,14 +41,14 @@ export function ScopeSelector({ profile, isPro, selectedSubSiteId, onSelect, onC
     );
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative w-full md:w-auto">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t("scopeLabel")}
-        className="flex min-h-10 max-w-[260px] items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] py-1.5 pl-1.5 pr-3 transition-colors hover:border-white/20"
+        className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] py-1.5 pl-1.5 pr-3 transition-colors hover:border-white/20 md:min-h-10 md:w-auto md:max-w-[260px]"
       >
         <Avatar src={avatar} label={title} />
         <span className="truncate text-[13px] font-bold text-white">{title}</span>
@@ -67,7 +67,7 @@ export function ScopeSelector({ profile, isPro, selectedSubSiteId, onSelect, onC
                 role="option"
                 aria-selected={selected}
                 onClick={() => { setOpen(false); onSelect(item.id); }}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors ${selected ? "bg-white/[0.06]" : "hover:bg-white/[0.04]"}`}
+                className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors ${selected ? "bg-white/[0.06]" : "hover:bg-white/[0.04]"}`}
               >
                 {item.id ? (item.avatar ? <Avatar src={item.avatar} label={item.title} /> : <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/[0.06]"><Globe size={13} className="text-white/50" /></span>) : <Avatar src={item.avatar} label={item.title} />}
                 <span className="min-w-0 flex-1">

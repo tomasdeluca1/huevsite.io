@@ -49,12 +49,12 @@ export function ProLine({ profile, isPro, claiming, onClaim, onUpgrade, onOpenSt
           type="button"
           onClick={cta.onClick}
           disabled={cta.disabled}
-          className="shrink-0 text-[13px] font-extrabold text-white underline-offset-4 hover:underline disabled:opacity-50"
+          className="inline-flex min-h-11 shrink-0 items-center text-[13px] font-extrabold text-white underline-offset-4 hover:underline disabled:opacity-50"
         >
           {cta.label} →
         </button>
         {dismissable && (
-          <button type="button" onClick={() => setDismissed(true)} aria-label={t("dismiss")} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/35 hover:bg-white/5 hover:text-white">
+          <button type="button" onClick={() => setDismissed(true)} aria-label={t("dismiss")} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-white/35 hover:bg-white/5 hover:text-white">
             <X size={14} />
           </button>
         )}

@@ -108,7 +108,7 @@ export function BlockSelector({
     <button
       type="button"
       onClick={() => setIsOpen(!isOpen)}
-      className="flex min-h-10 items-center gap-2 rounded-xl px-4 text-[13px] font-extrabold"
+      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-extrabold md:min-h-10 md:w-auto"
       style={{ backgroundColor: accentColor, color: getContrastColor(accentColor) }}
     >
       <Plus size={16} strokeWidth={2.6} />
@@ -122,7 +122,7 @@ export function BlockSelector({
   ) : null;
 
   return (
-    <div className="relative">
+    <div className={`relative ${compact ? "w-full md:w-auto" : ""}`}>
       {trigger}
       {!compact && (<>
       <div className="flex items-center justify-between mb-2">

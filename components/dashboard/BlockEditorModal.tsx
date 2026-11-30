@@ -4,6 +4,7 @@ import { motion, AnimatePresence, Reorder } from "framer-motion";
 import { BlockData, EcosystemBlockData, getContrastColor } from "@/lib/profile-types";
 import { X, Save, Sparkles, Search, Github, GripVertical, RefreshCw, Loader2, ImageDown, Trash2 } from "lucide-react";
 import { useState, useEffect } from "react";
+import { useKeyboardInset } from "@/components/dashboard/shell/useKeyboardInset";
 import { createPortal } from "react-dom";
 import { ImageUpload } from "@/components/dashboard/ImageUpload";
 import { AvatarFramer } from "@/components/dashboard/AvatarFramer";
@@ -26,6 +27,7 @@ interface Props {
 
 export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDelete, accentColor = "#C8FF00" }: Props) {
   const t = useTranslations("dashboard");
+  const keyboardInset = useKeyboardInset();
   const [formData, setFormData] = useState<any>(block);
   const [isSaving, setIsSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -223,7 +225,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
                 onChange={(focus) => handleChange("avatarFocus", focus)}
               />
             )}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <div className="section-label !text-[9px] px-1">{t("blockEditor.hero.nameLabel")}</div>
                 <input
@@ -280,7 +282,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
                 </span>
               </label>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <div className="section-label !text-[9px] px-1">{t("blockEditor.hero.statusLabel")}</div>
                 <input
@@ -450,7 +452,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
               )}
             </div>
             {block.type === "project" && (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <div className="section-label !text-[9px] px-1">{t("blockEditor.project.statusLabel")}</div>
                   <select
@@ -812,7 +814,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
               {formData.showAdvanced && (
                 <div className="p-5 bg-white/5 border border-white/10 rounded-2xl space-y-4">
                   <div className="text-xs font-bold text-white mb-2">{t("blockEditor.github.advancedMetrics")}</div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1">
                       <div className="text-[8px] text-[var(--text-muted)] uppercase font-mono">{t("blockEditor.github.commits12mo")}</div>
                       <div className="font-black text-2xl tracking-tighter text-white">{formData.stats?.commitsThisYear ?? formData.stats?.totalCommits ?? 0}</div>
@@ -945,7 +947,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
                 placeholder="AWS Certified Solutions Architect"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <div className="section-label !text-[9px] px-1">{t("blockEditor.certification.issuerLabel")}</div>
                 <input
@@ -1145,7 +1147,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
           <div className="section-label !text-[10px] tracking-[0.2em] font-black">{t("blockEditor.size.gridConfig")}</div>
         </div>
 
-        <div className={`grid ${isHero ? 'grid-cols-1' : 'grid-cols-2'} gap-4`}>
+        <div className={`grid grid-cols-1 gap-4 ${isHero ? "" : "sm:grid-cols-2"}`}>
           <div className="space-y-3">
             <label className="text-[10px] text-[var(--text-dim)] font-black uppercase tracking-widest px-1 block opacity-70">
               {t("blockEditor.size.widthLabel")}
@@ -1231,7 +1233,8 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: "100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="relative w-full md:max-w-lg bg-[var(--surface)] border-t md:border border-[var(--border)] rounded-t-3xl md:rounded-3xl overflow-hidden z-10 shadow-2xl flex flex-col max-h-[90vh] pt-4 md:pt-0"
+            className="dashboard-editor-sheet relative z-10 flex w-full max-h-[100dvh] flex-col overflow-hidden rounded-t-3xl border-t border-[var(--border)] bg-[var(--surface)] pt-4 shadow-2xl md:max-h-[90vh] md:max-w-lg md:rounded-3xl md:border md:pt-0"
+            style={keyboardInset > 0 ? { marginBottom: keyboardInset, maxHeight: `calc(100dvh - ${keyboardInset}px)` } : undefined}
           >
             <div className="w-12 h-1.5 bg-[var(--border-bright)] rounded-full mx-auto md:hidden mb-2 shrink-0" />
             <div className="flex items-center justify-between p-4 md:p-6 border-b border-[var(--border)] shrink-0">
@@ -1239,7 +1242,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
                 <h3 className="text-xl font-bold">{t("blockEditor.modalTitle")}</h3>
                 <p className="text-sm text-[var(--text-dim)] font-mono mt-1 uppercase tracking-widest hidden md:block">{t("blockEditor.typeLabel")} {block.type}</p>
               </div>
-              <button onClick={onClose} disabled={isSaving} className="p-2 hover:bg-[var(--surface2)] rounded-full transition-colors hidden md:block">
+              <button onClick={onClose} disabled={isSaving} aria-label={t("blockEditor.cancel")} className="grid min-h-11 min-w-11 place-items-center rounded-full transition-colors hover:bg-[var(--surface2)]">
                 <X size={20} className="text-[var(--text-muted)]" />
               </button>
             </div>

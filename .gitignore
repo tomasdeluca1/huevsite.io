@@ -49,4 +49,5 @@ next-env.d.ts
 /postulacion-comunidad
 
 # Claude Code local (worktrees, local settings)
-.claude/
+.claude/*
+!.claude/settings.json

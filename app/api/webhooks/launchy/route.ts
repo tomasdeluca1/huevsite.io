@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
+import { createHash, timingSafeEqual } from "crypto";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+
+function secretMatches(received: string | null, expected: string | undefined): boolean {
+  if (!expected || !received) return false;
+  const a = createHash("sha256").update(received).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
+}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,8 +16,7 @@ export const dynamic = "force-dynamic";
 // block identified by `ref` (= the huevsite block id). Authenticated by a
 // shared secret (x-launchy-secret === LAUNCHY_WEBHOOK_SECRET).
 export async function POST(req: Request) {
-  const secret = req.headers.get("x-launchy-secret");
-  if (!process.env.LAUNCHY_WEBHOOK_SECRET || secret !== process.env.LAUNCHY_WEBHOOK_SECRET) {
+  if (!secretMatches(req.headers.get("x-launchy-secret"), process.env.LAUNCHY_WEBHOOK_SECRET)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 

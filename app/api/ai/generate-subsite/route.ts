@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { safeFetch } from "@/lib/safe-fetch";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { hasProAccess } from "@/lib/pro-access";
@@ -58,11 +59,12 @@ async function resolveFaviconUrl(url: string, pageHtml?: string) {
 
   for (const candidate of Array.from(candidates)) {
     try {
-      const response = await fetch(candidate, {
-        method: "GET",
+      const response = await safeFetch(candidate, {
         headers: {
           "User-Agent": "Mozilla/5.0 huevsite favicon fetcher",
         },
+        timeoutMs: 8000,
+        maxBytes: 1_000_000,
       });
 
       if (!response.ok) continue;
@@ -70,7 +72,7 @@ async function resolveFaviconUrl(url: string, pageHtml?: string) {
       const contentType = response.headers.get("content-type") || "";
       if (!contentType.startsWith("image/")) continue;
 
-      const bytes = await response.arrayBuffer();
+      const bytes = response.arrayBuffer();
       if (bytes.byteLength === 0) continue;
 
       return {

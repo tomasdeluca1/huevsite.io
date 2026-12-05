@@ -22,6 +22,7 @@ import {
 } from "@/lib/linktree-import";
 import { scoreService } from "@/lib/score-service";
 import { launchChromiumBrowser } from "@/lib/server/playwright";
+import { newGuardedBrowserContext } from "@/lib/server/browser-egress";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -41,11 +42,13 @@ async function scrapeLinktree(url: string) {
   const browser = await launchChromiumBrowser();
 
   try {
-    const page = await browser.newPage({
+    const context = await newGuardedBrowserContext(browser, {
       viewport: { width: 1440, height: 1800 },
       userAgent:
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
     });
+
+    const page = await context.newPage();
 
     await page.goto(url, {
       waitUntil: "domcontentloaded",
@@ -53,6 +56,11 @@ async function scrapeLinktree(url: string) {
     });
 
     await page.waitForTimeout(1800);
+
+    // Un redirect no puede sacar el scraping de Linktree/Bio Site.
+    if (!isAllowedLinktreeHost(new URL(page.url()).hostname)) {
+      throw new Error("linktree_redirected_off_host");
+    }
 
     const imported = await page.evaluate(() => {
       const normalizeText = (value?: string | null) =>

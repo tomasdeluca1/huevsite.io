@@ -126,17 +126,20 @@ export async function POST(req: NextRequest) {
          // Tier changed → recompute the builder score.
          await recomputeScoreSafe(userId);
 
-         if (eventName === "subscription_created") {
-            await recordLemonPurchase(supabase, {
-               userId,
-               eventName,
-               lemonId: subscriptionId,
-               status,
-               customData,
-            });
-         }
+         // Lemon reintenta los webhooks: el registro (event_name, lemon_id) es único y
+         // decide si es la primera entrega, para no repetir actividad, referral ni tweet.
+         const firstDelivery =
+            eventName === "subscription_created"
+               ? await recordLemonPurchase(supabase, {
+                    userId,
+                    eventName,
+                    lemonId: subscriptionId,
+                    status,
+                    customData,
+                 })
+               : false;
 
-         if (eventName === "subscription_created" && isPro) {
+         if (eventName === "subscription_created" && isPro && firstDelivery !== false) {
             await supabase.from("activities").insert({
                user_id: userId,
                type: "pro_upgrade",
@@ -356,17 +359,7 @@ export async function POST(req: NextRequest) {
          // Granted lifetime Pro → recompute the builder score.
          await recomputeScoreSafe(userId);
 
-         try {
-            await supabase.from("activities").insert({
-               user_id: userId,
-               type: "pro_upgrade",
-               data: { event: eventName, lifetime: true, order_id: orderId, variant_id: orderVariant },
-            });
-         } catch (e) {
-            console.error("order_created: activity insert (non-fatal):", e);
-         }
-
-         await recordLemonPurchase(supabase, {
+         const firstDelivery = await recordLemonPurchase(supabase, {
             userId,
             eventName,
             lemonId: orderId,
@@ -374,6 +367,18 @@ export async function POST(req: NextRequest) {
             status: "paid",
             customData,
          });
+
+         if (firstDelivery !== false) {
+            try {
+               await supabase.from("activities").insert({
+                  user_id: userId,
+                  type: "pro_upgrade",
+                  data: { event: eventName, lifetime: true, order_id: orderId, variant_id: orderVariant },
+               });
+            } catch (e) {
+               console.error("order_created: activity insert (non-fatal):", e);
+            }
+         }
       }
       // Full or partial refund of a Founder order. Drops lifetime. Pro stays
       // only when a separate subscription is active or on trial right now.

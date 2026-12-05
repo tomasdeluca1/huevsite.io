@@ -14,11 +14,11 @@ ON CONFLICT (id) DO NOTHING;
 CREATE POLICY "Imágenes públicas son visibles para todos" ON storage.objects
   FOR SELECT USING (bucket_id = 'assets');
 
--- Solo usuarios autenticados pueden subir imágenes
+-- Usuarios autenticados solo suben dentro de su carpeta (<auth.uid()>/...)
 CREATE POLICY "Usuarios autenticados pueden subir imágenes" ON storage.objects
-  FOR INSERT WITH CHECK (
-    bucket_id = 'assets' AND 
-    auth.role() = 'authenticated'
+  FOR INSERT TO authenticated WITH CHECK (
+    bucket_id = 'assets' AND
+    (storage.foldername(name))[1] = auth.uid()::text
   );
 
 -- Usuarios pueden actualizar sus propias imágenes

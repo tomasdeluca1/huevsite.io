@@ -198,17 +198,22 @@ function requestOnce(
           if (value === undefined) continue;
           for (const item of Array.isArray(value) ? value : [value]) headers.append(key, item);
         }
-        // Pedimos identity, pero hay servidores que comprimen igual.
-        const encoding = (headers.get("content-encoding") || "").trim().toLowerCase();
+        const status = res.statusCode || 0;
+        // Pedimos identity, pero hay servidores que comprimen igual. HEAD, 204 y 304 no
+        // traen cuerpo, y el flush tolerante evita fallar con cuerpos vacíos (p. ej. 3xx).
+        const hasBody = options.method.toUpperCase() !== "HEAD" && status !== 204 && status !== 304;
+        const encoding = hasBody ? (headers.get("content-encoding") || "").trim().toLowerCase() : "";
+        const flush = { finishFlush: zlib.constants.Z_SYNC_FLUSH };
         let stream: Readable = res;
-        if (encoding === "gzip" || encoding === "x-gzip") stream = res.pipe(zlib.createGunzip());
-        else if (encoding === "deflate") stream = res.pipe(zlib.createInflate());
-        else if (encoding === "br") stream = res.pipe(zlib.createBrotliDecompress());
+        if (encoding === "gzip" || encoding === "x-gzip") stream = res.pipe(zlib.createGunzip(flush));
+        else if (encoding === "deflate") stream = res.pipe(zlib.createInflate(flush));
+        else if (encoding === "br") {
+          stream = res.pipe(zlib.createBrotliDecompress({ finishFlush: zlib.constants.BROTLI_OPERATION_FLUSH }));
+        }
         if (stream !== res) {
           headers.delete("content-encoding");
           headers.delete("content-length");
         }
-        const status = res.statusCode || 0;
         const chunks: Buffer[] = [];
         let size = 0;
         let done = false;

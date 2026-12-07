@@ -67,7 +67,7 @@ async function resolveFaviconUrl(url: string, pageHtml?: string) {
         maxBytes: 1_000_000,
       });
 
-      if (!response.ok) continue;
+      if (!response.ok || response.truncated) continue;
 
       const contentType = response.headers.get("content-type") || "";
       if (!contentType.startsWith("image/")) continue;

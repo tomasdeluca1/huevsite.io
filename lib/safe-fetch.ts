@@ -200,16 +200,17 @@ function requestOnce(
         }
         const status = res.statusCode || 0;
         // Pedimos identity, pero hay servidores que comprimen igual. HEAD, 204 y 304 no
-        // traen cuerpo, y el flush tolerante evita fallar con cuerpos vacíos (p. ej. 3xx).
+        // traen cuerpo. El decodificador es estricto: un cuerpo comprimido incompleto falla.
         const hasBody = options.method.toUpperCase() !== "HEAD" && status !== 204 && status !== 304;
         const encoding = hasBody ? (headers.get("content-encoding") || "").trim().toLowerCase() : "";
-        const flush = { finishFlush: zlib.constants.Z_SYNC_FLUSH };
+        let rawBytes = 0;
+        res.on("data", (chunk: Buffer) => {
+          rawBytes += chunk.length;
+        });
         let stream: Readable = res;
-        if (encoding === "gzip" || encoding === "x-gzip") stream = res.pipe(zlib.createGunzip(flush));
-        else if (encoding === "deflate") stream = res.pipe(zlib.createInflate(flush));
-        else if (encoding === "br") {
-          stream = res.pipe(zlib.createBrotliDecompress({ finishFlush: zlib.constants.BROTLI_OPERATION_FLUSH }));
-        }
+        if (encoding === "gzip" || encoding === "x-gzip") stream = res.pipe(zlib.createGunzip());
+        else if (encoding === "deflate") stream = res.pipe(zlib.createInflate());
+        else if (encoding === "br") stream = res.pipe(zlib.createBrotliDecompress());
         if (stream !== res) {
           headers.delete("content-encoding");
           headers.delete("content-length");
@@ -236,7 +237,11 @@ function requestOnce(
           resolve({ status, headers, body: Buffer.concat(chunks), truncated: false });
         });
         stream.on("error", (err) => {
-          if (!done) reject(err);
+          if (done) return;
+          done = true;
+          // Un cuerpo vacío con Content-Encoding (p. ej. un 3xx) no es un error.
+          if (stream !== res && rawBytes === 0) resolve({ status, headers, body: Buffer.alloc(0), truncated: false });
+          else reject(err);
         });
         res.on("error", (err) => {
           if (!done) reject(err);

@@ -6,6 +6,8 @@ import dns from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
+import zlib from "node:zlib";
+import type { Readable } from "node:stream";
 import type { LookupFunction } from "node:net";
 
 const ALLOWED_PORTS = new Set(["", "80", "443", "8080", "8443"]);
@@ -160,6 +162,8 @@ export type SafeFetchResult = {
   url: string;
   headers: Headers;
   body: Buffer;
+  /** true si el cuerpo se cortó en `maxBytes`. */
+  truncated: boolean;
   text(): string;
   arrayBuffer(): ArrayBuffer;
 };
@@ -177,7 +181,7 @@ function requestOnce(
   url: URL,
   addresses: Array<{ address: string; family: number }>,
   options: Required<Pick<SafeFetchOptions, "method" | "maxBytes">> & { headers: Record<string, string>; signal: AbortSignal }
-): Promise<{ status: number; headers: Headers; body: Buffer }> {
+): Promise<{ status: number; headers: Headers; body: Buffer; truncated: boolean }> {
   const client = url.protocol === "https:" ? https : http;
   return new Promise((resolve, reject) => {
     const req = client.request(
@@ -194,21 +198,44 @@ function requestOnce(
           if (value === undefined) continue;
           for (const item of Array.isArray(value) ? value : [value]) headers.append(key, item);
         }
+        // Pedimos identity, pero hay servidores que comprimen igual.
+        const encoding = (headers.get("content-encoding") || "").trim().toLowerCase();
+        let stream: Readable = res;
+        if (encoding === "gzip" || encoding === "x-gzip") stream = res.pipe(zlib.createGunzip());
+        else if (encoding === "deflate") stream = res.pipe(zlib.createInflate());
+        else if (encoding === "br") stream = res.pipe(zlib.createBrotliDecompress());
+        if (stream !== res) {
+          headers.delete("content-encoding");
+          headers.delete("content-length");
+        }
+        const status = res.statusCode || 0;
         const chunks: Buffer[] = [];
         let size = 0;
-        res.on("data", (chunk: Buffer) => {
+        let done = false;
+        stream.on("data", (chunk: Buffer) => {
+          if (done) return;
           size += chunk.length;
           if (size > options.maxBytes) {
             const keep = options.maxBytes - (size - chunk.length);
             if (keep > 0) chunks.push(chunk.subarray(0, keep));
+            done = true;
             res.destroy();
-            resolve({ status: res.statusCode || 0, headers, body: Buffer.concat(chunks) });
+            resolve({ status, headers, body: Buffer.concat(chunks), truncated: true });
             return;
           }
           chunks.push(chunk);
         });
-        res.on("end", () => resolve({ status: res.statusCode || 0, headers, body: Buffer.concat(chunks) }));
-        res.on("error", reject);
+        stream.on("end", () => {
+          if (done) return;
+          done = true;
+          resolve({ status, headers, body: Buffer.concat(chunks), truncated: false });
+        });
+        stream.on("error", (err) => {
+          if (!done) reject(err);
+        });
+        res.on("error", (err) => {
+          if (!done) reject(err);
+        });
       }
     );
     req.on("error", reject);
@@ -243,6 +270,7 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
       url: url.toString(),
       headers: res.headers,
       body,
+      truncated: res.truncated,
       text: () => body.toString("utf8"),
       arrayBuffer: () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer,
     };

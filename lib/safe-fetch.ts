@@ -199,9 +199,10 @@ function requestOnce(
           for (const item of Array.isArray(value) ? value : [value]) headers.append(key, item);
         }
         const status = res.statusCode || 0;
-        // Pedimos identity, pero hay servidores que comprimen igual. HEAD, 204 y 304 no
-        // traen cuerpo. El decodificador es estricto: un cuerpo comprimido incompleto falla.
-        const hasBody = options.method.toUpperCase() !== "HEAD" && status !== 204 && status !== 304;
+        // Pedimos identity, pero hay servidores que comprimen igual. HEAD, 204 y los 3xx
+        // (redirects que se siguen, 304) no se decodifican. Para el resto el decodificador
+        // es estricto: un cuerpo comprimido incompleto falla.
+        const hasBody = options.method.toUpperCase() !== "HEAD" && status !== 204 && (status < 300 || status >= 400);
         const encoding = hasBody ? (headers.get("content-encoding") || "").trim().toLowerCase() : "";
         let rawBytes = 0;
         res.on("data", (chunk: Buffer) => {

@@ -1,22 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { pickMetaContent, pickLinkHref, pickTitleTag, resolveAssetUrl } from "@/lib/og-meta";
+import { assertPublicHttpUrl, safeFetch } from "@/lib/safe-fetch";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-// Block obvious internal/loopback/link-local hosts to limit SSRF. Not airtight
-// (no DNS resolution), but rejects the easy cases for an authed convenience endpoint.
-function isBlockedHost(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return true;
-  if (h === "0.0.0.0" || h === "::1" || h === "[::1]") return true;
-  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h)) return true;
-  if (/^169\.254\./.test(h)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
-  if (h === "169.254.169.254" || h === "metadata.google.internal") return true;
-  return false;
-}
 
 export async function POST(req: Request) {
   const supabase = await createClient();
@@ -43,7 +31,9 @@ export async function POST(req: Request) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return NextResponse.json({ error: "invalid_url" }, { status: 400 });
   }
-  if (isBlockedHost(parsed.hostname)) {
+  try {
+    assertPublicHttpUrl(parsed);
+  } catch {
     return NextResponse.json({ error: "blocked_host" }, { status: 400 });
   }
 
@@ -57,19 +47,20 @@ export async function POST(req: Request) {
   // resuelven contra ella, no contra la URL que escribió el usuario.
   let finalUrl = parsed.toString();
   try {
-    const res = await fetch(parsed.toString(), {
+    // Cada redirect se revalida: un sitio público no puede rebotar a una IP interna.
+    const res = await safeFetch(parsed, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (compatible; huevsite/1.0; +https://huevsite.io) AppleWebKit/537.36",
         Accept: "text/html,application/xhtml+xml",
       },
-      redirect: "follow",
-      signal: AbortSignal.timeout(8000),
+      timeoutMs: 8000,
+      maxBytes: 500_000,
     });
     if (res.ok) {
       reachable = true;
       finalUrl = res.url || finalUrl;
-      html = (await res.text()).slice(0, 500_000);
+      html = res.text();
     }
   } catch {
     // ignore — fall through with empty html

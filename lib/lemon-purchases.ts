@@ -39,11 +39,13 @@ export async function recordLemonPurchase(
     status?: string | null;
     customData?: Record<string, unknown> | null;
   }
-): Promise<void> {
-  if (!input.lemonId) return;
+): Promise<boolean | null> {
+  // true: primera vez que vemos este evento; false: ya estaba (reintento de Lemon);
+  // null: no se pudo saber. Los efectos de una sola vez (tweet, referral) solo corren con true o null.
+  if (!input.lemonId) return null;
   const attr = attributionFromCustomData(input.customData);
   try {
-    const { error } = await supabase.from("lemon_purchases").upsert(
+    const { data, error } = await supabase.from("lemon_purchases").upsert(
       {
         user_id: input.userId,
         event_name: input.eventName,
@@ -58,10 +60,15 @@ export async function recordLemonPurchase(
         updated_at: new Date().toISOString(),
       },
       { onConflict: "event_name,lemon_id", ignoreDuplicates: true }
-    );
-    if (error) console.error("[lemon_purchases] upsert:", error.message);
+    ).select("lemon_id");
+    if (error) {
+      console.error("[lemon_purchases] upsert:", error.message);
+      return null;
+    }
+    return Array.isArray(data) ? data.length > 0 : null;
   } catch (e) {
     console.error("[lemon_purchases] upsert failed:", e);
+    return null;
   }
 }
 

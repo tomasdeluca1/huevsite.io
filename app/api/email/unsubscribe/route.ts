@@ -1,7 +1,7 @@
 import { BRAND } from "@/lib/brand";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { unsubscribeFromBeehiiv } from "@/lib/beehiiv";
+import { unsubscribeFromResendNewsletter } from "@/lib/resend-newsletter";
 import { identityFromParts, verifyUnsubscribe } from "@/lib/email-unsubscribe";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ async function readIdentity(request: NextRequest): Promise<{ userId: string; sig
   return identityFromParts({ token, userId, sig });
 }
 
-async function syncBeehiiv(supabase: any, userId: string) {
+async function syncResendNewsletter(supabase: any, userId: string) {
   try {
     let email: string | null = null;
     const { data: profile } = await supabase.from("profiles").select("email").eq("id", userId).maybeSingle();
@@ -44,15 +44,15 @@ async function syncBeehiiv(supabase: any, userId: string) {
       email = data?.user?.email || null;
     }
     if (!email) {
-      console.warn("[unsubscribe] no email on file, beehiiv sync skipped");
+      console.warn("[unsubscribe] no email on file, resend sync skipped");
       return;
     }
-    const result = await unsubscribeFromBeehiiv(email);
+    const result = await unsubscribeFromResendNewsletter(email);
     if (!result.ok) {
-      console.warn("[unsubscribe] beehiiv:", result.error);
+      console.warn("[unsubscribe] resend:", result.error);
     }
   } catch (err) {
-    console.error("[unsubscribe] beehiiv threw:", err);
+    console.error("[unsubscribe] resend threw:", err);
   }
 }
 
@@ -86,7 +86,7 @@ async function handleUnsubscribe(request: NextRequest) {
       console.warn("[unsubscribe] newsletter flag:", newsError.message);
     }
 
-    await syncBeehiiv(supabase, identity.userId);
+    await syncResendNewsletter(supabase, identity.userId);
   } catch (e) {
     console.error("[unsubscribe] error:", e);
     return htmlPage("Ups", "No pudimos procesar la baja ahora mismo. Reintentá en un momento.", 500);

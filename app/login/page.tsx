@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Logo } from "@/components/brand/Logo";
+import { NEWSLETTER_OPT_IN_PARAM, NEWSLETTER_OPT_IN_VALUE } from "@/lib/newsletter-consent";
 
 function LoginContent() {
   const t = useTranslations("login");
@@ -18,6 +19,7 @@ function LoginContent() {
   const [sent, setSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pendingClaim, setPendingClaim] = useState<string | null>(null);
+  const [newsletterOptIn, setNewsletterOptIn] = useState(false);
 
   const refParam = searchParams.get("ref");
   const nextParam = searchParams.get("next") ?? (refParam ? `/onboarding?ref=${refParam}` : null);
@@ -40,18 +42,22 @@ function LoginContent() {
     }
   }, [searchParams]);
 
+  const authCallbackUrl = () => {
+    const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
+    if (nextParam) callbackUrl.searchParams.set("next", nextParam);
+    if (newsletterOptIn) callbackUrl.searchParams.set(NEWSLETTER_OPT_IN_PARAM, NEWSLETTER_OPT_IN_VALUE);
+    return callbackUrl.toString();
+  };
+
   const handleGitHubLogin = async () => {
     setIsLoading(true);
     setErrorMsg(null);
-    const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
-    if (nextParam) {
-      callbackUrl.searchParams.set("next", nextParam);
-    }
+    const callbackUrl = authCallbackUrl();
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "github",
       options: {
-        redirectTo: callbackUrl.toString(),
+        redirectTo: callbackUrl,
         queryParams: {
           prompt: 'select_account',
         },
@@ -67,15 +73,10 @@ function LoginContent() {
     e.preventDefault();
     setIsLoading(true);
     setErrorMsg(null);
-    const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
-    if (nextParam) {
-      callbackUrl.searchParams.set("next", nextParam);
-    }
-
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: callbackUrl.toString(),
+        emailRedirectTo: authCallbackUrl(),
       },
     });
     if (error) {
@@ -123,6 +124,29 @@ function LoginContent() {
           </div>
 
           <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-white/[0.02] px-4 py-3 text-left">
+              <input
+                id="newsletter-opt-in"
+                type="checkbox"
+                checked={newsletterOptIn}
+                onChange={(e) => setNewsletterOptIn(e.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+              />
+              <div className="text-[13px] leading-relaxed text-[var(--text-dim)]">
+                <label htmlFor="newsletter-opt-in" className="cursor-pointer">
+                  {t("newsletterOptIn")}
+                </label>{" "}
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-4 hover:text-white"
+                >
+                  {t("newsletterPrivacy")}
+                </Link>
+              </div>
+            </div>
+
             {errorMsg && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}

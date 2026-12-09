@@ -7,7 +7,7 @@ import { scoreService } from '@/lib/score-service'
 import { vercelService } from '@/lib/vercel-service'
 import { hasProAccess } from '@/lib/pro-access'
 import { rateLimit, getIdentifier } from '@/lib/rate-limit'
-import { subscribeToBeehiiv, unsubscribeFromBeehiiv } from '@/lib/beehiiv'
+import { subscribeToResendNewsletter, unsubscribeFromResendNewsletter } from '@/lib/resend-newsletter'
 
 const profileUpdateLimiter = rateLimit({ interval: 60_000, uniqueTokenPerInterval: 500 })
 
@@ -321,19 +321,30 @@ export async function PATCH(request: NextRequest) {
       await syncMainHeroAvatar(supabase, user.id, updateData.image || null)
     }
 
-    // Sync the newsletter flag to beehiiv when it flips. Fire-and-forget:
-    // the profile patch must succeed even if beehiiv is unreachable.
+    // El toggle del dashboard es consentimiento explícito. Resend no puede
+    // hacer fallar el guardado del perfil.
     if (updateData.newsletter_subscribed !== undefined && user.email) {
-      if (updateData.newsletter_subscribed) {
-        subscribeToBeehiiv({
-          email: user.email,
-          utmSource: 'huevsite-io',
-          utmCampaign: 'dashboard-opt-in',
-        }).catch((err) => console.error('// beehiiv subscribe (dashboard):', err))
-      } else {
-        unsubscribeFromBeehiiv(user.email).catch((err) =>
-          console.error('// beehiiv unsubscribe (dashboard):', err)
-        )
+      const subscribed = updateData.newsletter_subscribed === true
+      try {
+        if (subscribed) {
+          const { error: consentError } = await supabase
+            .from('profiles')
+            .update({ newsletter_consent_at: new Date().toISOString() })
+            .eq('id', user.id)
+          if (consentError) {
+            console.warn('newsletter_consent_at skipped:', consentError.message)
+          }
+          const sync = await subscribeToResendNewsletter({
+            email: user.email,
+            name: profile?.name || null,
+          })
+          if (!sync.ok) console.error('// resend newsletter subscribe:', sync.error)
+        } else {
+          const sync = await unsubscribeFromResendNewsletter(user.email)
+          if (!sync.ok) console.error('// resend newsletter unsubscribe:', sync.error)
+        }
+      } catch (err) {
+        console.error('// resend newsletter:', err)
       }
     }
 

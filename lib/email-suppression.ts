@@ -1,5 +1,5 @@
 import { findUserIdByEmail } from "./find-user-by-email";
-import { unsubscribeFromBeehiiv } from "./beehiiv";
+import { unsubscribeFromResendNewsletter } from "./resend-newsletter";
 import type { SuppressionReason } from "./resend-webhook";
 
 type SupabaseLike = {
@@ -49,7 +49,7 @@ export async function listSuppressedEmails(supabase: SupabaseLike): Promise<Set<
 /**
  * Remember a bad address and, when we can resolve the user, opt them out of
  * community mail. A complaint is not downgraded to a later bounce.
- * Beehiiv is best-effort: a missing key or a Beehiiv error is logged only.
+ * Resend is best-effort: a missing key or a Resend error is logged only.
  */
 export async function recordEmailSuppression(
   supabase: SupabaseLike,
@@ -95,11 +95,11 @@ export async function recordEmailSuppression(
   }
 
   try {
-    const result = await unsubscribeFromBeehiiv(normalized);
+    const result = await unsubscribeFromResendNewsletter(normalized);
     if (!result.ok) {
-      console.warn("[email-suppression] beehiiv:", result.error);
+      console.warn("[email-suppression] resend:", result.error);
     }
   } catch (err) {
-    console.error("[email-suppression] beehiiv threw:", err);
+    console.error("[email-suppression] resend threw:", err);
   }
 }

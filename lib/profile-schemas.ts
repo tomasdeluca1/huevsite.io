@@ -49,7 +49,7 @@ export const profilePatchSchema = z.object({
 });
 
 // Fields an agent may change. Username, email, custom domain, newsletter and
-// board publishing stay in the dashboard: those paths talk to Vercel, beehiiv
+// board publishing stay in the dashboard: those paths talk to Vercel, Resend
 // or the account identity, and the MCP must not send mail or rename the URL.
 export const mcpProfileColumnSchema = profilePatchSchema.pick({
   name: true,

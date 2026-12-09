@@ -9,6 +9,12 @@ import { isValidAccentColor } from '@/lib/profile-types'
 import { isReservedUsername } from '@/lib/reserved-usernames'
 import { isValidCountry } from '@/lib/countries'
 import { canonicalGithubUsername, normalizeBlockData } from '@/lib/social-url'
+import {
+  NEWSLETTER_OPT_IN_COOKIE,
+  newsletterOptInRequested,
+  newsletterSubscribedForNewProfile,
+} from '@/lib/newsletter-consent'
+import { subscribeToResendNewsletter } from '@/lib/resend-newsletter'
 
 export const dynamic = 'force-dynamic'
 
@@ -145,12 +151,18 @@ export async function POST(request: NextRequest) {
     const selectedLayout = selectOnboardingLayout(body.username)
     const githubHandle = canonicalGithubUsername(body.githubHandle || body.githubData?.username || inferredGitHubHandle || "")
 
+    const meta = user.user_metadata as { full_name?: string; name?: string } | undefined
+    const displayName = body.name?.trim() || meta?.full_name || meta?.name || null
+    const newsletterSubscribed = newsletterSubscribedForNewProfile(
+      newsletterOptInRequested(request.cookies.get(NEWSLETTER_OPT_IN_COOKIE)?.value),
+    )
+
     const { data: profile, error: profileError } = await adminSupabase
       .from('profiles')
       .insert({
         id: user.id,
         username: body.username,
-        name: body.name || user.user_metadata.full_name || null,
+        name: displayName,
         email: user.email || null,
         image: body.image || user.user_metadata.avatar_url || null,
         github_handle: githubHandle,
@@ -162,6 +174,8 @@ export async function POST(request: NextRequest) {
         available: false,
         referred_by: referredById,
         extra_blocks_from_share: hasImportedLinktree ? LINKTREE_BONUS_BLOCKS : 0,
+        // Explícito: no depender del default de la columna (antes era TRUE).
+        newsletter_subscribed: newsletterSubscribed,
       })
       .select()
       .single()
@@ -172,6 +186,20 @@ export async function POST(request: NextRequest) {
         { error: 'Error al crear perfil' },
         { status: 500 }
       )
+    }
+
+    if (newsletterSubscribed) {
+      const { error: consentError } = await adminSupabase
+        .from('profiles')
+        .update({ newsletter_consent_at: new Date().toISOString() })
+        .eq('id', user.id)
+      if (consentError) {
+        console.warn('newsletter_consent_at skipped on create:', consentError.message)
+      }
+      if (user.email) {
+        const sync = await subscribeToResendNewsletter({ email: user.email, name: displayName })
+        if (!sync.ok) console.error('resend newsletter (create):', sync.error)
+      }
     }
 
     // Best-effort country write (separate from the insert so an unmigrated
@@ -289,10 +317,20 @@ export async function POST(request: NextRequest) {
       profile.builder_score = newScore;
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       profile,
     })
+    response.cookies.set({
+      name: NEWSLETTER_OPT_IN_COOKIE,
+      value: '',
+      path: '/',
+      maxAge: 0,
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    })
+    return response
 
   } catch (error) {
     console.error('Profile creation error:', error)

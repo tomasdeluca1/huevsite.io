@@ -143,11 +143,6 @@ export default async function PrivacyPage() {
                 <h3 className="font-semibold mb-1">{t('privacy.section5ResendTitle')}</h3>
                 <p className="text-gray-300 text-sm">{t('privacy.section5ResendBody')} <a href="https://resend.com/privacy" target="_blank" rel="noopener noreferrer" className="text-white underline underline-offset-4">{t('privacy.seePolicy')}</a></p>
               </div>
-
-              <div className="border border-white/10 rounded-lg p-4">
-                <h3 className="font-semibold mb-1">{t('privacy.section5BeehiivTitle')}</h3>
-                <p className="text-gray-300 text-sm">{t('privacy.section5BeehiivBody')} <a href="https://www.beehiiv.com/tou/privacy" target="_blank" rel="noopener noreferrer" className="text-white underline underline-offset-4">{t('privacy.seePolicy')}</a></p>
-              </div>
             </div>
           </section>
 

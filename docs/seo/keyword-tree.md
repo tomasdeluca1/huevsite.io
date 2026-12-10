@@ -98,6 +98,10 @@ sameAs de la persona que se publican, chequeados el 2026-12-10:
 | Creatibro | https://creatibro.com | title de carruseles con IA. El README del repo usa este host en el callback de LinkedIn. |
 | Social Reps | https://socialreps.app | title "earn your scroll". App Store `id6795619082`. |
 
+## IndexNow
+
+La clave pública vive en `public/88ab77998ff1ed80a600662faeed1976.txt` y se sirve en `https://huevsite.io/88ab77998ff1ed80a600662faeed1976.txt`. `npm run indexnow` lee `https://huevsite.io/sitemap.xml` y avisa a `https://api.indexnow.org/indexnow`. El workflow `.github/workflows/indexnow.yml` lo corre cuando un deploy de Production queda en success. No manda URLs de otro host.
+
 ## Qué no se hizo en el árbol
 
 - No hay página `/en` ni `hreflang`. Hacerlo bien pide rutas separadas, no una etiqueta sobre la misma URL.

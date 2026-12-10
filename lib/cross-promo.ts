@@ -41,16 +41,16 @@ export const BUILDER_SIBLINGS: readonly SiblingPromo[] = [
     target: "seoggestion",
     name: "Seoggestion",
     blurb: {
-      es: "Auditoría de SEO técnico y de preparación para IA.",
-      en: "Technical SEO and AI-readiness audits.",
+      es: "A veces armás algo lindo y Google mira para otro lado.",
+      en: "You can build something lovely and Google still looks away.",
     },
   },
   {
     target: "creatibro",
     name: "Creatibro",
     blurb: {
-      es: "Carruseles con IA para Instagram.",
-      en: "AI carousels for Instagram.",
+      es: "El proyecto ya está. El texto para contarlo, no.",
+      en: "The project is done. The words to show it off aren't.",
     },
   },
 ];

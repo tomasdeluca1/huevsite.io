@@ -16,6 +16,7 @@ import { getFounderSeats } from "@/lib/founder-seats";
 import { getCommunityWall } from "@/lib/community-wall";
 import { resolveFounderOffer } from "@/lib/founder-offer";
 import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
+import { BING_SITE_AUTH_CODE } from "@/lib/bing-site-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,8 @@ export async function generateMetadata(): Promise<Metadata> {
     other: {
       "mcp-docs": `${SITE_URL}/mcp`,
       "mcp-server": `${SITE_URL}/api/mcp`,
+      // Bing Webmaster Tools. Home only, next to the static /BingSiteAuth.xml.
+      "msvalidate.01": BING_SITE_AUTH_CODE,
     },
     openGraph: {
       title: OG_TITLE,

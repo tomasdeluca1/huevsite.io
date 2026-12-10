@@ -7,6 +7,8 @@
 # Queremos indexación máxima en motores de búsqueda (Google, Bing, etc.)
 User-agent: *
 Allow: /
+# Verificación de Bing Webmaster Tools. Tiene que poder fetchearse en la raíz.
+Allow: /BingSiteAuth.xml
 # La guía del MCP, llms.txt y /.well-known (OAuth, AI Catalog, server card)
 # son públicos. Allow: / ya los cubre. Quedan explícitos para quien lea el archivo.
 Allow: /mcp

@@ -538,8 +538,8 @@
         "fetching": "Checking the site...",
         "noImageFound": "We couldn't find an image on that site. You can upload one by hand.",
         "fetchError": "We couldn't open the site. Check the link and try again.",
-        "seoNudge": "Want to check this project's technical SEO? Run it through Seoggestion.",
-        "seoNudgeCta": "Open Seoggestion",
+        "seoNudge": "Link's in. Think Google will notice?",
+        "seoNudgeCta": "Ask Seoggestion",
         "displayLabel": "// display",
         "displayCard": "Card",
         "displayMedia": "Media",
@@ -1952,10 +1952,11 @@
     "tagline": "Show what you build. A project by",
     "blog": "Blog",
     "agents": "Agents",
-    "familyLabel": "More from Huevsite",
+    "familyLabel": "Also from Tomás",
     "familyBy": "Built by",
-    "familyByName": "Tomás Deluca (Huevsite)",
-    "familySeeAll": "See all"
+    "familyByName": "Tomás",
+    "familyByRest": ", on his own, because the idea wouldn't let go.",
+    "familySeeAll": "There's more"
   },
   "legal": {
     "backToHome": "Back home",

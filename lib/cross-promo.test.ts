@@ -49,18 +49,30 @@ test("the footer only recommends the builders cluster", () => {
 test("visible promo copy in both locales has no em dash", () => {
   const es = JSON.parse(readFileSync(new URL("../messages/es.json", import.meta.url), "utf8"));
   const en = JSON.parse(readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
-  const keys = ["familyLabel", "familyBy", "familyByName", "familySeeAll"] as const;
+  const keys = ["familyLabel", "familyBy", "familyByName", "familyByRest", "familySeeAll"] as const;
   for (const key of keys) {
     assert.equal(typeof es.footer[key], "string");
     assert.equal(typeof en.footer[key], "string");
     assert.equal(es.footer[key].includes(EM_DASH), false);
     assert.equal(en.footer[key].includes(EM_DASH), false);
   }
-  assert.equal(es.footer.familyLabel, "Más de Huevsite");
-  assert.equal(es.footer.familyByName, "Tomás Deluca (Huevsite)");
-  assert.equal(en.footer.familyByName, "Tomás Deluca (Huevsite)");
-  assert.match(es.dashboard.blockEditor.project.seoNudge, /Querés/);
-  assert.match(es.dashboard.blockEditor.project.seoNudge, /Pasalo/);
-  assert.equal(es.dashboard.blockEditor.project.seoNudge.includes(EM_DASH), false);
-  assert.equal(en.dashboard.blockEditor.project.seoNudge.includes(EM_DASH), false);
+  const promo = [
+    es.footer.familyLabel,
+    es.footer.familyBy,
+    es.footer.familyByRest,
+    es.footer.familySeeAll,
+    es.dashboard.blockEditor.project.seoNudge,
+    es.dashboard.blockEditor.project.seoNudgeCta,
+    en.footer.familyLabel,
+    en.footer.familyByRest,
+    en.dashboard.blockEditor.project.seoNudge,
+    en.dashboard.blockEditor.project.seoNudgeCta,
+    ...BUILDER_SIBLINGS.flatMap((sibling) => [sibling.blurb.es, sibling.blurb.en]),
+  ].join("\n");
+  assert.equal(promo.includes(EM_DASH), false);
+  assert.equal(/\b(Descubrí|Potenciá|Optimizá|Discover|Unlock|Optimize)\b/.test(promo), false);
+  assert.match(es.footer.familyBy + " " + es.footer.familyByName + es.footer.familyByRest, /Tomás/);
+  assert.match(es.dashboard.blockEditor.project.seoNudge, /pegaste/);
+  assert.equal(es.footer.familySeeAll, "Hay más");
+  assert.equal(en.footer.familySeeAll, "There's more");
 });

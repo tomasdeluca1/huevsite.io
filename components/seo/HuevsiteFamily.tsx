@@ -35,6 +35,7 @@ export function HuevsiteFamily() {
               >
                 {t("familyByName")}
               </CrossPromoLink>
+              {t("familyByRest")}
               {" · "}
               <a
                 href={STUDIO_URL}

@@ -11,6 +11,7 @@ import { canonical, keywordsFor } from "@/lib/seo";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, pricingLd } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
+import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 
 export const dynamic = "force-dynamic";
 
@@ -127,6 +128,7 @@ export default async function PreciosPage({
           {tPricing("securePaymentNote")}
         </p>
       </div>
+      <HuevsiteFamily />
     </main>
   );
 }

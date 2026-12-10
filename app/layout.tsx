@@ -6,6 +6,8 @@ import { getMessages, getTranslations } from "next-intl/server";
 import { getLocale } from "@/lib/locale";
 import { SITE_URL } from "@/lib/site-url";
 import { GOOGLE_SITE_VERIFICATION, PUBLIC_ROBOTS, siteKeywords } from "@/lib/seo";
+import { entityGraphLd } from "@/lib/creator";
+import { safeJsonLd } from "@/lib/json-ld";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -35,8 +37,8 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: "huevsite.io",
     generator: "Next.js",
     referrer: "origin-when-cross-origin",
-    authors: [{ name: "huevsite.io", url: SITE_URL }],
-    creator: "huevsite.io",
+    authors: [{ name: "Tomás Deluca", url: "https://huevsite.com" }],
+    creator: "Tomás Deluca",
     publisher: "huevsite.io",
     category: "technology",
     // Stops iOS Safari from auto-linking numbers in profile taglines/metrics
@@ -94,6 +96,11 @@ export default async function RootLayout({
   return (
     <html lang={locale} className={`${bricolage.variable} ${jetbrains.variable}`}>
       <body className="antialiased selection:bg-[var(--accent)] selection:text-black font-sans">
+        {/* Plain script so the creator graph is in the server HTML, not injected after JS. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(entityGraphLd(locale)) }}
+        />
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}
         </NextIntlClientProvider>

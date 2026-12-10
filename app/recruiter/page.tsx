@@ -12,6 +12,7 @@ import { Briefcase } from 'lucide-react';
 import LocaleToggle from '@/components/LocaleToggle';
 import { RecruiterTalentBoard, type RecruiterTalent } from '@/components/recruiter/RecruiterTalentBoard';
 import { Logo } from "@/components/brand/Logo";
+import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 
 // Señales de "open to work" en el status libre del hero block
 // (no existe una columna dedicada — el status es texto que escribe el usuario).
@@ -155,6 +156,7 @@ export default async function RecruiterDashboard() {
 
                 <RecruiterTalentBoard talent={talentList} />
             </main>
+            <HuevsiteFamily />
         </div>
     );
 }

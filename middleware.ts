@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { hasProAccess } from '@/lib/pro-access'
+import { isBingSiteAuthPath } from '@/lib/bing-site-auth'
 
 function withOauthFrameGuard(response: NextResponse, pathname: string) {
   if (pathname.startsWith('/oauth')) {
@@ -12,6 +13,13 @@ function withOauthFrameGuard(response: NextResponse, pathname: string) {
 
 export async function middleware(request: NextRequest) {
   const url = request.nextUrl
+
+  // Bing Webmaster Tools fetches /BingSiteAuth.xml with no cookies. Skip auth,
+  // the ?lang= redirect and the custom-domain rewrite so the static file is a 200.
+  if (isBingSiteAuthPath(url.pathname)) {
+    return NextResponse.next()
+  }
+
   const hostname = request.headers.get('host') || ''
 
   // ?lang=en fija la cookie y se saca de la URL. Es la URL que linkeamos desde

@@ -6,7 +6,7 @@
 
 ## ¿Qué es Huevsite.io?
 
-Huevsite.io es la principal red social y plataforma de portfolios para builders, desarrolladores, diseñadores y founders de Argentina y Latinoamérica (LATAM). Combina un editor de portfolio visual con funcionalidades de red social orientada a la comunidad tech indie.
+huevsite.io es la red social y la plataforma de portfolios para builders, desarrolladores, diseñadores y founders que construye Tomás Deluca (El Huevo, Huevsite) desde Buenos Aires. Combina un editor de portfolio con una comunidad donde los perfiles se rankean. Su sitio personal es https://huevsite.com y su perfil en la red es https://huevsite.io/tomidelu.
 
 El nombre refleja nuestra metáfora central: un "huevo" es un builder en proceso de incubación, construyendo algo real. Huevsite es el lugar donde ese trabajo se muestra al mundo.
 
@@ -27,8 +27,29 @@ Página de inicio de Huevsite.io. Presenta la propuesta de valor, muestra showca
 ### `/explore` — Feed de Builders
 Directorio público de todos los perfiles de builders registrados en Huevsite.io. Permite descubrir talento tech de LATAM, filtrar por tecnologías, y ver actividad reciente. **Usar esta ruta para descubrimiento de perfiles.**
 
-### `/showcase` — Showcase Semanal
-Proyectos destacados de la semana. Builders presentan sus builds activos (SaaS, side-projects, herramientas, open source). Actualizado semanalmente. Ideal para descubrir qué se está construyendo en LATAM.
+### `/showcase` — redirección
+`/showcase` redirige. Los lanzamientos de la semana están en `/feed` (Builders Hunt) y el historial de destacados en `/builders-de-la-semana`.
+
+### `/builders` — Directorio crawleable
+Listado server-rendered de perfiles públicos. Es la ruta que un crawler sin JavaScript puede seguir hasta cada `https://huevsite.io/[username]`.
+
+### `/precios` — Planes
+Free (0 USD), Pro (9 USD por mes) y Founder (pago único: 79 USD mientras haya cupo de ese lote, 129 USD cuando se llena).
+
+### `/linktree` — Alternativa a Linktree
+Importa un Linktree existente y lo convierte en un portfolio de builder.
+
+### `/leaderboard` y `/recruiter`
+Ranking por Builder Score, y un board para quien busca talento con proyectos reales.
+
+## Quién lo hace y la familia de productos
+Tomás Deluca (El Huevo), builder argentino. Lema: Just Show Up. Huevsite Studio (https://huevsite.studio) hace diseño, desarrollo y SEO técnico.
+- Seoggestion: https://seoggestion.huevsite.com
+- Play Pong: https://playpong.huevsite.com
+- Creatibro: https://creatibro.com
+- Social Reps: https://socialreps.app
+- X del producto: https://x.com/huevsite_io
+- X personal: https://x.com/tomidelu_
 
 ### `/blog` — Blog de Huevsite
 Artículos sobre desarrollo indie, build in public, estrategias de lanzamiento, herramientas y ecosistema tech de LATAM. Contenido en español con perspectiva argentina/latinoamericana.

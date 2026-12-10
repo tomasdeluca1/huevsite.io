@@ -17,6 +17,7 @@ import { headers } from "next/headers";
 import { AnalyticsTracker } from "@/components/analytics/AnalyticsTracker";
 import { SITE_URL } from "@/lib/site-url";
 import { safeJsonLd } from "@/lib/json-ld";
+import { PERSON_ID, PERSON_SAME_AS, PERSON_URL, TOMAS_USERNAME } from "@/lib/creator";
 import { breadcrumbLd, profilePageLd } from "@/lib/structured-data";
 import { keywordsFor } from "@/lib/seo";
 import { getLocale } from "@/lib/locale";
@@ -264,6 +265,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   );
 
   const profileUrl = `${SITE_URL}/${profile.username}`;
+  const isFounderProfile = profile.username === TOMAS_USERNAME;
   const profileJsonLd = [
     profilePageLd({
       username: profile.username,
@@ -274,7 +276,11 @@ export default async function ProfilePage({ params, searchParams }: Props) {
       location: heroData.location || null,
       roles: profileRoles,
       skills: profileSkills,
-      sameAs: profileSameAs,
+      sameAs: isFounderProfile
+        ? Array.from(new Set([profileUrl, ...profileSameAs, ...PERSON_SAME_AS]))
+        : profileSameAs,
+      personId: isFounderProfile ? PERSON_ID : undefined,
+      personUrl: isFounderProfile ? PERSON_URL : undefined,
     }),
     breadcrumbLd([
       { name: "huevsite.io", path: "/" },

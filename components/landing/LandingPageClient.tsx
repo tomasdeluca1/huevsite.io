@@ -25,6 +25,11 @@ import { trackEvent, HERO_VARIANT_KEY } from "@/lib/track";
 import type { FounderOffer } from "@/lib/founder-offer";
 import type { CheckoutAttribution } from "@/lib/checkout-attribution";
 import { Logo } from "@/components/brand/Logo";
+import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
+import { CrossPromoLink } from "@/components/promo/CrossPromoLink";
+import { crossPromoHref } from "@/lib/cross-promo";
+import { AEO_FAQ, mergeFaqs } from "@/lib/aeo-faq";
+import type { Locale } from "@/lib/locale";
 
 interface LandingPageClientProps {
   showcaseData: any;
@@ -67,7 +72,12 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
   const [user, setUser] = useState<User | null>(null);
   const [showMobileNav, setShowMobileNav] = useState(false);
   const [heroVariant] = useState<HeroVariant>("social");
-  const [openFaq, setOpenFaq] = useState<string | null>(null);
+  const lang: Locale = locale === "en" ? "en" : "es";
+  const aeo = AEO_FAQ[lang];
+  const faqItems = mergeFaqs(
+    lang,
+    faqs.map((faq) => ({ question: faq.question, answer: faq.answer })),
+  );
   const [claimInput, setClaimInput] = useState("");
   const [claimStatus, setClaimStatus] = useState<"idle" | "checking" | "available" | "taken" | "invalid" | "error">("idle");
   const [claimSuggestions, setClaimSuggestions] = useState<string[]>([]);
@@ -424,6 +434,17 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             {t("manifestoBody")}
             <LatamFlags />
           </p>
+          <p data-speakable className="mx-auto mt-6 max-w-[640px] text-sm leading-relaxed text-[var(--text-dim)]">
+            {t("definition")}
+          </p>
+          <nav aria-label={t("definitionNavLabel")} className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-mono text-[var(--text-muted)]">
+            <Link href="/builders" className="hover:text-white">{t("linkDirectory")}</Link>
+            <Link href="/explore" className="hover:text-white">{t("linkExplore")}</Link>
+            <Link href="/linktree" className="hover:text-white">{t("linkLinktree")}</Link>
+            <Link href="/precios" className="hover:text-white">{t("linkPricing")}</Link>
+            <Link href="/feed" className="hover:text-white">{t("linkHunt")}</Link>
+            <CrossPromoLink href={crossPromoHref("huevsite", "founder_nav")} target="huevsite" placement="founder_nav" rel="author noopener noreferrer" className="hover:text-white">{t("linkFounder")}</CrossPromoLink>
+          </nav>
         </div>
 
       </section>
@@ -519,42 +540,38 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
         ) : null}
       />
 
-      {/* FAQ — objection handling at the decision point (admin-managed). Hidden when empty. */}
-      {faqs.length > 0 && (
-        <section style={{ padding: 'var(--section-y) var(--section-x) 0' }}>
-          <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-            <div className="section-label" style={{ justifyContent: 'center' }}>{t("faqSectionLabel")}</div>
-            <h2 className="section-title text-center">{t("faqTitle")}</h2>
-            <div className="mt-10 space-y-3">
-              {faqs.map((f) => {
-                const open = openFaq === f.id;
-                return (
-                  <div key={f.id} className="rounded-2xl border border-white/[0.06] bg-white/[0.02] overflow-hidden transition-colors hover:border-white/10">
-                    <button
-                      onClick={() => {
-                        if (!open) trackLandingEvent("landing_faq_open", { question: f.question });
-                        setOpenFaq(open ? null : f.id);
-                      }}
-                      className="w-full flex items-center justify-between gap-4 p-5 text-left"
-                    >
-                      <span className="text-[15px] font-bold text-white">{f.question}</span>
-                      <ChevronDown size={18} className={`shrink-0 text-[var(--text-muted)] transition-transform ${open ? 'rotate-180' : ''}`} />
-                    </button>
-                    {open && (
-                      <div className="px-5 pb-5 -mt-1 text-sm text-[var(--text-dim)] leading-relaxed">
-                        {f.answer}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+      {/* FAQ — answers stay in the HTML (details/summary) so crawlers and
+          answer engines read them without running the click handler. */}
+      <section id="preguntas" style={{ padding: 'var(--section-y) var(--section-x) 0' }}>
+        <div style={{ maxWidth: '760px', margin: '0 auto' }}>
+          <div className="section-label" style={{ justifyContent: 'center' }}>{aeo.label}</div>
+          <h2 className="section-title text-center">{aeo.title}</h2>
+          <div className="mt-10 space-y-3">
+            {faqItems.map((faq) => (
+              <details
+                key={faq.question}
+                className="group rounded-2xl border border-white/[0.06] bg-white/[0.02] overflow-hidden transition-colors hover:border-white/10"
+                onToggle={(event) => {
+                  if ((event.currentTarget as HTMLDetailsElement).open) {
+                    trackLandingEvent("landing_faq_open", { question: faq.question });
+                  }
+                }}
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 [&::-webkit-details-marker]:hidden">
+                  <span className="text-[15px] font-bold text-white">{faq.question}</span>
+                  <ChevronDown size={18} className="shrink-0 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="px-5 pb-5 -mt-1 text-sm leading-relaxed text-[var(--text-dim)]">
+                  {faq.answer}
+                </div>
+              </details>
+            ))}
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* FOUNDER — people buy from people (Marc Lou #15). Video if set in admin, else text. */}
-      <section style={{ padding: 'var(--section-y) var(--section-x)' }}>
+      <section id="quien-lo-hizo" style={{ padding: 'var(--section-y) var(--section-x)' }}>
         <div style={{ maxWidth: '760px', margin: '0 auto' }}>
           {founderVideo && (founderVideo.embed || founderVideo.file) ? (
             <div>
@@ -574,15 +591,17 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
                   />
                 )}
               </div>
-              <a href="/_tomidelu" className="group flex items-center justify-center gap-3 mt-5">
+              <a href="/tomidelu" className="group flex items-center justify-center gap-3 mt-5">
                 <img
                   src="https://sdijcsgsfvwwdehcllsm.supabase.co/storage/v1/object/public/assets/6e919edb-d649-412b-b5f8-0263b60ffa0e/avatars/39wv6adk9l8-1778691295879.webp"
-                  alt="Tomas Deluca"
+                  alt="Tomás Deluca"
+                  width={44}
+                  height={44}
                   className="w-11 h-11 rounded-full object-cover border border-[var(--accent)]/40"
                 />
                 <div className="text-left text-[13px] font-mono">
                   <div className="font-bold text-white/85 group-hover:underline">
-                    Tomas Deluca <span className="text-[var(--accent)]">@_tomidelu</span>
+                    Tomás Deluca <span className="text-[var(--accent)]">@tomidelu</span>
                   </div>
                   <div className="text-[var(--text-muted)]">{t("founderRole")}</div>
                 </div>
@@ -590,14 +609,16 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             </div>
           ) : (
             <a
-              href="/_tomidelu"
+              href="/tomidelu"
               className="group flex flex-col sm:flex-row sm:items-stretch gap-6 sm:gap-7 p-7 sm:p-9 rounded-[2rem] bg-[linear-gradient(135deg,rgba(255,255,255,0.04),rgba(255,255,255,0.015))] border border-white/[0.07] hover:border-[var(--accent)]/30 transition-colors text-center sm:text-left"
             >
               <div className="flex flex-col items-center sm:items-start shrink-0">
                 {/* plain img: avatar is webp; the landing renders avatars without next/image */}
                 <img
                   src="https://sdijcsgsfvwwdehcllsm.supabase.co/storage/v1/object/public/assets/6e919edb-d649-412b-b5f8-0263b60ffa0e/avatars/39wv6adk9l8-1778691295879.webp"
-                  alt="Tomas Deluca"
+                  alt="Tomás Deluca"
+                  width={80}
+                  height={80}
                   className="w-20 h-20 rounded-full object-cover border-2 border-[var(--accent)]/40"
                 />
               </div>
@@ -615,14 +636,27 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
                     )}
                 </p>
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1 text-[13px] font-mono text-[var(--text-muted)]">
-                  <span className="font-bold text-white/80">Tomas Deluca</span>
-                  <span className="text-[var(--accent)] group-hover:underline">@_tomidelu</span>
+                  <span className="font-bold text-white/80">Tomás Deluca</span>
+                  <span className="text-[var(--accent)] group-hover:underline">@tomidelu</span>
                   <span className="hidden sm:inline text-white/20">·</span>
                   <span className="hidden sm:inline">{t("founderTagline")}</span>
                 </div>
               </div>
             </a>
           )}
+          <p className="mx-auto mt-6 max-w-[640px] text-center text-sm leading-relaxed text-[var(--text-dim)]">
+            {t.rich("founderBio", {
+              site: (chunks) => (
+                <CrossPromoLink href={crossPromoHref("huevsite", "founder_bio")} target="huevsite" placement="founder_bio" rel="author noopener noreferrer" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</CrossPromoLink>
+              ),
+              profile: (chunks) => (
+                <Link href="/tomidelu" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</Link>
+              ),
+              studio: (chunks) => (
+                <a href="https://huevsite.studio" rel="noopener noreferrer" target="_blank" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</a>
+              ),
+            })}
+          </p>
         </div>
       </section>
 
@@ -667,6 +701,8 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
           </div>
         </div>
       </section>
+
+      <HuevsiteFamily />
 
       {/* FOOTER */}
       <footer>

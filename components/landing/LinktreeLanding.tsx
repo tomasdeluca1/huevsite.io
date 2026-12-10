@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { supabase } from "@/lib/supabase";
 import type { User } from "@supabase/supabase-js";
 import LocaleToggle from "@/components/LocaleToggle";
+import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 import {
   ArrowRight,
   Check,
@@ -406,6 +407,8 @@ export default function LinktreeLanding() {
           </div>
         </div>
       </section>
+
+      <HuevsiteFamily />
 
       {/* ── FOOTER ────────────────────────────────────── */}
       <footer className="lt-footer">

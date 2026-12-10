@@ -36,6 +36,10 @@ type KeywordSets = Record<string, readonly string[]>;
 const BRAND_ES = [
   "huevsite",
   "huevsite.io",
+  "Tomás Deluca",
+  "Tomas Deluca",
+  "El Huevo",
+  "Huevsite Studio",
 ] as const;
 
 const CORE_ES = [
@@ -72,6 +76,8 @@ const KEYWORDS_ES: KeywordSets = {
   home: [
     ...CORE_ES,
     "armar portfolio en minutos",
+    "quién hizo huevsite",
+    "huevsite vs linktree",
     "cv para developers",
     "portfolio de diseñador",
     "métricas de proyectos",
@@ -156,6 +162,8 @@ const KEYWORDS_EN: KeywordSets = {
   home: [
     ...CORE_EN,
     "build a portfolio in minutes",
+    "who built huevsite",
+    "huevsite vs linktree",
     "developer resume page",
     "designer portfolio",
     "project metrics",

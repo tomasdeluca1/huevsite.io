@@ -1,4 +1,5 @@
 import { SITE_URL } from "@/lib/site-url";
+import { ORGANIZATION_ID, PERSON_ID, WEBSITE_ID } from "@/lib/creator";
 
 /**
  * schema.org builders shared by the public routes. Every one of these ends up
@@ -7,8 +8,7 @@ import { SITE_URL } from "@/lib/site-url";
  * several of them).
  */
 
-export const ORGANIZATION_ID = `${SITE_URL}/#organization`;
-export const WEBSITE_ID = `${SITE_URL}/#website`;
+export { ORGANIZATION_ID, PERSON_ID, WEBSITE_ID };
 
 type Crumb = { name: string; path: string };
 
@@ -41,6 +41,10 @@ type ProfileLdInput = {
   skills?: string[];
   sameAs?: string[];
   createdAt?: string | null;
+  /** Stable @id when this profile is the product creator, so it merges with the sitewide Person. */
+  personId?: string;
+  /** Canonical URL of the person when it is not the profile URL (huevsite.com for Tomás). */
+  personUrl?: string;
 };
 
 /**
@@ -60,15 +64,17 @@ export function profilePageLd({
   skills = [],
   sameAs = [],
   createdAt,
+  personId,
+  personUrl,
 }: ProfileLdInput) {
   const person: Record<string, unknown> = {
     "@type": "Person",
-    "@id": `${url}#person`,
+    "@id": personId ?? `${url}#person`,
     name: displayName,
     alternateName: `@${username}`,
     identifier: username,
     description,
-    url,
+    url: personUrl ?? url,
   };
 
   if (image) person.image = image;
@@ -164,6 +170,8 @@ export function pricingLd({
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     inLanguage: ["es", "en"],
+    creator: { "@id": PERSON_ID },
+    author: { "@id": PERSON_ID },
     publisher: { "@id": ORGANIZATION_ID },
     offers: offers.map((offer) => ({
       "@type": "Offer",

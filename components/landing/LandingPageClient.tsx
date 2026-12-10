@@ -26,6 +26,8 @@ import type { FounderOffer } from "@/lib/founder-offer";
 import type { CheckoutAttribution } from "@/lib/checkout-attribution";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
+import { CrossPromoLink } from "@/components/promo/CrossPromoLink";
+import { crossPromoHref } from "@/lib/cross-promo";
 import { AEO_FAQ, mergeFaqs } from "@/lib/aeo-faq";
 import type { Locale } from "@/lib/locale";
 
@@ -441,7 +443,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             <Link href="/linktree" className="hover:text-white">{t("linkLinktree")}</Link>
             <Link href="/precios" className="hover:text-white">{t("linkPricing")}</Link>
             <Link href="/feed" className="hover:text-white">{t("linkHunt")}</Link>
-            <a href="https://huevsite.com" rel="author noopener noreferrer" target="_blank" className="hover:text-white">{t("linkFounder")}</a>
+            <CrossPromoLink href={crossPromoHref("huevsite", "founder_nav")} target="huevsite" placement="founder_nav" rel="author noopener noreferrer" className="hover:text-white">{t("linkFounder")}</CrossPromoLink>
           </nav>
         </div>
 
@@ -645,7 +647,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
           <p className="mx-auto mt-6 max-w-[640px] text-center text-sm leading-relaxed text-[var(--text-dim)]">
             {t.rich("founderBio", {
               site: (chunks) => (
-                <a href="https://huevsite.com" rel="author noopener noreferrer" target="_blank" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</a>
+                <CrossPromoLink href={crossPromoHref("huevsite", "founder_bio")} target="huevsite" placement="founder_bio" rel="author noopener noreferrer" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</CrossPromoLink>
               ),
               profile: (chunks) => (
                 <Link href="/tomidelu" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</Link>

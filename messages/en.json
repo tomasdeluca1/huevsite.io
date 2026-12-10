@@ -538,6 +538,8 @@
         "fetching": "Checking the site...",
         "noImageFound": "We couldn't find an image on that site. You can upload one by hand.",
         "fetchError": "We couldn't open the site. Check the link and try again.",
+        "seoNudge": "Want to check this project's technical SEO? Run it through Seoggestion.",
+        "seoNudgeCta": "Open Seoggestion",
         "displayLabel": "// display",
         "displayCard": "Card",
         "displayMedia": "Media",
@@ -1951,7 +1953,9 @@
     "blog": "Blog",
     "agents": "Agents",
     "familyLabel": "More from Huevsite",
-    "familyBy": "Built by"
+    "familyBy": "Built by",
+    "familyByName": "Tomás Deluca (Huevsite)",
+    "familySeeAll": "See all"
   },
   "legal": {
     "backToHome": "Back home",

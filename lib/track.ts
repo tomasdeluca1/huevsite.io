@@ -14,6 +14,14 @@ export function trackEvent(eventName: string, data?: Record<string, any>) {
   window.umami?.track(eventName, data);
 }
 
+/** Family cross-promo. Umami already receives every trackEvent; GA4 gets the same click. */
+export function trackCrossPromoClick(target: string, placement: string) {
+  const data = { target, placement };
+  trackEvent("cross_promo_click", data);
+  if (typeof window === "undefined") return;
+  window.gtag?.("event", "cross_promo_click", data);
+}
+
 /** Umami + GA4 purchase. Fired once the post-checkout page confirms Pro. */
 export function trackPurchase(params: {
   tier: "pro" | "founder";

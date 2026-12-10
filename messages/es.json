@@ -538,6 +538,8 @@
         "fetching": "Buscando en el sitio...",
         "noImageFound": "No encontramos imagen en ese sitio. Podés subir una a mano.",
         "fetchError": "No pudimos abrir el sitio. Revisá el link y probá de nuevo.",
+        "seoNudge": "¿Querés ver el SEO técnico de este proyecto? Pasalo por Seoggestion.",
+        "seoNudgeCta": "Abrir Seoggestion",
         "displayLabel": "// cómo se ve",
         "displayCard": "Tarjeta",
         "displayMedia": "Media",
@@ -1950,8 +1952,10 @@
     "tagline": "Mostrá lo que buildeás. A project by",
     "blog": "Blog",
     "agents": "Agentes",
-    "familyLabel": "Más productos de Huevsite",
-    "familyBy": "Hecho por"
+    "familyLabel": "Más de Huevsite",
+    "familyBy": "Hecho por",
+    "familyByName": "Tomás Deluca (Huevsite)",
+    "familySeeAll": "Ver todos"
   },
   "legal": {
     "backToHome": "Volver al inicio",

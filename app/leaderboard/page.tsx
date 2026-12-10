@@ -13,6 +13,7 @@ import { SITE_URL } from "@/lib/site-url";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, collectionPageLd } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
+import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 
 export const revalidate = 60;
 
@@ -104,6 +105,8 @@ export default async function LeaderboardPage({
       <main className="flex-1 px-6 md:px-10 pb-32 max-w-[1440px] mx-auto w-full pt-4">
         <LeaderboardClient currentUserId={user?.id} />
       </main>
+
+      <HuevsiteFamily />
 
       {/* FOOTER */}
       <footer className="py-10 px-6 border-t border-[var(--border)] flex flex-col md:flex-row items-center justify-between gap-4 max-w-[1440px] mx-auto w-full">

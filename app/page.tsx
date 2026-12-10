@@ -9,8 +9,9 @@ import { getPublishedFaqs } from "@/lib/faq-service";
 import { getSiteSettings } from "@/lib/site-settings-service";
 import { safeJsonLd } from "@/lib/json-ld";
 import { canonical, keywordsFor } from "@/lib/seo";
-import { ORGANIZATION_ID, WEBSITE_ID } from "@/lib/structured-data";
 import { getLocale } from "@/lib/locale";
+import { homeSoftwareLd } from "@/lib/creator";
+import { faqPageLd, mergeFaqs } from "@/lib/aeo-faq";
 import { getFounderSeats } from "@/lib/founder-seats";
 import { getCommunityWall } from "@/lib/community-wall";
 import { resolveFounderOffer } from "@/lib/founder-offer";
@@ -72,165 +73,6 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const organizationSchema = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  "@id": ORGANIZATION_ID,
-  name: "Huevsite.io",
-  alternateName: "huevsite",
-  url: "https://huevsite.io",
-  logo: {
-    "@type": "ImageObject",
-    url: "https://huevsite.io/icons/icon-512.png",
-    width: 512,
-    height: 512,
-  },
-  // Static copy of the home OG (scripts/render-brand-og.ts).
-  image: "https://huevsite.io/opengraph-image.png?v=comunidad-1",
-  description:
-    "Red social y plataforma de portfolios para builders, desarrolladores, diseñadores y founders de todo el mundo.",
-  slogan: "Mostrá lo que buildeás.",
-  knowsAbout: [
-    "portfolio para developers",
-    "link in bio",
-    "indie hacking",
-    "side projects",
-    "comunidad de builders",
-  ],
-  sameAs: [
-    "https://x.com/huevsite_io",
-    "https://www.instagram.com/huevsite.io",
-    "https://www.linkedin.com/company/huevsite",
-  ],
-  contactPoint: {
-    "@type": "ContactPoint",
-    email: "hi@huevsite.studio",
-    contactType: "customer support",
-    availableLanguage: ["Spanish", "English"],
-  },
-};
-
-const websiteSchema = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "@id": WEBSITE_ID,
-  name: "Huevsite.io",
-  alternateName: "huevsite.io",
-  url: "https://huevsite.io",
-  publisher: { "@id": ORGANIZATION_ID },
-  description:
-    "El portfolio que se arma solo y se ve como si lo hubiera hecho un diseñador caro. Red social y portfolio para builders de todo el mundo.",
-  inLanguage: "es",
-  hasPart: {
-    "@type": "WebAPI",
-    "@id": "https://huevsite.io/api/mcp#webapi",
-    name: "huevsite MCP",
-    url: "https://huevsite.io/api/mcp",
-    documentation: "https://huevsite.io/mcp",
-  },
-  potentialAction: {
-    "@type": "SearchAction",
-    target: {
-      "@type": "EntryPoint",
-      urlTemplate: "https://huevsite.io/explore?q={search_term_string}",
-    },
-    "query-input": "required name=search_term_string",
-  },
-};
-
-const faqSchema = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: [
-    {
-      "@type": "Question",
-      name: "¿Qué es Huevsite.io?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Huevsite.io es una red social y plataforma de portfolios para builders, desarrolladores, diseñadores y founders de todo el mundo. Permite crear un portfolio profesional de forma automática integrando GitHub, proyectos activos, métricas reales y redes sociales en un solo lugar.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "¿Para quién es Huevsite.io?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Huevsite está diseñado para builders de todo el mundo: desarrolladores indie, founders de startups, diseñadores y creadores de contenido tech que quieren mostrar su trabajo de forma profesional y conectar con otros builders.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "¿Qué tipo de portfolios se pueden crear en Huevsite.io?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "En Huevsite podés crear portfolios con 9 tipos de bloques: bio personal, GitHub stats automáticos, builds activos con métricas (MRR, usuarios), showcase de proyectos lanzados, stack tecnológico, comunidades, redes sociales, texto libre y links. El editor es visual, drag & drop.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "¿Cuánto cuesta Huevsite.io?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Huevsite.io tiene un plan gratuito sin necesidad de tarjeta de crédito. El plan Pro cuesta $9 por mes e incluye dominio personalizado, insights, más visibilidad y badge verificado; también hay un plan Founder de pago único de por vida.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "¿Cómo se conecta GitHub en Huevsite.io?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "La integración con GitHub es via OAuth oficial. Una vez conectado, Huevsite importa automáticamente tus estadísticas: lenguajes más usados, gráfica de commits anual y repositorios más populares. Los datos se actualizan periódicamente.",
-      },
-    },
-  ],
-};
-
-// SoftwareApplication + offers: the machine-readable answer to "what is
-// huevsite and what does it cost". This is what AI Overviews / ChatGPT quote,
-// and it makes the free tier explicit so the product isn't assumed paid.
-const softwareSchema = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "@id": "https://huevsite.io/#software",
-  name: "huevsite.io",
-  applicationCategory: "BusinessApplication",
-  applicationSubCategory: "Portfolio & link-in-bio builder",
-  operatingSystem: "Web",
-  url: "https://huevsite.io",
-  inLanguage: ["es", "en"],
-  publisher: { "@id": ORGANIZATION_ID },
-  description:
-    "Constructor de portfolios y link in bio para builders: proyectos, stack, stats de GitHub, métricas reales y endorsements en un solo perfil público.",
-  featureList: [
-    "Editor visual drag & drop de bloques",
-    "Stats de GitHub automáticas (lenguajes, commits, repos)",
-    "Métricas reales de tus proyectos (MRR, usuarios)",
-    "Importación desde Linktree en un click",
-    "Dominio personalizado",
-    "Endorsements de otros builders",
-  ],
-  offers: [
-    {
-      "@type": "Offer",
-      name: "Free",
-      price: "0",
-      priceCurrency: "USD",
-      description: "Perfil público con bloques, sin tarjeta de crédito.",
-      availability: "https://schema.org/InStock",
-      url: "https://huevsite.io/precios",
-    },
-    {
-      "@type": "Offer",
-      name: "Pro",
-      price: "9",
-      priceCurrency: "USD",
-      description: "Dominio propio, insights, badge verificado y más visibilidad.",
-      availability: "https://schema.org/InStock",
-      url: "https://huevsite.io/precios",
-    },
-  ],
-};
-
 const speakableSchema = {
   "@context": "https://schema.org",
   "@type": "WebPage",
@@ -272,26 +114,18 @@ export default async function LandingPage({
     getPublishedProjectCount(),
   ]);
 
-  // FAQPage schema from the admin-managed FAQs; falls back to the static one
-  // before the migration is applied (so SEO never loses the FAQ markup).
-  const dynamicFaqSchema =
-    faqs.length > 0
-      ? {
-          "@context": "https://schema.org",
-          "@type": "FAQPage",
-          mainEntity: faqs.map((f) => ({
-            "@type": "Question",
-            name: f.question,
-            acceptedAnswer: { "@type": "Answer", text: f.answer },
-          })),
-        }
-      : faqSchema;
-
+  // FAQPage: the answer-first set (keyword tree) plus any admin FAQ that
+  // isn't a duplicate question. The Person / Organization / WebSite graph
+  // lives in the root layout so the same @id is on every route.
+  const locale = await getLocale();
+  const founderOffer = resolveFounderOffer(founderSeats);
+  const faqItems = mergeFaqs(
+    locale,
+    faqs.map((faq) => ({ question: faq.question, answer: faq.answer })),
+  );
   const jsonLd = [
-    organizationSchema,
-    websiteSchema,
-    softwareSchema,
-    dynamicFaqSchema,
+    homeSoftwareLd(locale, { price: founderOffer.price, soldOut: founderOffer.soldOut }),
+    faqPageLd(faqItems),
     speakableSchema,
   ];
 
@@ -320,7 +154,7 @@ export default async function LandingPage({
         activeThisWeek={activeThisWeek}
         networkPulse={networkPulse}
         heroAbVariant={heroAbVariant}
-        founderOffer={resolveFounderOffer(founderSeats)}
+        founderOffer={founderOffer}
         utm={attributionToQuery(attributionFromSearchParams(searchParams))}
         attribution={attributionFromSearchParams(searchParams)}
         communityWall={communityWall}

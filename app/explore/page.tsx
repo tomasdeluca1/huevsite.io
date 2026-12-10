@@ -13,6 +13,7 @@ import { ExploreClient } from "@/components/explore/ExploreClient";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { HallOfFameButton } from "@/components/discovery/HallOfFameButton";
 import { Logo } from "@/components/brand/Logo";
+import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 
 export const revalidate = 60; // Revalidate simple cache every 60s
 
@@ -128,6 +129,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       <main className="flex-1 px-6 md:px-10 pb-32 max-w-[1440px] mx-auto w-full pt-4">
         <ExploreClient initialTotal={totalRegistered} />
       </main>
+
+      <HuevsiteFamily />
 
       {/* FOOTER */}
       <footer className="py-10 px-6 border-t border-[var(--border)] flex flex-col md:flex-row items-center justify-between gap-4 max-w-[1440px] mx-auto w-full">

@@ -1394,12 +1394,12 @@
     "emptyNoTalent": "No se encontró talento rankeado aún.",
     "emptyNoMatch": "Ningún builder matchea esos filtros. Probá aflojando alguno.",
     "metaTitle": "Contratar developers y builders LATAM | huevsite.io",
-    "metaDescription": "Board de talento tech rankeado por Builder Score: developers y founders con proyectos reales, stack indexado y estado open to work. Sin CVs inflados.",
+    "metaDescription": "Board de talento tech rankeado por Builder Score: developers y founders con proyectos reales, stack indexado y estado open to work. Una red de Tomás Deluca (Huevsite).",
     "breadcrumb": "Talento"
   },
   "leaderboard": {
     "metaTitle": "Ranking de builders y developers | huevsite.io",
-    "metaDescription": "El ranking de los builders más activos de la red: Builder Score, proyectos lanzados y actividad real. Subí tu score y escalá posiciones.",
+    "metaDescription": "El ranking de los builders más activos de la red de Tomás Deluca (Huevsite): Builder Score, proyectos lanzados y actividad real.",
     "metaOgDescription": "Mirá quiénes lideran la comunidad de builders y competí por el primer puesto.",
     "navExplore": "Explorar",
     "myHuevsite": "Mi huevsite",
@@ -1468,7 +1468,7 @@
     "navExploreLabel": "Explorar",
     "allPlaces": "Todo el mundo",
     "metaTitle": "Explorar builders — portfolios de developers | huevsite.io",
-    "metaDescription": "El directorio de builders: portfolios de developers, diseñadores y founders con proyectos, stack y métricas reales. Buscá inspiración y armá el tuyo.",
+    "metaDescription": "El directorio de builders de huevsite.io, la red de Tomás Deluca (Huevsite): portfolios con proyectos, stack y métricas reales.",
     "breadcrumb": "Explorar builders",
     "directoryLink": "Directorio completo"
   },
@@ -1580,7 +1580,7 @@
   },
   "landing": {
     "metaTitle": "Portfolio y link in bio para builders | huevsite.io",
-    "metaDescription": "Armá tu portfolio de developer en 3 minutos: proyectos, stack, GitHub y métricas reales en un solo link. Que te vean shippeando, no diciendo.",
+    "metaDescription": "Armá tu portfolio de developer en 3 minutos: proyectos, stack, GitHub y métricas reales en un solo link. Lo hace Tomás Deluca (Huevsite).",
     "heroActiveBuilders": "+{count} builders activos esta semana",
     "heroClaimEyebrow": "tu rincón en internet",
     "heroClaimTitle": "Tu <accent>nombre</accent>, tu trabajo, <br></br>tu rincón en <br></br>internet.",
@@ -1727,10 +1727,19 @@
     "proFeatureLaunchDesc": "Launches ilimitados, y cada uno entra al feed en el slot destacado. En free lanzás uno por mes.",
     "faqSectionLabel": "// preguntas frecuentes",
     "faqTitle": "Lo que te estás preguntando.",
+    "definition": "huevsite.io es el portfolio y link in bio para builders que hizo Tomás Deluca (Huevsite). Armás un perfil con proyectos, stack, GitHub y métricas reales, y la comunidad te puede rankear, votar y destacar.",
+    "definitionNavLabel": "También en huevsite",
+    "linkDirectory": "Directorio",
+    "linkExplore": "Explorar",
+    "linkLinktree": "Desde Linktree",
+    "linkPricing": "Precios",
+    "linkHunt": "Builders Hunt",
+    "linkFounder": "Tomás Deluca",
+    "founderBio": "Tomás Deluca (El Huevo) lo construye en público desde Buenos Aires. Su sitio es <site>huevsite.com</site>, su perfil es <profile>huevsite.io/tomidelu</profile> y con <studio>Huevsite Studio</studio> hace diseño, desarrollo y SEO técnico. Lema: Just Show Up.",
     "founderEyebrow": "Quién está detrás",
     "founderVideoTitle": "El founder de huevsite",
     "founderRole": "Founder de huevsite",
-    "founderQuoteFallback": "“Soy Tomas. Armé huevsite para que el laburo de los builders <accent>se vea, no se cuente</accent>. Es lo que uso yo todos los días.”",
+    "founderQuoteFallback": "“Soy Tomás. Armé huevsite para que el laburo de los builders <accent>se vea, no se cuente</accent>. Es lo que uso yo todos los días.”",
     "founderTagline": "Product Engineer & v0 ambassador",
     "finalCtaSectionLabel": "// para builders de verdad",
     "finalCtaTitleLine1": "Tu obra.",
@@ -1805,8 +1814,8 @@
     "testimonialsPick": "Elegí un testimonio"
   },
   "pricing": {
-    "pageMetaTitle": "Precios — Portfolio para builders desde $0 | huevsite.io",
-    "pageMetaDescription": "Free para siempre y sin tarjeta, Pro a $9/mes con dominio propio e insights, y Founder de pago único. Elegí cómo querés que te encuentren.",
+    "pageMetaTitle": "Precios: portfolio para builders desde $0 | huevsite.io",
+    "pageMetaDescription": "Free para siempre y sin tarjeta, Pro a $9/mes con dominio propio e insights, y Founder de pago único. Hecho por Tomás Deluca (Huevsite).",
     "securePaymentNote": "Pagos seguros vía Lemon Squeezy · Cancelás cuando quieras",
     "freeLabel": "Free",
     "freeSubtitle": "Para empezar a mostrar lo que buildeás.",
@@ -1940,7 +1949,9 @@
   "footer": {
     "tagline": "Mostrá lo que buildeás. A project by",
     "blog": "Blog",
-    "agents": "Agentes"
+    "agents": "Agentes",
+    "familyLabel": "Más productos de Huevsite",
+    "familyBy": "Hecho por"
   },
   "legal": {
     "backToHome": "Volver al inicio",
@@ -2056,7 +2067,7 @@
   },
   "blogUi": {
     "metaTitle": "Blog - huevsite.io",
-    "metaDescription": "Noticias, guías y casos de estudio de la comunidad de huevsite.io para empoderar a creadores y builders.",
+    "metaDescription": "Noticias, guías y casos de estudio de la comunidad de huevsite.io, la red de builders de Tomás Deluca (Huevsite).",
     "metaDescriptionShort": "Noticias, guías y casos de estudio de la comunidad de huevsite.io.",
     "metaSuffix": "Blog huevsite.io",
     "postNotFound": "Post no encontrado",
@@ -2293,7 +2304,7 @@
   },
   "linktree": {
     "metaTitle": "Alternativa a Linktree para developers | huevsite.io",
-    "metaDescription": "Migrá de Linktree en un click: pegás tu URL, importamos tus links y en 3 minutos tenés un portfolio con proyectos, stack y métricas. No una lista de links.",
+    "metaDescription": "Migrá de Linktree en un click: pegás tu URL, importamos tus links y en 3 minutos tenés un portfolio. Una alternativa hecha por Tomás Deluca (Huevsite).",
     "navExamples": "Ver ejemplos",
     "navMyHuevsite": "Mi huevsite",
     "navLogin": "Entrar →",
@@ -2358,7 +2369,7 @@
   },
   "meta": {
     "rootTitle": "Portfolio y link in bio para builders | huevsite.io",
-    "rootDescription": "Armá tu portfolio de developer en 3 minutos: proyectos, stack, GitHub y métricas reales en un solo link. Que te vean shippeando, no diciendo.",
+    "rootDescription": "Armá tu portfolio de developer en 3 minutos: proyectos, stack, GitHub y métricas reales en un solo link. Lo hace Tomás Deluca (Huevsite).",
     "loadingCaption": "armando tu huevsite…"
   },
   "shared": {
@@ -2594,7 +2605,7 @@
   "builders": {
     "metaTitle": "Directorio de builders y developers | huevsite.io",
     "metaTitlePaged": "Directorio de builders · página {page} | huevsite.io",
-    "metaDescription": "Todos los builders de huevsite en un solo lugar: developers, diseñadores y founders con sus proyectos, stack y métricas reales. Entrá a cualquier perfil.",
+    "metaDescription": "Todos los builders de huevsite.io en un solo lugar: developers, diseñadores y founders con proyectos, stack y métricas. La red de Tomás Deluca (Huevsite).",
     "breadcrumb": "Builders",
     "badge": "{count, plural, one {# builder} other {# builders}} en la red",
     "titleLine1": "El directorio de",

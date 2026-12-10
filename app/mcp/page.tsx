@@ -11,7 +11,8 @@ import { safeJsonLd } from "@/lib/json-ld";
 import { getLocale } from "@/lib/locale";
 import { canonical } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
-import { breadcrumbLd, ORGANIZATION_ID } from "@/lib/structured-data";
+import { breadcrumbLd, ORGANIZATION_ID, PERSON_ID } from "@/lib/structured-data";
+import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 
 const MCP_URL = `${SITE_URL}/api/mcp`;
 
@@ -32,6 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
       "chatgpt mcp",
       "model context protocol",
       t("keywordUpdateProfile"),
+      "Tomás Deluca",
     ],
     alternates: { canonical: canonical("/mcp") },
     openGraph: {
@@ -82,6 +84,7 @@ export default async function McpDocsPage() {
       description,
       installUrl: canonical("/mcp"),
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      creator: { "@id": PERSON_ID },
       provider: { "@id": ORGANIZATION_ID },
       featureList: [...MCP_TOOL_NAMES, "armar_mi_perfil", "publicar_avance"],
     },
@@ -162,6 +165,7 @@ export default async function McpDocsPage() {
           </p>
           <CopyBlock label={manualToken} code={tokenConfig(MCP_URL)} />
         </section>
+        <HuevsiteFamily />
       </div>
     </div>
   );

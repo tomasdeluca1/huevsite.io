@@ -10,6 +10,7 @@ import { canonical, keywordsFor } from "@/lib/seo";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, collectionPageLd } from "@/lib/structured-data";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
+import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 import { flagEmoji } from "@/lib/countries";
 
 /**
@@ -309,6 +310,8 @@ export default async function BuildersDirectoryPage({
           </nav>
         )}
       </main>
+
+      <HuevsiteFamily />
 
       <footer className="mx-auto w-full max-w-[1440px] border-t border-[var(--border)] px-6 py-10 text-center">
         <p className="mb-4 text-sm text-[var(--text-dim)]">{t("ctaSub")}</p>

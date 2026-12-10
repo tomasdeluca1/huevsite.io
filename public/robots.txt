@@ -68,6 +68,8 @@ Allow: /
 # Perplexity AI
 User-agent: PerplexityBot
 Allow: /
+User-agent: Perplexity-User
+Allow: /
 
 # Anthropic / Claude
 User-agent: Claude-Web

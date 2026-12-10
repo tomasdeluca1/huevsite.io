@@ -7,9 +7,9 @@ import { canonical, keywordsFor } from "@/lib/seo";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io";
 
-const BASE_TITLE = "Builders Hunt — lanzamientos de la semana | huevsite.io";
+const BASE_TITLE = "Builders Hunt: lanzamientos de la semana | huevsite.io";
 const BASE_DESCRIPTION =
-  "Lo que los builders lanzan cada semana: productos nuevos, side projects y startups. Votá los que te gustan y lanzá el tuyo.";
+  "Lo que los builders lanzan cada semana en huevsite.io, la red de Tomás Deluca (Huevsite): productos nuevos, side projects y startups.";
 
 // Shared-launch deep links (/feed?launch=<id>) get their own OG: the launched
 // product's info with an upvote CTA, rendered by /api/og/launch/[id]. Without

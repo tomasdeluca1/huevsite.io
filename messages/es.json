@@ -1816,7 +1816,8 @@
     "testimonialsPick": "Elegí un testimonio",
     "testimonialsFaces": "Caras de builders",
     "testimonialsFacePick": "Lo que dijo {name}",
-    "testimonialsFaceHint": "Arrastrá para inclinar · tocá una cara"
+    "testimonialsFaceHint": "Pasá el mouse · tocá para dar vuelta",
+    "testimonialsFaceClose": "Cerrar"
   },
   "pricing": {
     "pageMetaTitle": "Precios: portfolio para builders desde $0 | huevsite.io",

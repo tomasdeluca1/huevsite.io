@@ -1816,7 +1816,8 @@
     "testimonialsPick": "Pick a testimonial",
     "testimonialsFaces": "Builders' faces",
     "testimonialsFacePick": "What {name} said",
-    "testimonialsFaceHint": "Drag to tilt · tap a face"
+    "testimonialsFaceHint": "Hover · tap to flip",
+    "testimonialsFaceClose": "Close"
   },
   "pricing": {
     "pageMetaTitle": "Pricing: builder portfolio from $0 | huevsite.io",

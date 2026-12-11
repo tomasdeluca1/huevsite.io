@@ -70,14 +70,6 @@ export function TestimonialsWall({ testimonials }: { testimonials: LandingTestim
 
   return (
     <section style={{ padding: "var(--section-y) 0" }} className="overflow-hidden">
-      <div style={{ maxWidth: "1100px", margin: "0 auto", padding: "0 var(--section-x)" }} className="flex flex-col items-center gap-8">
-        <div className="mx-auto max-w-[720px] text-center">
-          <div className="section-label" style={{ justifyContent: "center" }}>{t("testimonialsLabelClean")}</div>
-          <h2 className="section-title">{t("testimonialsTitle")}</h2>
-          <p className="mt-4 font-mono text-[12px] text-[var(--text-muted)]">{t("testimonialsCount", { n: testimonials.length })}</p>
-        </div>
-      </div>
-
       <TestimonialFaceBoard testimonials={testimonials} />
 
       {SHOW_FEATURED_QUOTE && current && (

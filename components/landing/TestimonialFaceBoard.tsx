@@ -1,16 +1,47 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
-import { boardFaces, ticketQuote, type BoardFace } from "@/lib/testimonial-faces";
+import { boardFaces, ticketQuote, WIDE_AT, type BoardFace } from "@/lib/testimonial-faces";
 import styles from "./TestimonialFaceBoard.module.css";
-
-const WIDE_AT = 640;
 
 function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n));
+}
+
+// Globo al lado de la boca (mentón). En mobile va arriba o abajo para no salir de la pantalla.
+function placeBubble(head: HTMLElement, bubble: HTMLElement, board: HTMLElement) {
+  const br = board.getBoundingClientRect();
+  const hr = head.getBoundingClientRect();
+  const mouthX = hr.left + hr.width / 2 - br.left;
+  const mouthY = hr.top + hr.height * 0.84 - br.top;
+  const pad = 12;
+  const bw = Math.min(300, br.width - pad * 2);
+  bubble.style.width = `${bw}px`;
+  const bh = bubble.offsetHeight;
+  let left = clamp(mouthX - bw / 2, pad, Math.max(pad, br.width - bw - pad));
+  let top: number;
+  let tail: "top" | "bottom";
+  const viewTop = Math.max(pad, -br.top + 8);
+  const viewBottom = Math.min(br.height - pad, window.innerHeight - br.top - 8);
+  const below = mouthY + 8;
+  if (below + bh <= viewBottom - 4) {
+    top = below;
+    tail = "top";
+  } else if (mouthY - bh - 10 >= viewTop) {
+    top = mouthY - bh - 10;
+    tail = "bottom";
+  } else {
+    top = clamp(viewBottom - bh, viewTop, Math.max(viewTop, viewBottom - bh));
+    tail = top + bh * 0.5 < mouthY ? "top" : "bottom";
+  }
+  const tailAt = clamp(mouthX - left, 22, Math.max(22, bw - 22));
+  bubble.style.left = `${left}px`;
+  bubble.style.top = `${top}px`;
+  bubble.dataset.tail = tail;
+  bubble.style.setProperty("--tail", `${tailAt}px`);
 }
 
 export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTestimonial[] }) {
@@ -27,11 +58,13 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
   facesRef.current = faces;
   const suppressClick = useRef(false);
   const [broken, setBroken] = useState<Record<string, true>>({});
-  const [tip, setTip] = useState(50);
   const [reduce, setReduce] = useState(false);
-  const defaultId = faces.find((f) => f.testimonial.username === "tomidelu")?.testimonial.id ?? faces[0]?.testimonial.id ?? "";
-  const [activeId, setActiveId] = useState(defaultId);
-  const active = faces.find((f) => f.testimonial.id === activeId) ?? faces[0];
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const active = faces.find((f) => f.testimonial.id === activeId) ?? null;
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const activeIdRef = useRef<string | null>(null);
+  activeIdRef.current = activeId;
+  const clearTimer = useRef<number>(0);
 
   useEffect(() => {
     const board = boardRef.current;
@@ -62,6 +95,9 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
         const py = cur.y * slot.z * 0.28;
         tilt.style.transform = `translate3d(${px.toFixed(2)}px, ${py.toFixed(2)}px, ${slot.z}px) rotate(${slot.rot}deg)`;
       }
+      const id = activeIdRef.current;
+      const head = id ? nodes.current.get(id) : null;
+      if (head && bubbleRef.current) placeBubble(head, bubbleRef.current, board);
     };
 
     const tick = (now: number) => {
@@ -184,36 +220,60 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
     };
   }, [faces.length]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const board = boardRef.current;
     const el = active ? nodes.current.get(active.testimonial.id) : null;
-    if (!board || !el) return;
-    const place = () => {
-      const br = board.getBoundingClientRect();
-      const sr = el.getBoundingClientRect();
-      if (!br.width) return;
-      setTip(clamp(((sr.left + sr.width / 2 - br.left) / br.width) * 100, 8, 92));
-    };
+    const bubble = bubbleRef.current;
+    if (!board || !el || !bubble) return;
+    const place = () => placeBubble(el, bubble, board);
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [active, faces.length]);
 
-  if (!active) return null;
+  if (!faces.length) return null;
 
-  const select = (id: string) => setActiveId(id);
+  const select = (id: string) => {
+    window.clearTimeout(clearTimer.current);
+    setActiveId(id);
+  };
+  const scheduleClear = () => {
+    window.clearTimeout(clearTimer.current);
+    clearTimer.current = window.setTimeout(() => {
+      if (boardRef.current?.contains(document.activeElement)) return;
+      setActiveId(null);
+    }, 160);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      setActiveId(null);
+      return;
+    }
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
-    const i = faces.findIndex((f) => f.testimonial.id === active.testimonial.id);
-    const next = e.key === "Home" ? 0 : e.key === "End" ? faces.length - 1 : e.key === "ArrowRight" ? (i + 1) % faces.length : (i - 1 + faces.length) % faces.length;
+    const i = active ? faces.findIndex((f) => f.testimonial.id === active.testimonial.id) : -1;
+    const next = e.key === "Home" || i < 0 ? 0 : e.key === "End" ? faces.length - 1 : e.key === "ArrowRight" ? (i + 1) % faces.length : (i - 1 + faces.length) % faces.length;
     const id = faces[next].testimonial.id;
     select(id);
     nodes.current.get(id)?.focus();
   };
 
   return (
-    <div ref={boardRef} className={styles.board} onKeyDown={onKeyDown}>
+    <div
+      ref={boardRef}
+      className={styles.board}
+      onKeyDown={onKeyDown}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") scheduleClear();
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setActiveId(null);
+      }}
+      onClick={(e) => {
+        const target = e.target as HTMLElement;
+        if (!target.closest("button") && !target.closest("[data-bubble]")) setActiveId(null);
+      }}
+    >
       <div
         ref={stageRef}
         className={styles.stage}
@@ -231,7 +291,7 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
               key={face.testimonial.id}
               face={face}
               index={i}
-              pressed={face.testimonial.id === active.testimonial.id}
+              pressed={face.testimonial.id === active?.testimonial.id}
               broken={!!broken[face.testimonial.id]}
               label={t("testimonialsFacePick", { name: face.testimonial.name })}
               quoteId={quoteId}
@@ -255,13 +315,23 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
         </div>
       </div>
 
-      <figure id={quoteId} className={styles.ticket} style={{ ["--tip" as string]: `${tip}%` }} aria-live="polite">
-        <blockquote key={active.testimonial.id} className={reduce ? styles.quoteStill : styles.quote}>{ticketQuote(active.testimonial.quote)}</blockquote>
-        <Link href={`/${active.testimonial.username}`} className={styles.who}>
-          <span className={styles.name}>{active.testimonial.name}</span>
-          <span className={styles.at}>@{active.testimonial.username}</span>
-        </Link>
-      </figure>
+      {active && (
+        <div
+          ref={bubbleRef}
+          id={quoteId}
+          data-bubble
+          data-tail="left"
+          className={reduce ? styles.bubbleStill : styles.bubble}
+          role="status"
+          onPointerEnter={() => window.clearTimeout(clearTimer.current)}
+        >
+          <p className={styles.bubbleText}>{ticketQuote(active.testimonial.quote)}</p>
+          <Link href={`/${active.testimonial.username}`} className={styles.who}>
+            <span className={styles.name}>{active.testimonial.name}</span>
+            <span className={styles.at}>@{active.testimonial.username}</span>
+          </Link>
+        </div>
+      )}
       <p id={hintId} className={styles.hint}>{t("testimonialsFaceHint")}</p>
     </div>
   );
@@ -322,6 +392,7 @@ function Sticker({
       onClick={onSelect}
     >
       <span className={styles.tilt} data-tilt>
+        <span className={styles.lift}>
         {broken ? (
           <span className={styles.mono} aria-hidden>{person.name.charAt(0).toUpperCase()}</span>
         ) : (
@@ -339,6 +410,7 @@ function Sticker({
             onError={onBroken}
           />
         )}
+        </span>
       </span>
     </button>
   );

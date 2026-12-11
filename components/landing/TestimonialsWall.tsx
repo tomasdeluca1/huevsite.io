@@ -9,6 +9,10 @@ import { TestimonialFaceBoard } from "@/components/landing/TestimonialFaceBoard"
 
 const ROTATE_MS = 6500;
 
+// La cita grande (avatar, comillas, caras chicas y barra) queda apagada.
+// Pasalo a true para volver a mostrarla arriba de la marquesina.
+const SHOW_FEATURED_QUOTE = false;
+
 function Face({ t, size, className = "" }: { t: LandingTestimonial; size: number; className?: string }) {
   return t.avatarUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
@@ -53,7 +57,7 @@ export function TestimonialsWall({ testimonials }: { testimonials: LandingTestim
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (paused || pool.length < 2) return;
+    if (!SHOW_FEATURED_QUOTE || paused || pool.length < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setTimeout(() => setActive((i) => (i + 1) % pool.length), ROTATE_MS);
     return () => window.clearTimeout(id);
@@ -66,18 +70,20 @@ export function TestimonialsWall({ testimonials }: { testimonials: LandingTestim
 
   return (
     <section style={{ padding: "var(--section-y) 0" }} className="overflow-hidden">
-      <div style={{ maxWidth: "1100px", margin: "0 auto", padding: "0 var(--section-x)" }} className="flex flex-col items-center gap-10">
+      <div style={{ maxWidth: "1100px", margin: "0 auto", padding: "0 var(--section-x)" }} className="flex flex-col items-center gap-8">
         <div className="mx-auto max-w-[720px] text-center">
           <div className="section-label" style={{ justifyContent: "center" }}>{t("testimonialsLabelClean")}</div>
           <h2 className="section-title">{t("testimonialsTitle")}</h2>
           <p className="mt-4 font-mono text-[12px] text-[var(--text-muted)]">{t("testimonialsCount", { n: testimonials.length })}</p>
         </div>
+      </div>
 
-        <TestimonialFaceBoard testimonials={testimonials} />
+      <TestimonialFaceBoard testimonials={testimonials} />
 
-        {current && (
+      {SHOW_FEATURED_QUOTE && current && (
+        <div style={{ maxWidth: "1100px", margin: "28px auto 0", padding: "0 var(--section-x)" }}>
           <div
-            className="relative w-full max-w-[860px] overflow-hidden rounded-[1.8rem] border border-[rgba(200,255,0,0.25)] bg-[rgba(200,255,0,0.03)] px-6 py-8 md:px-12 md:py-12"
+            className="relative mx-auto w-full max-w-[860px] overflow-hidden rounded-[1.8rem] border border-[rgba(200,255,0,0.25)] bg-[rgba(200,255,0,0.03)] px-6 py-8 md:px-12 md:py-12"
             onMouseEnter={() => setPaused(true)}
             onMouseLeave={() => setPaused(false)}
           >
@@ -131,8 +137,8 @@ export function TestimonialsWall({ testimonials }: { testimonials: LandingTestim
               </div>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {testimonials.length >= 4 && (
         <div className="hv-marquee-wrap relative mt-10 flex flex-col gap-3">

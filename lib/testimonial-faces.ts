@@ -21,11 +21,11 @@ export const FACE_CUTOUTS: Record<string, FaceCutout> = {
 export type FaceSlot = { x: number; y: number; w: number; rot: number; z: number };
 
 // Lienzo fijo. El CSS lo escala al ancho real (mismos números en el module).
-export const WIDE_CANVAS = { w: 1280, h: 640 };
-export const NARROW_CANVAS = { w: 390, h: 780 };
+export const WIDE_CANVAS = { w: 1280, h: 580 };
+export const NARROW_CANVAS = { w: 390, h: 720 };
 export const WIDE_AT = 720;
 
-// Orden fijo = composición. x/y/w son % del escenario. z es translateZ en px.
+// Orden fijo = composición. x/y/w son % del escenario. z es el orden de apilado.
 export const FACE_ORDER = [
   "actassi",
   "nachomazzoni",
@@ -40,29 +40,29 @@ export const FACE_ORDER = [
 ] as const;
 
 export const WIDE_SLOTS: FaceSlot[] = [
-  { x: 70, y: 4, w: 14, rot: -5, z: 22 },
-  { x: 16, y: 8, w: 13, rot: 6, z: 30 },
-  { x: 32, y: 1, w: 15, rot: -4, z: 28 },
-  { x: 50, y: 6, w: 16, rot: 4, z: 36 },
-  { x: 2, y: 5, w: 14, rot: -7, z: 20 },
-  { x: 1, y: 46, w: 17, rot: 5, z: 60 },
-  { x: 18, y: 36, w: 19, rot: -6, z: 82 },
-  { x: 39, y: 30, w: 23, rot: 2, z: 112 },
-  { x: 63, y: 40, w: 17, rot: -4, z: 70 },
-  { x: 78, y: 34, w: 17, rot: 5, z: 78 },
+  { x: 74.3, y: 6.1, w: 13.2, rot: -6, z: 4 },
+  { x: 28.7, y: 1.4, w: 12.8, rot: 3, z: 5 },
+  { x: 43.7, y: 1.9, w: 12.2, rot: -2, z: 6 },
+  { x: 58.1, y: 2.9, w: 14, rot: 4, z: 7 },
+  { x: 12.5, y: 5.6, w: 14, rot: -5, z: 3 },
+  { x: 15.2, y: 48.6, w: 12, rot: 5, z: 8 },
+  { x: 29.4, y: 49.6, w: 11.2, rot: -4, z: 9 },
+  { x: 42.8, y: 44.4, w: 14.2, rot: 2, z: 12 },
+  { x: 59.2, y: 50.1, w: 11.8, rot: -3, z: 10 },
+  { x: 73.2, y: 49.8, w: 11.6, rot: 6, z: 11 },
 ];
 
 export const NARROW_SLOTS: FaceSlot[] = [
-  { x: 1, y: 1, w: 24, rot: -4, z: 18 },
-  { x: 26, y: 2, w: 23, rot: 5, z: 22 },
-  { x: 50, y: 0, w: 24, rot: -3, z: 26 },
-  { x: 66, y: 60, w: 32, rot: 4, z: 46 },
-  { x: 74, y: 3, w: 24, rot: -6, z: 20 },
-  { x: 0, y: 30, w: 30, rot: 4, z: 50 },
-  { x: 68, y: 32, w: 30, rot: -5, z: 58 },
-  { x: 28, y: 26, w: 40, rot: 2, z: 100 },
-  { x: 0, y: 62, w: 32, rot: -3, z: 42 },
-  { x: 33, y: 58, w: 32, rot: 5, z: 66 },
+  { x: 66.1, y: 2, w: 24, rot: -5, z: 4 },
+  { x: 21.2, y: 19.1, w: 28, rot: 3, z: 5 },
+  { x: 52.8, y: 19.9, w: 26, rot: -2, z: 6 },
+  { x: 37.5, y: 0.8, w: 25, rot: 5, z: 7 },
+  { x: 9.9, y: 2.6, w: 24, rot: -4, z: 3 },
+  { x: 8.4, y: 43.5, w: 24, rot: 4, z: 8 },
+  { x: 22.2, y: 64.9, w: 26, rot: -5, z: 9 },
+  { x: 36, y: 41.7, w: 28, rot: 2, z: 12 },
+  { x: 67.6, y: 43.9, w: 24, rot: -3, z: 10 },
+  { x: 51.8, y: 65.8, w: 26, rot: 5, z: 11 },
 ];
 
 export type BoardFace = {

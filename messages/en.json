@@ -1816,6 +1816,10 @@
     "testimonialsPick": "Pick a testimonial",
     "testimonialsFaces": "Builders' faces",
     "testimonialsFacePick": "What {name} said",
+    "testimonialsBoardKicker": "just show up",
+    "testimonialsBoardLead": "Show what you",
+    "testimonialsBoardMark": "make.",
+    "testimonialsBoardCount": "{n} on the board",
     "testimonialsFaceHint": "Hover · tap to flip",
     "testimonialsFaceClose": "Close"
   },

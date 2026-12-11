@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
+import { TestimonialFaceBoard } from "@/components/landing/TestimonialFaceBoard";
 
 const ROTATE_MS = 6500;
 
@@ -69,15 +70,10 @@ export function TestimonialsWall({ testimonials }: { testimonials: LandingTestim
         <div className="mx-auto max-w-[720px] text-center">
           <div className="section-label" style={{ justifyContent: "center" }}>{t("testimonialsLabelClean")}</div>
           <h2 className="section-title">{t("testimonialsTitle")}</h2>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
-            <span className="flex">
-              {testimonials.slice(0, 8).map((x, i) => (
-                <Face key={x.id} t={x} size={30} className={`border-2 border-[#050505] ${i > 0 ? "-ml-2" : ""}`} />
-              ))}
-            </span>
-            <span className="whitespace-nowrap font-mono text-[12px] text-[var(--text-muted)]">{t("testimonialsCount", { n: testimonials.length })}</span>
-          </div>
+          <p className="mt-4 font-mono text-[12px] text-[var(--text-muted)]">{t("testimonialsCount", { n: testimonials.length })}</p>
         </div>
+
+        <TestimonialFaceBoard testimonials={testimonials} />
 
         {current && (
           <div

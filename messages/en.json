@@ -1813,7 +1813,10 @@
     "proChipLaunch": "1/month → unlimited",
     "testimonialsLabelClean": "What builders say",
     "testimonialsCount": "{n} builders said it",
-    "testimonialsPick": "Pick a testimonial"
+    "testimonialsPick": "Pick a testimonial",
+    "testimonialsFaces": "Builders' faces",
+    "testimonialsFacePick": "What {name} said",
+    "testimonialsFaceHint": "Drag to tilt · tap a face"
   },
   "pricing": {
     "pageMetaTitle": "Pricing: builder portfolio from $0 | huevsite.io",

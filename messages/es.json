@@ -1813,7 +1813,10 @@
     "proChipLaunch": "1/mes → ilimitados",
     "testimonialsLabelClean": "Lo que dicen los builders",
     "testimonialsCount": "{n} builders lo dijeron",
-    "testimonialsPick": "Elegí un testimonio"
+    "testimonialsPick": "Elegí un testimonio",
+    "testimonialsFaces": "Caras de builders",
+    "testimonialsFacePick": "Lo que dijo {name}",
+    "testimonialsFaceHint": "Arrastrá para inclinar · tocá una cara"
   },
   "pricing": {
     "pageMetaTitle": "Precios: portfolio para builders desde $0 | huevsite.io",

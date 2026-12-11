@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { hasProAccess } from '@/lib/pro-access'
 import { isBingSiteAuthPath } from '@/lib/bing-site-auth'
+import { postLoginPath } from '@/lib/post-login-path'
 
 function withOauthFrameGuard(response: NextResponse, pathname: string) {
   if (pathname.startsWith('/oauth')) {
@@ -121,8 +122,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
+  // Con sesión ya abierta, /login?next=/testimonio va directo al destino (no al dashboard).
   if (isLogin && user) {
-    return NextResponse.redirect(new URL('/dashboard', request.url))
+    return NextResponse.redirect(new URL(postLoginPath(url.searchParams.get('next')), request.url))
   }
 
   return withOauthFrameGuard(response, url.pathname)

@@ -172,6 +172,35 @@
   visibility: hidden;
 }
 
+.drop,
+.float {
+  display: block;
+}
+
+.armed .drop {
+  opacity: 0;
+}
+
+.live .drop {
+  animation: hv-snap 0.78s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 62ms + 120ms);
+}
+
+.float {
+  animation: hv-bob 5.2s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.73s);
+}
+
+.sticker:hover .float,
+.sticker:focus-visible .float {
+  animation-play-state: paused;
+}
+
+.landed .slab,
+.landed .ctaDisc {
+  animation: hv-clack 0.52s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
 .tilt {
   display: block;
   transform-style: preserve-3d;
@@ -337,6 +366,13 @@
   position: fixed;
   inset: 0;
   z-index: 1000;
+}
+
+/* El oscurecido vive aparte: al cerrar se apaga el fondo, no el imán que vuelve. */
+.backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: rgba(5, 5, 5, 0.62);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -361,14 +397,60 @@
   position: relative;
   width: 100%;
   transform-style: preserve-3d;
-  animation: hv-peel 0.92s cubic-bezier(0.18, 0.84, 0.22, 1.04) both;
+  animation: hv-peel 1.05s linear both;
+  will-change: transform;
 }
 
 .closing {
   animation-name: hv-stick;
   animation-direction: normal;
-  animation-timing-function: cubic-bezier(0.4, 0.05, 0.2, 1);
-  animation-duration: 0.72s;
+  animation-duration: 0.68s;
+}
+
+.backdropOut::before {
+  animation: hv-undim 0.62s ease 0.06s both;
+}
+
+/* Al aterrizar: un aro y chispas lima detrás del dorso. */
+.burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 40px rgba(200, 255, 0, 0.35);
+  animation: hv-ring 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.burst i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(200, 255, 0, 0.7);
+  animation: hv-spark 0.66s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+
+.burst i:nth-child(odd) {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f6f6f2;
 }
 
 .rim {
@@ -394,11 +476,11 @@
   pointer-events: none;
   background: linear-gradient(90deg, #34342f, #121211 18%, #0b0b0a 50%, #121211 82%, #34342f);
   box-shadow: inset 0 0 0 1px rgba(200, 255, 0, 0.1);
-  animation: hv-ply-in 0.92s linear both;
+  animation: hv-ply-in 1.05s linear both;
 }
 
 .closing .rubberPly {
-  animation: hv-ply-out 0.72s linear both;
+  animation: hv-ply-out 0.68s linear both;
 }
 
 .frontFace {
@@ -415,6 +497,15 @@
 
 .frontFace .slab {
   width: 78%;
+}
+
+/* La cara se apaga cuando queda de canto: así su espalda nunca asoma debajo del dorso. */
+.spin .frontFace {
+  animation: hv-face-out 1.05s linear both;
+}
+
+.closing .frontFace {
+  animation: hv-face-in 0.68s linear both;
 }
 
 .settled .frontFace,
@@ -534,14 +625,24 @@
   text-underline-offset: 3px;
 }
 
+@keyframes hv-face-out {
+  0%, 34% { opacity: 1; }
+  46%, 100% { opacity: 0; }
+}
+
+@keyframes hv-face-in {
+  0%, 52% { opacity: 0; }
+  64%, 100% { opacity: 1; }
+}
+
 @keyframes hv-ply-in {
-  0%, 28% { opacity: 0; }
+  0%, 36% { opacity: 0; }
   46%, 100% { opacity: 1; }
 }
 
 @keyframes hv-ply-out {
-  0%, 52% { opacity: 1; }
-  78%, 100% { opacity: 0; }
+  0%, 58% { opacity: 1; }
+  67%, 100% { opacity: 0; }
 }
 
 /* Imán vacío: invita a dejar testimonio. */
@@ -614,15 +715,78 @@
   to { opacity: 1; }
 }
 
+/* Despegue → vuelo en arco → giro → aterrizaje con rebote. */
 @keyframes hv-peel {
-  0% { transform: translate3d(var(--dx), var(--dy), 0) scale(var(--s)) rotateY(0deg); }
-  46% { transform: translate3d(0, 0, 40px) scale(0.78) rotateY(78deg); }
+  0% {
+    transform: translate3d(var(--dx), var(--dy), 0) scale(var(--s)) rotateY(0deg) rotateZ(0deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  14% {
+    transform: translate3d(var(--dx), calc(var(--dy) - 22px), 60px) scale(calc(var(--s) * 1.18)) rotateY(-10deg) rotateZ(-5deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  58% {
+    transform: translate3d(0, -28px, 120px) scale(0.92) rotateY(132deg) rotateZ(2deg);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  80% {
+    transform: translate3d(0, 0, 28px) scale(1.045) rotateY(194deg) rotateZ(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  91% { transform: translate3d(0, 0, 28px) scale(0.99) rotateY(176deg); }
   100% { transform: translate3d(0, 0, 28px) scale(1) rotateY(180deg); }
 }
 
+/* Vuelta: amague hacia adelante y se pega de un saque. */
 @keyframes hv-stick {
-  0% { transform: translate3d(0, 0, 28px) scale(1) rotateY(180deg); }
-  100% { transform: translate3d(var(--dx), var(--dy), 0) scale(var(--s)) rotateY(0deg); }
+  0% {
+    transform: translate3d(0, 0, 28px) scale(1) rotateY(180deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  22% {
+    transform: translate3d(0, -14px, 80px) scale(1.05) rotateY(196deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1);
+  }
+  100% { transform: translate3d(var(--dx), var(--dy), 0) scale(var(--s)) rotateY(360deg); }
+}
+
+/* Los imanes se pegan de a uno al entrar en pantalla. */
+@keyframes hv-snap {
+  0% { opacity: 0; transform: translateY(-70px) scale(1.4) rotate(-9deg); }
+  55% { opacity: 1; transform: translateY(5px) scale(0.93) rotate(1deg); }
+  75% { transform: translateY(-3px) scale(1.035) rotate(0deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Respiración: casi imperceptible, cada uno a su ritmo. */
+@keyframes hv-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+/* Vuelve a la pizarra: clack. */
+@keyframes hv-clack {
+  0% { transform: scale(1.16); }
+  35% { transform: scale(0.9); }
+  60% { transform: scale(1.05); }
+  80% { transform: scale(0.985); }
+  100% { transform: scale(1); }
+}
+
+@keyframes hv-undim {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes hv-ring {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.35); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.7); }
+}
+
+@keyframes hv-spark {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(-40px) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(0.2); }
 }
 
 @container (min-width: 720px) {
@@ -661,8 +825,22 @@
   .rim {
     animation: none;
   }
-  .rubberPly {
+  .rubberPly,
+  .burst {
     display: none;
+  }
+  .spin .frontFace,
+  .closing .frontFace {
+    animation: none;
+  }
+  .live .drop,
+  .float,
+  .landed .slab,
+  .landed .ctaDisc {
+    animation: none;
+  }
+  .armed .drop {
+    opacity: 1;
   }
   .cta:hover .ctaPlus,
   .cta:focus-visible .ctaPlus {

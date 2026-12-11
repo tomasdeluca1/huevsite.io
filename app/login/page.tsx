@@ -107,6 +107,12 @@ function LoginContent() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           className="onboard-ui w-full max-w-md relative z-10 !p-10 shadow-2xl"
         >
+          {nextParam?.startsWith("/testimonio") && (
+            <div className="mb-6 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-4 py-3 text-center text-[13px] font-mono text-[var(--text-dim)]">
+              {t("testimonialBanner")}
+            </div>
+          )}
+
           {pendingClaim && (
             <div className="mb-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-4 py-3 text-[13px] font-mono text-center">
               <span className="text-[var(--text-dim)]">{t("claimBanner")}</span>

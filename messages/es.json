@@ -1817,11 +1817,14 @@
     "testimonialsFaces": "Caras de builders",
     "testimonialsFacePick": "Lo que dijo {name}",
     "testimonialsBoardKicker": "just show up",
-    "testimonialsBoardLead": "Mostrá lo que",
-    "testimonialsBoardMark": "hacés.",
-    "testimonialsBoardCount": "{n} en la pizarra",
+    "testimonialsBoardLead": "Lo que dicen los",
+    "testimonialsBoardMark": "builders.",
+    "testimonialsBoardCount": "{n} builders en la pizarra",
     "testimonialsFaceHint": "Pasá el mouse · tocá para dar vuelta",
-    "testimonialsFaceClose": "Cerrar"
+    "testimonialsFaceClose": "Cerrar",
+    "testimonialsBoardCtaBig": "tu cara acá",
+    "testimonialsBoardCtaSmall": "dejá tu testimonio",
+    "testimonialsBoardCtaLabel": "Dejá tu testimonio para sumarte a la pizarra"
   },
   "pricing": {
     "pageMetaTitle": "Precios: portfolio para builders desde $0 | huevsite.io",

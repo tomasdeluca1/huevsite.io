@@ -5,21 +5,26 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
-import { boardFaces, ticketQuote, WIDE_AT, type BoardFace, type FaceCutout } from "@/lib/testimonial-faces";
+import { buildBoard, CTA_HREF, ticketQuote, WIDE_AT, type BoardFace, type FaceCutout } from "@/lib/testimonial-faces";
+import { trackEvent } from "@/lib/track";
 import styles from "./TestimonialFaceBoard.module.css";
 
 type Origin = { id: string; cx: number; cy: number; w: number; h: number };
 type Phase = "open" | "closing";
 
 const PLIES = 22;
+// Capas del canto de goma del dorso: se ven de costado durante el giro.
+const RUBBER_PLIES = 9;
 
 export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTestimonial[] }) {
   const t = useTranslations("landing");
-  const faces = useMemo(() => boardFaces(testimonials), [testimonials]);
+  const board = useMemo(() => buildBoard(testimonials), [testimonials]);
+  const faces = board.faces;
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const nodes = useRef(new Map<string, HTMLButtonElement>());
   const restoreFocus = useRef<HTMLElement | null>(null);
+  const openedAt = useRef(0);
   const [mounted, setMounted] = useState(false);
   const [broken, setBroken] = useState<Record<string, true>>({});
   const [reduce, setReduce] = useState(false);
@@ -74,9 +79,13 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
 
   if (!faces.length) return null;
 
-  const open = (id: string) => {
+  const open = (id: string, touch = false) => {
     const el = nodes.current.get(id);
     if (!el || phase) return;
+    openedAt.current = Date.now();
+    trackEvent("testimonial_magnet_open", { username: faces.find((f) => f.testimonial.id === id)?.testimonial.username });
+    // Un toque corto al despegar, solo en touch y solo si el teléfono lo soporta.
+    if (touch && !reduce) navigator.vibrate?.(8);
     const r = el.getBoundingClientRect();
     restoreFocus.current = el;
     setOrigin({ id, cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width, h: r.height });
@@ -85,6 +94,10 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
   };
   const close = () => {
     if (!phase || phase === "closing") return;
+    trackEvent("testimonial_magnet_close", {
+      username: openFace?.testimonial.username,
+      seconds: Math.round((Date.now() - openedAt.current) / 1000),
+    });
     if (reduce) {
       setPhase(null);
       setOrigin(null);
@@ -156,6 +169,14 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
                 onFlyEnd();
               }}
             >
+              {Array.from({ length: RUBBER_PLIES }, (_, i) => (
+                <span
+                  key={i}
+                  className={styles.rubberPly}
+                  style={{ transform: `translateZ(${-18 + i * 4}px)` }}
+                  aria-hidden
+                />
+              ))}
               <div className={styles.frontFace}>
                 <HeadBody
                   cutout={openFace.cutout}
@@ -197,7 +218,10 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
           <p className={styles.count}>{t("testimonialsBoardCount", { n: faces.length })}</p>
         </header>
         <div className={styles.stage}>
-          <div className={styles.scaler}>
+          <div
+            className={styles.scaler}
+            style={{ "--hw": `${board.wideH}px`, "--hn": `${board.narrowH}px` } as CSSProperties}
+          >
             <div className={styles.canvas}>
               {faces.map((face) => (
                 <Magnet
@@ -208,7 +232,7 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
                   reduce={reduce}
                   locked={!!phase}
                   away={origin?.id === face.testimonial.id && !!phase}
-                  onOpen={() => open(face.testimonial.id)}
+                  onOpen={(touch) => open(face.testimonial.id, touch)}
                   onBroken={() => setBroken((s) => ({ ...s, [face.testimonial.id]: true }))}
                   setNode={(el) => {
                     if (el) nodes.current.set(face.testimonial.id, el);
@@ -216,6 +240,23 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
                   }}
                 />
               ))}
+              <Link
+                href={CTA_HREF}
+                className={`${styles.sticker} ${styles.cta}`}
+                style={slotVars(board.cta.wide, board.cta.narrow)}
+                aria-label={t("testimonialsBoardCtaLabel")}
+                onClick={() => trackEvent("testimonial_board_cta_click")}
+              >
+                <span className={styles.shadowSoft} aria-hidden />
+                <span className={styles.shadowHard} aria-hidden />
+                <span className={styles.tilt}>
+                  <span className={styles.ctaDisc} aria-hidden>
+                    <span className={styles.ctaPlus}>+</span>
+                    <span className={styles.ctaBig}>{t("testimonialsBoardCtaBig")}</span>
+                    <span className={styles.ctaSmall}>{t("testimonialsBoardCtaSmall")}</span>
+                  </span>
+                </span>
+              </Link>
             </div>
           </div>
         </div>
@@ -251,7 +292,11 @@ function BackPlate({
         </button>
       </div>
       <p id={`${titleId}-open`} className={styles.backQuote}>{ticketQuote(person.quote)}</p>
-      <Link href={`/${person.username}`} className={styles.backWho}>
+      <Link
+        href={`/${person.username}`}
+        className={styles.backWho}
+        onClick={() => trackEvent("testimonial_magnet_profile_click", { username: person.username })}
+      >
         <span>{person.name}</span>
         <span>@{person.username}</span>
       </Link>
@@ -303,6 +348,21 @@ function HeadBody({
   );
 }
 
+function slotVars(wide: BoardFace["wide"], narrow: BoardFace["narrow"]) {
+  return {
+    "--xw": wide.x,
+    "--yw": wide.y,
+    "--ww": wide.w,
+    "--rotw": wide.rot,
+    "--zw": wide.z,
+    "--xn": narrow.x,
+    "--yn": narrow.y,
+    "--wn": narrow.w,
+    "--rotn": narrow.rot,
+    "--zn": narrow.z,
+  } as CSSProperties;
+}
+
 function Magnet({
   face,
   broken,
@@ -320,23 +380,13 @@ function Magnet({
   reduce: boolean;
   locked: boolean;
   away: boolean;
-  onOpen: () => void;
+  onOpen: (touch: boolean) => void;
   onBroken: () => void;
   setNode: (el: HTMLButtonElement | null) => void;
 }) {
   const { testimonial: person, cutout, wide, narrow } = face;
-  const vars = {
-    "--xw": wide.x,
-    "--yw": wide.y,
-    "--ww": wide.w,
-    "--rotw": wide.rot,
-    "--zw": wide.z,
-    "--xn": narrow.x,
-    "--yn": narrow.y,
-    "--wn": narrow.w,
-    "--rotn": narrow.rot,
-    "--zn": narrow.z,
-  } as CSSProperties;
+  const vars = slotVars(wide, narrow);
+  const lastPointer = useRef<string>("mouse");
 
   const tiltTo = (el: HTMLButtonElement, nx: number, ny: number) => {
     const tilt = el.querySelector("[data-tilt]") as HTMLElement | null;
@@ -361,7 +411,13 @@ function Magnet({
       style={vars}
       aria-label={label}
       aria-expanded={away}
-      onClick={onOpen}
+      onPointerDown={(e) => {
+        lastPointer.current = e.pointerType;
+      }}
+      onClick={(e) => {
+        // detail === 0 es teclado: nunca vibra.
+        onOpen(e.detail > 0 && lastPointer.current === "touch");
+      }}
       onPointerMove={(e) => {
         if (reduce || locked || e.pointerType !== "mouse") return;
         const r = e.currentTarget.getBoundingClientRect();

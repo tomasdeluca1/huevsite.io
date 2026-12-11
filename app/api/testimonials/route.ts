@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { createClient } from "@/lib/supabase/server";
 import { getUserTestimonial, upsertTestimonial } from "@/lib/testimonial-service";
 import { scoreService } from "@/lib/score-service";
+import { processTestimonialFace } from "@/lib/face-cutout";
 
 // +50 al builder score por dejar un testimonio (no rechazado). El RPC lo
 // considera; recalculamos acá para que el puntaje se refleje al instante.
 const TESTIMONIAL_SCORE_BONUS = 50;
 
 export const dynamic = "force-dynamic";
+// La cabeza para la pizarra se genera después de responder (visión + imagen ≈ 30-60 s).
+export const maxDuration = 120;
 
 // GET own testimonial (for the /testimonio prefill + status).
 export async function GET() {
@@ -41,6 +45,10 @@ export async function POST(request: NextRequest) {
 
   // Recalcular score para reflejar el +50 al instante (no bloqueante).
   await scoreService.recomputeScore(user.id).catch(() => {});
+
+  // Cabeza para la pizarra de la landing: si la foto de perfil tiene una cara
+  // real, queda lista para cuando se apruebe. No bloquea la respuesta.
+  waitUntil(processTestimonialFace(user.id).catch((e) => console.error("testimonial face:", e)));
 
   return NextResponse.json({ ok: true, status: "pending", scoreBonus: TESTIMONIAL_SCORE_BONUS });
 }

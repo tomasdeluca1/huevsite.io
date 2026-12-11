@@ -1817,11 +1817,14 @@
     "testimonialsFaces": "Builders' faces",
     "testimonialsFacePick": "What {name} said",
     "testimonialsBoardKicker": "just show up",
-    "testimonialsBoardLead": "Show what you",
-    "testimonialsBoardMark": "make.",
-    "testimonialsBoardCount": "{n} on the board",
+    "testimonialsBoardLead": "What builders",
+    "testimonialsBoardMark": "say.",
+    "testimonialsBoardCount": "{n} builders on the board",
     "testimonialsFaceHint": "Hover · tap to flip",
-    "testimonialsFaceClose": "Close"
+    "testimonialsFaceClose": "Close",
+    "testimonialsBoardCtaBig": "your face here",
+    "testimonialsBoardCtaSmall": "leave a testimonial",
+    "testimonialsBoardCtaLabel": "Leave a testimonial to join the board"
   },
   "pricing": {
     "pageMetaTitle": "Pricing: builder portfolio from $0 | huevsite.io",

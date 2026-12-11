@@ -186,13 +186,13 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
         <span className={styles.brush} aria-hidden />
         <span className={styles.sheen} aria-hidden />
         <header className={styles.heading}>
-          <p className={styles.kicker}>{t("testimonialsBoardKicker")}</p>
+          <p className={styles.kicker}>
+            {t("testimonialsBoardKicker")}
+            <span className={styles.pin} aria-hidden />
+          </p>
           <h2 id={titleId} className={styles.title}>
-            {t("testimonialsBoardLead")}{" "}
-            <span className={styles.mark}>
-              {t("testimonialsBoardMark")}
-              <span className={styles.pin} aria-hidden />
-            </span>
+            {t("testimonialsBoardLead")}
+            <span className={styles.mark}>{t("testimonialsBoardMark")}</span>
           </h2>
           <p className={styles.count}>{t("testimonialsBoardCount", { n: faces.length })}</p>
         </header>
@@ -245,7 +245,7 @@ function BackPlate({
   return (
     <div className={styles.backPlate}>
       <div className={styles.backTop}>
-        <p className={styles.brand}>huev<span>site</span></p>
+        <p className={styles.brand}><i aria-hidden />huevsite</p>
         <button type="button" data-close className={styles.close} onClick={onClose}>
           {closeLabel}
         </button>
@@ -274,27 +274,20 @@ function HeadBody({
 }) {
   return (
     <span className={styles.slab} style={{ "--cut": `url(${cutout.src})` } as CSSProperties}>
-      {!broken && (depth ? (
-        Array.from({ length: PLIES }, (_, i) => (
-          <span
-            key={i}
-            className={i === PLIES - 1 ? styles.plyLime : styles.ply}
-            style={{ transform: `translateZ(${i * 1.8}px)` }}
-            aria-hidden
-          />
-        ))
-      ) : (
-        <>
-          <span className={styles.edge} aria-hidden />
-          <span className={`${styles.edge} ${styles.edgeLime}`} aria-hidden />
-        </>
+      {!broken && depth && Array.from({ length: PLIES }, (_, i) => (
+        <span
+          key={i}
+          className={styles.ply}
+          style={{ transform: `translateZ(${i * 1.6}px)` }}
+          aria-hidden
+        />
       ))}
       {broken ? (
         <span className={styles.mono}>{initial.toUpperCase()}</span>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          className={styles.img}
+          className={depth ? styles.img : styles.boardImg}
           src={cutout.src}
           alt=""
           width={cutout.width}

@@ -22,7 +22,7 @@ export type FaceSlot = { x: number; y: number; w: number; rot: number; z: number
 
 // Lienzo fijo. El CSS lo escala al ancho real (mismos números en el module).
 export const WIDE_CANVAS = { w: 1280, h: 580 };
-export const NARROW_CANVAS = { w: 390, h: 720 };
+export const NARROW_CANVAS = { w: 390, h: 520 };
 export const WIDE_AT = 720;
 
 // Orden fijo = composición. x/y/w son % del escenario. z es el orden de apilado.
@@ -53,16 +53,16 @@ export const WIDE_SLOTS: FaceSlot[] = [
 ];
 
 export const NARROW_SLOTS: FaceSlot[] = [
-  { x: 66.1, y: 2, w: 24, rot: -5, z: 4 },
-  { x: 21.2, y: 19.1, w: 28, rot: 3, z: 5 },
-  { x: 52.8, y: 19.9, w: 26, rot: -2, z: 6 },
-  { x: 37.5, y: 0.8, w: 25, rot: 5, z: 7 },
-  { x: 9.9, y: 2.6, w: 24, rot: -4, z: 3 },
-  { x: 8.4, y: 43.5, w: 24, rot: 4, z: 8 },
-  { x: 22.2, y: 64.9, w: 26, rot: -5, z: 9 },
-  { x: 36, y: 41.7, w: 28, rot: 2, z: 12 },
-  { x: 67.6, y: 43.9, w: 24, rot: -3, z: 10 },
-  { x: 51.8, y: 65.8, w: 26, rot: 5, z: 11 },
+  { x: 67.1, y: 3.3, w: 28, rot: 5, z: 4 },
+  { x: 3.7, y: 30.6, w: 22, rot: -3, z: 5 },
+  { x: 28.2, y: 31.7, w: 21, rot: 2, z: 6 },
+  { x: 35.5, y: 2.2, w: 29, rot: 3, z: 7 },
+  { x: 4.9, y: 3.9, w: 28, rot: -4, z: 3 },
+  { x: 51.8, y: 29.5, w: 21, rot: -2, z: 8 },
+  { x: 6.4, y: 56.6, w: 26, rot: -5, z: 9 },
+  { x: 35, y: 55.5, w: 30, rot: 1, z: 12 },
+  { x: 75.3, y: 30.5, w: 21, rot: 4, z: 10 },
+  { x: 67.6, y: 59.4, w: 26, rot: 4, z: 11 },
 ];
 
 export type BoardFace = {

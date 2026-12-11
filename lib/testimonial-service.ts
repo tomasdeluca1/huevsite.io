@@ -6,6 +6,8 @@ export type LandingTestimonial = {
   name: string;
   username: string;
   avatarUrl: string | null;
+  /** Cabeza recortada generada automáticamente (null si no hay o no está lista). */
+  face?: { src: string; width: number; height: number } | null;
 };
 
 export type OwnTestimonial = {
@@ -23,6 +25,9 @@ export type AdminTestimonial = {
   name: string;
   username: string;
   avatarUrl: string | null;
+  faceStatus: string | null;
+  faceUrl: string | null;
+  faceNote: string | null;
 };
 
 // PostgREST / Postgres signal that the table hasn't been migrated yet — degrade
@@ -37,6 +42,25 @@ function isMissingTable(error: any) {
 }
 
 const MAX_QUOTE = 280;
+
+// Caras listas, en una consulta aparte: si la migración de caras todavía no
+// está aplicada, falla sola y la landing sigue igual (sin caras nuevas).
+async function getReadyFaces(svc: ReturnType<typeof createServiceRoleClient>, ids: string[]) {
+  const faces = new Map<string, { src: string; width: number; height: number }>();
+  if (!ids.length) return faces;
+  const { data, error } = await svc
+    .from("testimonials")
+    .select("id, face_url, face_width, face_height")
+    .in("id", ids)
+    .eq("face_status", "ready");
+  if (error) return faces;
+  for (const r of data || []) {
+    if (r.face_url && r.face_width > 0 && r.face_height > 0) {
+      faces.set(r.id, { src: r.face_url, width: r.face_width, height: r.face_height });
+    }
+  }
+  return faces;
+}
 
 // Approved + featured testimonials for the landing, joined to FRESH profile data.
 export async function getFeaturedTestimonials(): Promise<LandingTestimonial[]> {
@@ -55,7 +79,7 @@ export async function getFeaturedTestimonials(): Promise<LandingTestimonial[]> {
       if (!isMissingTable(error)) console.error("getFeaturedTestimonials:", error);
       return [];
     }
-    return (data || [])
+    const list = (data || [])
       .map((r: any) =>
         r.user
           ? {
@@ -68,6 +92,8 @@ export async function getFeaturedTestimonials(): Promise<LandingTestimonial[]> {
           : null
       )
       .filter(Boolean) as LandingTestimonial[];
+    const faces = await getReadyFaces(svc, list.map((t) => t.id));
+    return list.map((t) => ({ ...t, face: faces.get(t.id) ?? null }));
   } catch (e) {
     console.error("getFeaturedTestimonials exception:", e);
     return [];
@@ -150,7 +176,23 @@ export async function getAllTestimonialsForAdmin(): Promise<AdminTestimonial[]> 
       name: r.user?.name || r.user?.username || "—",
       username: r.user?.username || "",
       avatarUrl: r.user?.image ?? null,
+      faceStatus: null,
+      faceUrl: null,
+      faceNote: null,
     })) as AdminTestimonial[];
+    // Estado de la cara aparte, por la misma razón que en la landing.
+    const { data: faceRows } = await svc
+      .from("testimonials")
+      .select("id, face_status, face_url, face_note")
+      .in("id", rows.map((r) => r.id));
+    const byId = new Map((faceRows || []).map((f: any) => [f.id, f]));
+    for (const r of rows) {
+      const f: any = byId.get(r.id);
+      if (!f) continue;
+      r.faceStatus = f.face_status;
+      r.faceUrl = f.face_url;
+      r.faceNote = f.face_note;
+    }
     // pending first, then the rest by recency (already date-desc within groups)
     const rank = (s: string) => (s === "pending" ? 0 : s === "approved" ? 1 : 2);
     return rows.sort((a, b) => rank(a.status) - rank(b.status));

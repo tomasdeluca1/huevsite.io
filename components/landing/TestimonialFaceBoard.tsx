@@ -5,21 +5,33 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
-import { boardFaces, ticketQuote, WIDE_AT, type BoardFace, type FaceCutout } from "@/lib/testimonial-faces";
+import { buildBoard, CTA_HREF, ticketQuote, WIDE_AT, type BoardFace, type FaceCutout } from "@/lib/testimonial-faces";
+import { trackEvent } from "@/lib/track";
 import styles from "./TestimonialFaceBoard.module.css";
 
 type Origin = { id: string; cx: number; cy: number; w: number; h: number };
 type Phase = "open" | "closing";
 
 const PLIES = 22;
+// Capas del canto de goma del dorso: se ven de costado durante el giro.
+const RUBBER_PLIES = 9;
+const SPARKS = 10;
+const OPEN_MS = 1050;
 
 export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTestimonial[] }) {
   const t = useTranslations("landing");
-  const faces = useMemo(() => boardFaces(testimonials), [testimonials]);
+  const board = useMemo(() => buildBoard(testimonials), [testimonials]);
+  const faces = board.faces;
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const nodes = useRef(new Map<string, HTMLButtonElement>());
   const restoreFocus = useRef<HTMLElement | null>(null);
+  const openedAt = useRef(0);
+  const openedByTouch = useRef(false);
+  const slateRef = useRef<HTMLDivElement | null>(null);
+  const [entry, setEntry] = useState<"idle" | "armed" | "live">("idle");
+  const [shownCount, setShownCount] = useState(faces.length);
+  const [landedId, setLandedId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [broken, setBroken] = useState<Record<string, true>>({});
   const [reduce, setReduce] = useState(false);
@@ -33,9 +45,48 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
     setReduce(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
 
+  // Entrada: los imanes se pegan de a uno cuando la pizarra aparece en pantalla,
+  // y el contador sube con ellos. Sin JS (o con reduced-motion) quedan quietos.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = slateRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    setEntry("armed");
+    setShownCount(0);
+    let raf = 0;
+    const io = new IntersectionObserver(
+      ([hit]) => {
+        if (!hit.isIntersecting) return;
+        io.disconnect();
+        setEntry("live");
+        const start = performance.now();
+        const total = faces.length;
+        const dur = 260 + total * 60;
+        const tick = (now: number) => {
+          const p = Math.min(1, (now - start - 180) / dur);
+          setShownCount(Math.round(total * (p <= 0 ? 0 : 1 - Math.pow(1 - p, 3))));
+          if (p < 1) raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      },
+      { threshold: 0.25 },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [faces.length]);
+
+  useEffect(() => {
+    if (!landedId) return;
+    const id = window.setTimeout(() => setLandedId(null), 560);
+    return () => window.clearTimeout(id);
+  }, [landedId]);
+
   useEffect(() => {
     if (phase !== "open" || reduce) return;
-    const id = window.setTimeout(() => setSettled(true), 980);
+    const id = window.setTimeout(() => setSettled(true), OPEN_MS + 80);
     return () => window.clearTimeout(id);
   }, [phase, reduce, origin?.id]);
 
@@ -74,9 +125,14 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
 
   if (!faces.length) return null;
 
-  const open = (id: string) => {
+  const open = (id: string, touch = false) => {
     const el = nodes.current.get(id);
     if (!el || phase) return;
+    openedAt.current = Date.now();
+    openedByTouch.current = touch;
+    trackEvent("testimonial_magnet_open", { username: faces.find((f) => f.testimonial.id === id)?.testimonial.username });
+    // Un toque corto al despegar, solo en touch y solo si el teléfono lo soporta.
+    if (touch && !reduce) navigator.vibrate?.(8);
     const r = el.getBoundingClientRect();
     restoreFocus.current = el;
     setOrigin({ id, cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width, h: r.height });
@@ -85,6 +141,10 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
   };
   const close = () => {
     if (!phase || phase === "closing") return;
+    trackEvent("testimonial_magnet_close", {
+      username: openFace?.testimonial.username,
+      seconds: Math.round((Date.now() - openedAt.current) / 1000),
+    });
     if (reduce) {
       setPhase(null);
       setOrigin(null);
@@ -101,6 +161,9 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
       return;
     }
     if (phase !== "closing") return;
+    // "Clack": el imán vuelve a la pizarra con un rebote corto (y un toque en touch).
+    if (origin) setLandedId(origin.id);
+    if (openedByTouch.current) navigator.vibrate?.(6);
     setPhase(null);
     setOrigin(null);
     setSettled(false);
@@ -134,7 +197,7 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
     : undefined;
 
   const dialog = phase && openFace ? (
-    <div className={styles.backdrop} onClick={close}>
+    <div className={`${styles.backdrop} ${phase === "closing" ? styles.backdropOut : ""}`} onClick={close}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -144,6 +207,14 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.fly} style={flyStyle}>
+          {settled && !reduce && phase === "open" ? (
+            <span className={styles.burst} aria-hidden>
+              <span className={styles.ring} />
+              {Array.from({ length: SPARKS }, (_, i) => (
+                <i key={i} style={{ "--a": `${(360 / SPARKS) * i + (i % 2 ? 9 : 0)}deg`, "--d": `${i % 2 ? 150 : 190}px` } as CSSProperties} />
+              ))}
+            </span>
+          ) : null}
           {reduce ? (
             <div className={styles.backStatic}>
               <BackPlate face={openFace} titleId={titleId} closeLabel={t("testimonialsFaceClose")} onClose={close} />
@@ -156,6 +227,14 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
                 onFlyEnd();
               }}
             >
+              {Array.from({ length: RUBBER_PLIES }, (_, i) => (
+                <span
+                  key={i}
+                  className={styles.rubberPly}
+                  style={{ transform: `translateZ(${-18 + i * 4}px)` }}
+                  aria-hidden
+                />
+              ))}
               <div className={styles.frontFace}>
                 <HeadBody
                   cutout={openFace.cutout}
@@ -177,9 +256,10 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
   return (
     <div className={styles.board} onKeyDown={onKeyDown}>
       <div
-        className={styles.slate}
+        className={`${styles.slate} ${entry === "armed" ? styles.armed : ""} ${entry === "live" ? styles.live : ""}`}
         onPointerMove={onSheen}
         ref={(el) => {
+          slateRef.current = el;
           if (el) el.inert = !!phase;
         }}
       >
@@ -194,21 +274,26 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
             {t("testimonialsBoardLead")}
             <span className={styles.mark}>{t("testimonialsBoardMark")}</span>
           </h2>
-          <p className={styles.count}>{t("testimonialsBoardCount", { n: faces.length })}</p>
+          <p className={styles.count}>{t("testimonialsBoardCount", { n: shownCount })}</p>
         </header>
         <div className={styles.stage}>
-          <div className={styles.scaler}>
+          <div
+            className={styles.scaler}
+            style={{ "--hw": `${board.wideH}px`, "--hn": `${board.narrowH}px` } as CSSProperties}
+          >
             <div className={styles.canvas}>
-              {faces.map((face) => (
+              {faces.map((face, i) => (
                 <Magnet
                   key={face.testimonial.id}
+                  index={i}
+                  landed={landedId === face.testimonial.id}
                   face={face}
                   broken={!!broken[face.testimonial.id]}
                   label={t("testimonialsFacePick", { name: face.testimonial.name })}
                   reduce={reduce}
                   locked={!!phase}
                   away={origin?.id === face.testimonial.id && !!phase}
-                  onOpen={() => open(face.testimonial.id)}
+                  onOpen={(touch) => open(face.testimonial.id, touch)}
                   onBroken={() => setBroken((s) => ({ ...s, [face.testimonial.id]: true }))}
                   setNode={(el) => {
                     if (el) nodes.current.set(face.testimonial.id, el);
@@ -216,6 +301,27 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
                   }}
                 />
               ))}
+              <Link
+                href={CTA_HREF}
+                className={`${styles.sticker} ${styles.cta}`}
+                style={{ ...slotVars(board.cta.wide, board.cta.narrow), "--i": faces.length } as CSSProperties}
+                aria-label={t("testimonialsBoardCtaLabel")}
+                onClick={() => trackEvent("testimonial_board_cta_click")}
+              >
+                <span className={styles.drop}>
+                  <span className={styles.shadowSoft} aria-hidden />
+                  <span className={styles.shadowHard} aria-hidden />
+                  <span className={styles.float}>
+                    <span className={styles.tilt}>
+                      <span className={styles.ctaDisc} aria-hidden>
+                        <span className={styles.ctaPlus}>+</span>
+                        <span className={styles.ctaBig}>{t("testimonialsBoardCtaBig")}</span>
+                        <span className={styles.ctaSmall}>{t("testimonialsBoardCtaSmall")}</span>
+                      </span>
+                    </span>
+                  </span>
+                </span>
+              </Link>
             </div>
           </div>
         </div>
@@ -251,7 +357,11 @@ function BackPlate({
         </button>
       </div>
       <p id={`${titleId}-open`} className={styles.backQuote}>{ticketQuote(person.quote)}</p>
-      <Link href={`/${person.username}`} className={styles.backWho}>
+      <Link
+        href={`/${person.username}`}
+        className={styles.backWho}
+        onClick={() => trackEvent("testimonial_magnet_profile_click", { username: person.username })}
+      >
         <span>{person.name}</span>
         <span>@{person.username}</span>
       </Link>
@@ -303,29 +413,8 @@ function HeadBody({
   );
 }
 
-function Magnet({
-  face,
-  broken,
-  label,
-  reduce,
-  locked,
-  away,
-  onOpen,
-  onBroken,
-  setNode,
-}: {
-  face: BoardFace;
-  broken: boolean;
-  label: string;
-  reduce: boolean;
-  locked: boolean;
-  away: boolean;
-  onOpen: () => void;
-  onBroken: () => void;
-  setNode: (el: HTMLButtonElement | null) => void;
-}) {
-  const { testimonial: person, cutout, wide, narrow } = face;
-  const vars = {
+function slotVars(wide: BoardFace["wide"], narrow: BoardFace["narrow"]) {
+  return {
     "--xw": wide.x,
     "--yw": wide.y,
     "--ww": wide.w,
@@ -337,44 +426,142 @@ function Magnet({
     "--rotn": narrow.rot,
     "--zn": narrow.z,
   } as CSSProperties;
+}
 
-  const tiltTo = (el: HTMLButtonElement, nx: number, ny: number) => {
-    const tilt = el.querySelector("[data-tilt]") as HTMLElement | null;
-    if (!tilt) return;
-    const wideNow = window.matchMedia(`(min-width: ${WIDE_AT}px)`).matches;
-    const rot = wideNow ? wide.rot : narrow.rot;
-    tilt.style.transition = "transform 0.12s ease-out";
-    tilt.style.transform = `rotate(${rot}deg) translateY(-16px) rotateX(${(-ny * 18).toFixed(2)}deg) rotateY(${(nx * 22).toFixed(2)}deg) scale(1.08)`;
+type Pose = { lift: number; scale: number; rx: number; ry: number };
+const REST: Pose = { lift: 0, scale: 1, rx: 0, ry: 0 };
+const POSE_KEYS = ["lift", "scale", "rx", "ry"] as const;
+
+function Magnet({
+  face,
+  index,
+  landed,
+  broken,
+  label,
+  reduce,
+  locked,
+  away,
+  onOpen,
+  onBroken,
+  setNode,
+}: {
+  face: BoardFace;
+  index: number;
+  landed: boolean;
+  broken: boolean;
+  label: string;
+  reduce: boolean;
+  locked: boolean;
+  away: boolean;
+  onOpen: (touch: boolean) => void;
+  onBroken: () => void;
+  setNode: (el: HTMLButtonElement | null) => void;
+}) {
+  const { testimonial: person, cutout, wide, narrow } = face;
+  const vars = { ...slotVars(wide, narrow), "--i": index } as CSSProperties;
+  const lastPointer = useRef<string>("mouse");
+  const tiltRef = useRef<HTMLSpanElement | null>(null);
+  // Resorte por imán: sigue al mouse con inercia y al soltar vuelve con un
+  // rebote chico. Escribe el transform directo, sin re-render.
+  const sim = useRef({ x: { ...REST }, v: { lift: 0, scale: 0, rx: 0, ry: 0 }, target: { ...REST }, rot: 0, raf: 0, last: 0 });
+
+  useEffect(() => () => cancelAnimationFrame(sim.current.raf), []);
+
+  const step = (now: number) => {
+    const s = sim.current;
+    const el = tiltRef.current;
+    if (!el) {
+      s.raf = 0;
+      return;
+    }
+    const dt = Math.min(1 / 30, Math.max(1 / 240, (now - s.last) / 1000));
+    s.last = now;
+    let moving = false;
+    for (const k of POSE_KEYS) {
+      const stiffness = k === "scale" ? 260 : 190;
+      const damping = k === "scale" ? 18 : 15;
+      const a = (s.target[k] - s.x[k]) * stiffness - s.v[k] * damping;
+      s.v[k] += a * dt;
+      s.x[k] += s.v[k] * dt;
+      const eps = k === "scale" ? 0.0005 : 0.02;
+      if (Math.abs(s.v[k]) > eps || Math.abs(s.target[k] - s.x[k]) > eps) moving = true;
+    }
+    const resting = !moving && POSE_KEYS.every((k) => s.target[k] === REST[k]);
+    if (resting) {
+      s.x = { ...REST };
+      el.style.transition = "";
+      el.style.transform = "";
+      s.raf = 0;
+      return;
+    }
+    el.style.transition = "none";
+    el.style.transform = `rotate(${s.rot}deg) translateY(${s.x.lift.toFixed(2)}px) rotateX(${s.x.rx.toFixed(2)}deg) rotateY(${s.x.ry.toFixed(2)}deg) scale(${s.x.scale.toFixed(4)})`;
+    s.raf = moving ? requestAnimationFrame(step) : 0;
   };
-  const reset = (el: HTMLButtonElement) => {
-    const tilt = el.querySelector("[data-tilt]") as HTMLElement | null;
-    if (!tilt) return;
-    tilt.style.transition = "";
-    tilt.style.transform = "";
+  const kick = () => {
+    const s = sim.current;
+    if (s.raf) return;
+    s.last = performance.now();
+    s.raf = requestAnimationFrame(step);
   };
+  const aim = (pose: Pose) => {
+    sim.current.target = pose;
+    kick();
+  };
+  const hoverPose = (nx: number, ny: number): Pose => ({ lift: -18, scale: 1.08, rx: -ny * 20, ry: nx * 24 });
 
   return (
     <button
       ref={setNode}
       type="button"
-      className={`${styles.sticker} ${away ? styles.away : ""}`}
+      className={`${styles.sticker} ${away ? styles.away : ""} ${landed ? styles.landed : ""}`}
       style={vars}
       aria-label={label}
       aria-expanded={away}
-      onClick={onOpen}
+      onPointerDown={(e) => {
+        lastPointer.current = e.pointerType;
+        if (reduce || locked || e.pointerType !== "mouse") return;
+        // Apretón: se hunde un poco antes de despegar.
+        aim({ ...sim.current.target, lift: -6, scale: 0.95 });
+      }}
+      onClick={(e) => {
+        // El imán despega: vuelve a la pizarra en reposo, no en pose de hover.
+        const sm = sim.current;
+        cancelAnimationFrame(sm.raf);
+        sm.raf = 0;
+        sm.x = { ...REST };
+        sm.target = { ...REST };
+        sm.v = { lift: 0, scale: 0, rx: 0, ry: 0 };
+        if (tiltRef.current) {
+          tiltRef.current.style.transition = "";
+          tiltRef.current.style.transform = "";
+        }
+        // detail === 0 es teclado: nunca vibra.
+        onOpen(e.detail > 0 && lastPointer.current === "touch");
+      }}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "mouse") return;
+        const wideNow = window.matchMedia(`(min-width: ${WIDE_AT}px)`).matches;
+        sim.current.rot = wideNow ? wide.rot : narrow.rot;
+      }}
       onPointerMove={(e) => {
         if (reduce || locked || e.pointerType !== "mouse") return;
+        if (e.buttons) return;
         const r = e.currentTarget.getBoundingClientRect();
-        tiltTo(e.currentTarget, (e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
+        aim(hoverPose((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5));
       }}
       onPointerLeave={(e) => {
-        if (e.pointerType === "mouse") reset(e.currentTarget);
+        if (e.pointerType === "mouse") aim({ ...REST });
       }}
     >
-      <span className={styles.shadowSoft} aria-hidden />
-      <span className={styles.shadowHard} aria-hidden />
-      <span className={styles.tilt} data-tilt>
-        <HeadBody cutout={cutout} broken={broken} initial={person.name.charAt(0)} onBroken={onBroken} />
+      <span className={styles.drop}>
+        <span className={styles.shadowSoft} aria-hidden />
+        <span className={styles.shadowHard} aria-hidden />
+        <span className={styles.float}>
+          <span className={styles.tilt} ref={tiltRef}>
+            <HeadBody cutout={cutout} broken={broken} initial={person.name.charAt(0)} onBroken={onBroken} />
+          </span>
+        </span>
       </span>
     </button>
   );

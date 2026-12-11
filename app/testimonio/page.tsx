@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
@@ -16,14 +17,28 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function TestimonioPage() {
+export default async function TestimonioPage({
+  searchParams,
+}: {
+  searchParams?: Record<string, string | string[] | undefined>;
+}) {
   const t = await getTranslations("testimonio");
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const initial = user ? await getUserTestimonial(user.id) : null;
+  // Sin sesión, directo al login: al terminar vuelve acá, al formulario.
+  // Los utm_* de los mails viajan al login para no perder la atribución.
+  if (!user) {
+    const login = new URLSearchParams({ next: "/testimonio" });
+    for (const [key, value] of Object.entries(searchParams ?? {})) {
+      if (key.startsWith("utm_") && typeof value === "string") login.set(key, value.slice(0, 120));
+    }
+    redirect(`/login?${login.toString()}`);
+  }
+
+  const initial = await getUserTestimonial(user.id);
 
   return (
     <main className="min-h-screen flex items-center justify-center px-5 py-16 bg-[var(--bg)]">
@@ -40,21 +55,7 @@ export default async function TestimonioPage() {
           {t("subtitle")}
         </p>
 
-        {user ? (
-          <TestimonioForm initial={initial} />
-        ) : (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center">
-            <p className="text-sm text-[var(--text-dim)] mb-4">
-              {t("loginPrompt")}
-            </p>
-            <Link
-              href="/login?next=/testimonio"
-              className="btn btn-accent inline-flex !px-6 !py-3"
-            >
-              {t("loginCta")}
-            </Link>
-          </div>
-        )}
+        <TestimonioForm initial={initial} />
       </div>
     </main>
   );

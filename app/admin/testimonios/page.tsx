@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, X, Star, Loader2 } from "lucide-react";
+import { ArrowLeft, Check, X, Star, Loader2, RefreshCw, EyeOff, Eye } from "lucide-react";
 
 interface Row {
   id: string;
@@ -13,7 +13,18 @@ interface Row {
   name: string;
   username: string;
   avatarUrl: string | null;
+  faceStatus: "processing" | "ready" | "no_face" | "failed" | "hidden" | null;
+  faceUrl: string | null;
+  faceNote: string | null;
 }
+
+const FACE_LABEL: Record<string, string> = {
+  processing: "Generando cara…",
+  ready: "Cara en la pizarra",
+  no_face: "Sin cara en la foto",
+  failed: "Falló la cara",
+  hidden: "Cara oculta",
+};
 
 export default function AdminTestimonialsPage() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -48,6 +59,29 @@ export default function AdminTestimonialsPage() {
         setRows((prev) =>
           prev.map((r) =>
             r.id === id ? { ...r, status: updated.status, featured: updated.featured } : r
+          )
+        );
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const face = async (id: string, action: "regenerate" | "hide" | "show") => {
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/admin/testimonials/${id}/face`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setRows((prev) =>
+          prev.map((r) =>
+            r.id === id
+              ? { ...r, faceStatus: json.face_status ?? r.faceStatus, faceUrl: json.face_url ?? r.faceUrl, faceNote: json.face_note ?? null }
+              : r
           )
         );
       }
@@ -99,6 +133,54 @@ export default function AdminTestimonialsPage() {
             )}
           </div>
           <p className="text-sm text-[var(--text-dim)] mt-2 leading-relaxed whitespace-pre-wrap">“{r.quote}”</p>
+
+          <div className="flex items-center gap-3 mt-3">
+            {r.faceUrl && r.faceStatus !== "no_face" ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={r.faceUrl}
+                alt={`Cara de ${r.name} para la pizarra`}
+                className={`h-16 w-auto rounded-lg bg-[#16181b] p-1 ${r.faceStatus === "hidden" ? "opacity-40" : ""}`}
+              />
+            ) : null}
+            <div className="min-w-0">
+              <div className="text-[11px] font-mono text-[var(--text-muted)]">
+                {r.faceStatus ? FACE_LABEL[r.faceStatus] : "Cara sin generar"}
+              </div>
+              {r.faceNote && (r.faceStatus === "failed" || r.faceStatus === "no_face") && (
+                <div className="text-[11px] font-mono text-[var(--text-muted)]/70 truncate max-w-[320px]" title={r.faceNote}>
+                  {r.faceNote}
+                </div>
+              )}
+              <div className="flex items-center gap-2 mt-1.5">
+                <button
+                  onClick={() => face(r.id, "regenerate")}
+                  disabled={busyId === r.id}
+                  className="flex items-center gap-1 px-2 py-1 rounded-md bg-white/5 border border-white/10 text-[11px] font-mono text-[var(--text-muted)] hover:text-white disabled:opacity-40"
+                >
+                  <RefreshCw size={11} /> {r.faceUrl ? "Regenerar" : "Generar"}
+                </button>
+                {r.faceStatus === "ready" && (
+                  <button
+                    onClick={() => face(r.id, "hide")}
+                    disabled={busyId === r.id}
+                    className="flex items-center gap-1 px-2 py-1 rounded-md bg-white/5 border border-white/10 text-[11px] font-mono text-[var(--text-muted)] hover:text-white disabled:opacity-40"
+                  >
+                    <EyeOff size={11} /> Ocultar
+                  </button>
+                )}
+                {r.faceStatus === "hidden" && r.faceUrl && (
+                  <button
+                    onClick={() => face(r.id, "show")}
+                    disabled={busyId === r.id}
+                    className="flex items-center gap-1 px-2 py-1 rounded-md bg-white/5 border border-white/10 text-[11px] font-mono text-[var(--text-muted)] hover:text-white disabled:opacity-40"
+                  >
+                    <Eye size={11} /> Mostrar
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
 
           <div className="flex items-center gap-2 mt-4 flex-wrap">
             {r.status !== "approved" && (
@@ -153,7 +235,7 @@ export default function AdminTestimonialsPage() {
           </button>
         </div>
         <p className="text-sm text-[var(--text-muted)] mt-2">
-          Aprobá y marcá ⭐ los que querés mostrar en la home. Solo los <strong>aprobados + destacados</strong> aparecen.
+          Aprobá y marcá ⭐ los que querés mostrar en la home. Solo los <strong>aprobados + destacados</strong> aparecen. Al dejar el testimonio se genera sola la cara para la pizarra si la foto de perfil tiene una cara real; acá la podés regenerar u ocultar.
         </p>
       </header>
 

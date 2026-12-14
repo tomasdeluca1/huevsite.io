@@ -20,14 +20,18 @@ const testimonial: LandingTestimonial = {
 function render(props: Partial<Parameters<typeof CommunityProof>[0]> = {}, locale = "en") {
   return renderToStaticMarkup(createElement(
     NextIntlClientProvider,
-    { locale, timeZone: "UTC", messages: { landing: (locale === "en" ? en : es).landing } },
-    createElement(CommunityProof, {
-      totalBuilders: 0,
-      projectCount: 0,
-      activeThisWeek: 0,
-      testimonials: [],
-      ...props,
-    }),
+    {
+      locale,
+      timeZone: "UTC",
+      messages: { landing: (locale === "en" ? en : es).landing },
+      children: createElement(CommunityProof, {
+        totalBuilders: 0,
+        projectCount: 0,
+        activeThisWeek: 0,
+        testimonials: [],
+        ...props,
+      }),
+    },
   ));
 }
 

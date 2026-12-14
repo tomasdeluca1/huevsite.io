@@ -3860,7 +3860,6 @@ footer {
   animation: hv-launch-shine 1.3s ease-out 2 0.35s both;
 }
 
-/* Testimonios: filas que se mueven solas (TestimonialsWall). Pausa al pasar el mouse. */
 /* On short screens (e.g. 844×390 landscape), let the hero grow with its
    content. A viewport-height sticky frame would permanently clip the CTA. */
 @media (max-height: 600px) {

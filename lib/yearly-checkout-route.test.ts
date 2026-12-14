@@ -10,7 +10,7 @@ import { getPricingUser } from "./pricing-user";
 
 const user = { id: "f3eb3815-eea6-45a3-b981-b3b29a9f0ac2", email: "builder@example.test" };
 
-function loadCheckout(t: TestContext, profile: () => Response, signedIn = true, action: "checkout" | "pricing" = "checkout") {
+function loadCheckout(t: TestContext, profile: () => Response, signedIn = true, action: "checkout" | "pricing" = "checkout", subscriptionStatus = "active") {
   const env = process.env;
   process.env = {
     ...env,
@@ -26,6 +26,9 @@ function loadCheckout(t: TestContext, profile: () => Response, signedIn = true, 
   t.after(() => { process.env = env; });
   const fetchMock = t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = new URL(String(input));
+    if (url.href === "https://api.lemonsqueezy.com/v1/subscriptions/42") {
+      return Response.json({ data: { attributes: { status: subscriptionStatus } } });
+    }
     if (url.href === "https://api.lemonsqueezy.com/v1/checkouts") {
       return Response.json({ data: { attributes: { url: "https://huevsite.lemonsqueezy.com/checkout/buy/123" } } });
     }
@@ -143,6 +146,23 @@ test("yearly checkout redirects an existing subscriber to the pricing notice wit
   ]));
   const result = await response!;
   assert.equal(result.status, 307);
-  assert.equal(fetchMock.mock.callCount(), 2);
+  assert.equal(fetchMock.mock.callCount(), 3);
   assert.equal(result.headers.get("location"), "https://huevsite.io/precios?utm_source=launch&ref=builder&checkout=already-pro#pro");
+});
+
+test("pricing and yearly checkout allow referral Pro with an expired subscription ID", async (t) => {
+  const { withRequest, request } = loadCheckout(t, () => Response.json([
+    {
+      subscription_tier: "pro",
+      lemon_squeezy_subscription_id: "42",
+      is_lifetime: false,
+      referral_reward_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    },
+  ]), true, "pricing", "expired");
+  const pricingUser = await withRequest(getPricingUser);
+  assert.equal(pricingUser?.proCheckoutStatus, "eligible");
+  assert.equal(pricingUser?.canClaimFreeTrial, false);
+  const result = await withRequest(() => GET(request));
+  assert.equal(result.status, 302);
+  assert.equal(result.headers.get("location"), "https://huevsite.lemonsqueezy.com/checkout/buy/123");
 });

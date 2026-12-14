@@ -9,19 +9,23 @@ import { lemonCheckoutUrl } from "./lemon-checkout-url";
 
 const user = { id: "f3eb3815-eea6-45a3-b981-b3b29a9f0ac2", email: "builder@example.test" };
 
-function loadCheckout(t: TestContext, profile: () => Response, method = "GET", signedIn = true) {
+function loadCheckout(t: TestContext, profile: () => Response, method = "GET", signedIn = true, subscriptionStatus = "active") {
   const env = process.env;
   process.env = {
     ...env,
     NEXT_PUBLIC_SUPABASE_URL: "http://supabase.test",
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY: "test-key",
     SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key",
+    LEMON_SQUEEZY_API_KEY: "test-key",
     UMAMI_WEBSITE_ID: "",
     GA4_API_SECRET: "",
   };
   t.after(() => { process.env = env; });
   const fetchMock = t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo) => {
     const url = new URL(String(input));
+    if (url.href === "https://api.lemonsqueezy.com/v1/subscriptions/42") {
+      return Response.json({ data: { attributes: { status: subscriptionStatus } } });
+    }
     assert.equal(url.origin, "http://supabase.test");
     if (url.pathname === "/auth/v1/user") return Response.json(user);
     assert.equal(url.pathname, "/rest/v1/profiles");
@@ -51,20 +55,21 @@ for (const method of ["GET", "POST"]) {
     assert.equal(result.status, 303);
     assert.equal(result.headers.get("cache-control"), "no-store");
     assert.equal(result.headers.get("location"), "https://huevsite.io/precios?utm_source=launch&ref=builder&checkout=already-pro#pro");
-    assert.equal(fetchMock.mock.callCount(), 2);
+    assert.equal(fetchMock.mock.callCount(), 3);
   });
 }
 
 const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 const unpaidProfiles = [
-  ["referral Pro", { subscription_tier: "pro", referral_reward_expires_at: tomorrow }],
-  ["an active app trial", { subscription_tier: "free", free_trial_ends_at: tomorrow }],
+  ["referral Pro", { subscription_tier: "pro", referral_reward_expires_at: tomorrow, lemon_squeezy_subscription_id: null }],
+  ["referral Pro and an expired subscription ID", { subscription_tier: "pro", referral_reward_expires_at: tomorrow, lemon_squeezy_subscription_id: "42" }],
+  ["an active app trial", { subscription_tier: "free", free_trial_ends_at: tomorrow, lemon_squeezy_subscription_id: null }],
 ] as const;
 for (const [label, profile] of unpaidProfiles) {
   test(`monthly checkout remains available with ${label}`, async (t) => {
     const { response } = loadCheckout(t, () => Response.json([
-      { lemon_squeezy_subscription_id: null, is_lifetime: false, ...profile },
-    ]));
+      { is_lifetime: false, ...profile },
+    ]), "GET", true, "expired");
     const result = await response;
     assert.equal(result.status, 303);
     const checkout = new URL(result.headers.get("location")!);
@@ -76,6 +81,15 @@ for (const [label, profile] of unpaidProfiles) {
     assert.equal(checkout.searchParams.get("checkout[custom][ab]"), "outcome");
   });
 }
+
+test("monthly checkout blocks a second checkout during subscription payment retries", async (t) => {
+  const { response } = loadCheckout(t, () => Response.json([
+    { subscription_tier: "pro", lemon_squeezy_subscription_id: "42", is_lifetime: false },
+  ]), "GET", true, "past_due");
+  const result = await response;
+  assert.equal(result.status, 303);
+  assert.match(result.headers.get("location")!, /checkout=already-pro#pro$/);
+});
 
 test("monthly checkout preserves the guest login return without checking a profile", async (t) => {
   const { response, fetchMock } = loadCheckout(t, () => assert.fail("Unexpected profile read"), "GET", false);

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { hasActiveProSubscription } from "@/lib/lemon-purchases";
 import { getFreeTrialState, hasProAccess } from "@/lib/pro-access";
 
 type ProCheckoutStatus = "eligible" | "subscribed" | "lifetime" | "unavailable";
@@ -23,8 +24,11 @@ export async function getProCheckoutState(authenticatedUserId: string): Promise<
   if (error) return { status: "unavailable", canClaimFreeTrial: false };
   if (!profile) return { status: "no-profile", canClaimFreeTrial: true };
   if (profile.is_lifetime) return { status: "lifetime", canClaimFreeTrial: false };
+  const subscribed = await hasActiveProSubscription(profile.lemon_squeezy_subscription_id, { includePastDue: true });
+  if (subscribed === null) return { status: "unavailable", canClaimFreeTrial: false };
+  if (subscribed) return { status: "subscribed", canClaimFreeTrial: false };
   return {
-    status: profile.subscription_tier === "pro" && profile.lemon_squeezy_subscription_id ? "subscribed" : "eligible",
+    status: "eligible",
     canClaimFreeTrial: !hasProAccess(profile) && getFreeTrialState(profile).eligible,
   };
 }

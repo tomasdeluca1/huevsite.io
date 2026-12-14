@@ -5,6 +5,8 @@
 // Public profile fields only: username, name, visible project/building
 // blocks. No email, score, subscription or private analytics.
 
+import { resolveFounderOffer } from "@/lib/founder-offer";
+
 export const AVANCES_SITE = "https://huevsite.io";
 
 export const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -531,16 +533,9 @@ function handleLine(handle: string | null): string {
   return handle ? ` (${handle})` : "";
 }
 
-function founderBlock(channel: "x" | "instagram" | "linkedin", remaining: number, runDate: string): string {
-  return [
-    `Si querés bancar la red: Founder lifetime a USD 79. Quedan ${remaining} lugares.`,
-    `https://huevsite.io/precios?utm_source=${channel}&utm_medium=social&utm_campaign=avances_builders&utm_content=${runDate}`,
-  ].join("\n");
-}
-
-function withFounder(body: string, channel: "x" | "instagram" | "linkedin", founder: { remaining: number; runDate: string } | null): string {
-  if (!founder || !Number.isInteger(founder.remaining) || founder.remaining <= 0) return body;
-  return `${body}\n\n${founderBlock(channel, founder.remaining, founder.runDate)}`;
+function withFounder(body: string, channel: "x" | "instagram" | "linkedin", founder: { copy: string; runDate: string } | null): string {
+  if (!founder) return body;
+  return `${body}\n\n${founder.copy}\nhttps://huevsite.io/precios?utm_source=${channel}&utm_medium=social&utm_campaign=avances_builders&utm_content=${founder.runDate}`;
 }
 
 function paragraphs(parts: Array<string | null | undefined | false>): string {
@@ -577,13 +572,19 @@ export function buildCopy(input: {
   xHandle: string | null;
   igHandle: string | null;
   founder: { remaining: number; runDate: string } | null;
+  now?: Date;
 }): ChannelTexts {
   const name = collapse(input.name) || "un builder";
   const title = collapse(input.title) || "un proyecto";
   const desc = oneLineDescription(input.description);
   const xLine = handleLine(xHandleFromMention(input.xHandle));
   const igLine = handleLine(input.igHandle && input.igHandle.startsWith("@") ? input.igHandle : null);
-  const founder = input.founder && Number.isInteger(input.founder.remaining) && input.founder.remaining > 0 ? input.founder : null;
+  let founder: { copy: string; runDate: string } | null = null;
+  if (input.founder && Number.isInteger(input.founder.remaining) && input.founder.remaining > 0) {
+    const { price, launchPriceActive } = resolveFounderOffer(input.now?.getTime());
+    const deadline = launchPriceActive ? " hasta el 31/12/2026 (hora de Buenos Aires)" : "";
+    founder = { copy: `Founder lifetime: USD ${price}${deadline}.`, runDate: input.founder.runDate };
+  }
 
   let xBody: string;
   let igBody: string;
@@ -845,6 +846,7 @@ export async function runAvancesBuilders(args: {
     xHandle,
     igHandle,
     founder,
+    now,
   });
 
   const results = await publishChannels(args.publishers, texts, pick, args.dryRun);

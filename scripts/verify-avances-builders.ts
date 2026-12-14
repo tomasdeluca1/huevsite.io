@@ -284,6 +284,7 @@ const bAna = block({ id: "block-ana", user_id: ana.id, data: { title: "Nave", de
     xHandle: "https://huevsite.io/ana",
     igHandle: null as string | null,
     founder: null,
+    now: NOW,
   };
   const noAt = buildCopy(base);
   check("X sin @ si el mention es una URL", !noAt.x.includes("@"));
@@ -295,10 +296,18 @@ const bAna = block({ id: "block-ana", user_id: ana.id, data: { title: "Nave", de
   check("hashtags solo en X e IG", noAt.x.includes("#buildinpublic") && noAt.instagram.includes("#BuildeaEnPublico") && !noAt.linkedin.includes("#"));
 
   const friday = buildCopy({ ...base, xHandle: "@ana_builds", founder: { remaining: 4, runDate: RUN_DATE } });
-  check("CTA el viernes con remaining real", friday.founderCta && friday.x.includes("Quedan 4 lugares."));
+  check("CTA el viernes con remaining real", friday.founderCta && friday.x.includes("USD 79 hasta el 31/12/2026 (hora de Buenos Aires)"));
   check("utm de X", friday.x.includes("utm_source=x") && friday.x.includes(`utm_content=${RUN_DATE}`));
   check("utm de instagram y linkedin", friday.instagram.includes("utm_source=instagram") && friday.linkedin.includes("utm_source=linkedin"));
   check("X entra en 280 con CTA", xWeightedLength(friday.x) <= 280);
+
+  const after = buildCopy({
+    ...base,
+    now: new Date("2027-01-01T03:00:00.000Z"),
+    founder: { remaining: 4, runDate: "2027-01-01" },
+  });
+  check("CTA después del corte anuncia USD 129 en los tres canales",
+    after.founderCta && [after.x, after.instagram, after.linkedin].every((copy) => copy.includes("USD 129") && !copy.includes("USD 79")));
 
   const long = buildCopy({ ...base, title: "A".repeat(400), xHandle: "@ana_builds", founder: { remaining: 4, runDate: RUN_DATE } });
   check("titulo largo se recorta y X sigue en 280", xWeightedLength(long.x) <= 280 && long.x.includes("…"));

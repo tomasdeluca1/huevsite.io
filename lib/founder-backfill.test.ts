@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
-import { founderBackfillSql, founderLedgerRows, listOrders, writeFounderLedger, type LemonOrder } from "../scripts/backfill-founder-purchases";
+import { founderBackfillSql, founderLedgerRows, listOrders, resolveFounderBuyer, writeFounderLedger, type LemonOrder } from "../scripts/backfill-founder-purchases";
 import { founderRefundAlreadyRecorded, founderVariantIds, markLemonOrderRefunded } from "./lemon-purchases";
 
 const founder = founderVariantIds()[0];
@@ -71,6 +71,31 @@ test("both backfill modes fill only missing variants on the same ledger key", as
   await writeFounderLedger(supabase, rows);
   assert.deepEqual(existing.map(row => row.variant_id), [founder, "existing"]);
   assert.equal(existing[1].utm_source, "existing-source");
+});
+
+test("Founder backfill leaves an auth-only buyer unlinked instead of using a missing profile ID", async () => {
+  const id = "04784824-9d57-4f20-92a5-6941f883a718";
+  const email = "synthetic@example.org";
+  let hasProfile = false;
+  let authRequests = 0;
+  const supabase = createClient("https://example.org", "test-key", {
+    global: { fetch: async request => {
+      const url = new URL(String(request));
+      if (url.pathname === "/auth/v1/admin/users") {
+        authRequests++;
+        return Response.json({ users: [{ id, email }] });
+      }
+      assert.equal(url.pathname, "/rest/v1/profiles");
+      if (url.searchParams.has("email")) return Response.json([]);
+      assert.equal(url.searchParams.get("id"), `eq.${id}`);
+      return Response.json(hasProfile ? [{ id }] : []);
+    } },
+  });
+  const buyer = { ...order, attributes: { ...order.attributes, user_email: email } };
+  assert.equal(founderLedgerRows(buyer, await resolveFounderBuyer(supabase, buyer))[0].user_id, null);
+  assert.equal(authRequests, 1);
+  hasProfile = true;
+  assert.equal(await resolveFounderBuyer(supabase, buyer), id);
 });
 
 test("a backfilled refund does not suppress revocation until the webhook records completion", async () => {

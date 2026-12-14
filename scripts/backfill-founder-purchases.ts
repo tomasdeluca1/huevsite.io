@@ -95,25 +95,32 @@ export async function listOrders(key: string): Promise<LemonOrder[]> {
   return Array.from(orders.values());
 }
 
+async function verifiedFounderProfile(supabase: SupabaseClient, candidate: unknown): Promise<string | null> {
+  if (typeof candidate !== "string" || !UUID.test(candidate)) return null;
+  const { data, error } = await supabase.from("profiles").select("id").eq("id", candidate).maybeSingle();
+  if (error) throw new Error("Could not verify a Founder profile.");
+  return data?.id ?? null;
+}
+
+export async function resolveFounderBuyer(supabase: SupabaseClient, order: LemonOrder): Promise<string | null> {
+  const userId = await verifiedFounderProfile(supabase, order.meta?.custom_data?.user_id);
+  if (userId) return userId;
+
+  let emailMatch: string | null;
+  try {
+    emailMatch = await findUserIdByEmail(supabase, order.attributes.user_email);
+  } catch {
+    throw new Error("Could not look up a Founder buyer.");
+  }
+  return verifiedFounderProfile(supabase, emailMatch);
+}
+
 async function applyBackfill(orders: LemonOrder[], url: string, key: string) {
   const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const rows: LedgerRow[] = [];
   for (const order of orders) {
     if (!founderLedgerRows(order).length) continue;
-    const customId = order.meta?.custom_data?.user_id;
-    let userId: string | null = null;
-    if (typeof customId === "string" && UUID.test(customId)) {
-      const { data, error } = await supabase.from("profiles").select("id").eq("id", customId).maybeSingle();
-      if (error) throw new Error("Could not verify a Founder profile.");
-      userId = data?.id ?? null;
-    }
-    if (!userId) {
-      try {
-        userId = await findUserIdByEmail(supabase, order.attributes.user_email);
-      } catch {
-        throw new Error("Could not look up a Founder buyer.");
-      }
-    }
+    const userId = await resolveFounderBuyer(supabase, order);
     rows.push(...founderLedgerRows(order, userId));
   }
   await writeFounderLedger(supabase, rows);

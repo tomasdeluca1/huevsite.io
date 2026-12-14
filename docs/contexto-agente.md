@@ -45,7 +45,13 @@ TYPEFULLY_API_KEY              # Typefully API key (Settings → API). Used by l
 TYPEFULLY_SOCIAL_SET_ID        # Typefully social set with the huevsite.io LinkedIn page connected. Without both vars, LinkedIn posts are skipped with a warning (announcements still tweet)
 ```
 
-Lemon must deliver `order_created`, `order_refunded`, and `subscription_payment_success` for purchase analytics and the Founder counter. Ensure `supabase/migrations/20261101000000_lemon_purchases.sql` is applied and reconcile historical paid Founder orders/refunds against Lemon: orders predating the ledger or lacking a recognized variant are not counted.
+Lemon must deliver `order_created`, `order_refunded`, and `subscription_payment_success` for purchase analytics and the Founder counter. Ensure `supabase/migrations/20261101000000_lemon_purchases.sql` is applied, then reconcile historical Founder orders and refunds:
+
+```sh
+npx tsx scripts/backfill-founder-purchases.ts --output "$HOME/founder-backfill.sql"
+```
+
+Load `LEMONSQUEEZY_API_KEY` (or `LEMON_SQUEEZY_API_KEY`) in the environment and configure `LEMON_LIFETIME_VARIANT_ID` / `LEMON_FOUNDER_129_VARIANT_ID` if applicable. The dry run only reads Lemon and writes a private SQL file with unlinked historical orders; review the counts and SQL before running it. To link buyers where possible instead, add `--apply`, choose a fresh output filename, and supply `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The API does not reliably return checkout custom data, so the apply path falls back to the webhook's email lookup. Neither path changes profile entitlements, sends analytics, or backfills Pro subscriptions.
 
 ## Database: `profiles` table (key columns)
 ```sql

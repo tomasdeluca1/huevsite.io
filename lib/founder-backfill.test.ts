@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { founderBackfillSql, founderLedgerRows, listOrders, type LemonOrder } from "../scripts/backfill-founder-purchases";
+import { founderVariantIds } from "./lemon-purchases";
+
+const founder = founderVariantIds()[0];
+const order: LemonOrder = {
+  id: "123",
+  attributes: { status: "paid", total: 7900, test_mode: false, first_order_item: { variant_id: founder } },
+  meta: { custom_data: { utm_source: "launch", ref: "builder" } },
+};
+
+test("Founder backfill maps a live paid order and optional webhook attribution", () => {
+  const user = "04784824-9d57-4f20-92a5-6941f883a718";
+  assert.deepEqual(founderLedgerRows(order, user), [{
+    user_id: user, lemon_id: "123", variant_id: founder, event_name: "order_created", status: "paid",
+    utm_source: "launch", utm_medium: null, utm_campaign: null, utm_content: null, ref: "builder",
+  }]);
+  assert.equal(founderLedgerRows(order)[0]?.user_id, null);
+});
+
+test("Founder backfill reconciles full and partial refunds and skips non-sales", () => {
+  for (const status of ["refunded", "partial_refund"]) {
+    const rows = founderLedgerRows({ ...order, attributes: { ...order.attributes, status } });
+    assert.deepEqual(rows.map(({ event_name, status, lemon_id }) => [event_name, status, lemon_id]), [
+      ["order_created", "refunded", "123"], ["order_refunded", "refunded", "123"],
+    ]);
+  }
+  for (const attrs of [
+    { status: "pending" }, { status: "fraudulent" }, { test_mode: true }, { total: 0 },
+    { first_order_item: { variant_id: "non-founder" } },
+  ]) assert.deepEqual(founderLedgerRows({ ...order, attributes: { ...order.attributes, ...attrs } }), []);
+});
+
+test("Founder backfill SQL preserves existing ledger rows and never contains buyer emails", () => {
+  const rows = founderLedgerRows({
+    ...order,
+    attributes: { ...order.attributes, status: "refunded", user_email: "synthetic@example.org" },
+    meta: { custom_data: { ref: "friend's\\link" } },
+  });
+  const sql = founderBackfillSql(rows);
+  assert.match(sql, /on conflict \(event_name, lemon_id\) do nothing/);
+  assert.match(sql, /b\.event_name = 'order_refunded' and p\.event_name = 'order_created'/);
+  assert.ok(sql.includes("friend''s"));
+  assert.ok(!sql.includes("synthetic@example.org"));
+});
+
+test("Founder backfill reads each Lemon page with GET and refuses off-origin pagination", async (t) => {
+  const next = "https://api.lemonsqueezy.com/v1/orders?page%5Bnumber%5D=2";
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (request: URL, init: RequestInit) => {
+    calls++;
+    assert.equal(request.origin, "https://api.lemonsqueezy.com");
+    assert.equal(init.method, "GET");
+    if (calls === 1) return Response.json({ data: [order], links: { next } });
+    if (calls === 2) {
+      assert.equal(request.href, next);
+      return Response.json({ data: [order] });
+    }
+    return Response.json({ data: [], links: { next: "https://example.org/v1/orders" } });
+  });
+  assert.deepEqual(await listOrders("test-key"), [order]);
+  await assert.rejects(listOrders("test-key"), /Unexpected Lemon pagination link/);
+  assert.equal(calls, 3);
+});

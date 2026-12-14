@@ -34,7 +34,7 @@ Directorio público de todos los perfiles de builders registrados en Huevsite.io
 Listado server-rendered de perfiles públicos. Es la ruta que un crawler sin JavaScript puede seguir hasta cada `https://huevsite.io/[username]`.
 
 ### `/precios` — Planes
-Free (0 USD), Pro (9 USD por mes) y Founder (pago único: 79 USD mientras haya cupo de ese lote, 129 USD cuando se llena).
+Free (0 USD), Pro (9 USD por mes) y Founder (pago único: 79 USD hasta el 31/12/2026 inclusive, hora de Buenos Aires; 129 USD desde el 01/01/2027).
 
 ### `/linktree` — Alternativa a Linktree
 Importa un Linktree existente y lo convierte en un portfolio de builder.

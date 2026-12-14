@@ -1,7 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-// Founder batch scarcity: the $79 lifetime tier is capped at FOUNDER_SEATS_CAP
-// seats, after which the public price moves to $129 (see resolveFounderOffer).
+// Legacy Founder campaign counter; the public offer is set by resolveFounderOffer.
 // "Sold" is REAL — counted live from profiles.is_lifetime. That flag is set by
 // the Lemon order_created webhook (both the $79 and the $129 variants) AND by
 // the admin gift (POST /api/admin/grant-founder), and cleared on order_refunded.

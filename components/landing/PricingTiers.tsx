@@ -43,7 +43,7 @@ export function PricingTiers({
   utm?: string;
   /** Mismos UTMs (y ref) para mandarlos como custom data de Lemon, no como query suelta. */
   attribution?: CheckoutAttribution | null;
-  /** Precio, checkout y estado de cupo, resueltos en el server. */
+  /** Oferta Founder vigente. */
   founderOffer: FounderOffer;
 }) {
   const t = useTranslations("pricing");
@@ -54,12 +54,8 @@ export function PricingTiers({
   const proHref = user
     ? withCheckoutSuccess(buildLemonCheckoutUrl(user.id, user.email, undefined, attribution), "pro", 9)
     : loginHref;
-  const founderHref = user && founderOffer.checkoutUrl
-    ? withCheckoutSuccess(
-        buildLemonCheckoutUrl(user.id, user.email, founderOffer.checkoutUrl, attribution),
-        "founder",
-        founderOffer.price
-      )
+  const founderHref = user
+    ? appendQuery("/api/checkout/founder", utm)
     : loginHref;
   const trackTier = (tier: "free" | "pro" | "founder") =>
     trackEvent("landing_pricing_click", { tier, loggedIn: !!user?.id });
@@ -135,18 +131,9 @@ export function PricingTiers({
           <span className="text-5xl font-black text-white">{`$${founderOffer.price}`}</span>
           <span className="text-sm font-mono text-[var(--text-muted)]">{t("founderPriceUnit")}</span>
         </div>
-        {/* Founder batch: live scarcity (never renders a made-up number — the
-            count comes from profiles.is_lifetime via getFounderSeats). */}
-        {founderOffer.remaining > 0 && (
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] w-fit">
-            {t("founderSeatsLeft", { n: founderOffer.remaining })}
-          </div>
-        )}
-        {founderOffer.remaining === 0 && (
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest text-[var(--text-dim)] w-fit">
-            {t("founderCapFull")}
-          </div>
-        )}
+        <p className="mb-2 text-xs font-mono leading-relaxed text-[var(--accent)]">
+          {t(founderOffer.launchPriceActive ? "founderDeadline" : "founderDeadlinePassed")}
+        </p>
         <p className="text-xs text-[var(--text-muted)] mb-8">{t("founderSubtitle")}</p>
         <ul className="space-y-3 text-left mb-8 flex-1">
           {[t("founderFeature1"), t("founderFeature2"), t("founderFeature3"), t("founderFeature4")].map(item => (
@@ -156,21 +143,21 @@ export function PricingTiers({
             </li>
           ))}
         </ul>
-        {founderOffer.soldOut || !founderOffer.checkoutUrl ? (
+        {!founderOffer.available ? (
           <button
             disabled
             className="btn btn-ghost w-full !py-4 !rounded-2xl text-center justify-center opacity-40 cursor-not-allowed"
           >
-            {founderOffer.soldOut ? t("founderSoldOut") : t("founderCtaSoon")}
+            {t("founderCtaSoon")}
           </button>
         ) : (
-          <Link
+          <a
             href={founderHref}
             onClick={() => trackTier("founder")}
             className="btn btn-ghost w-full !py-4 !rounded-2xl text-center justify-center"
           >
             {t("founderCta")}
-          </Link>
+          </a>
         )}
       </div>
     </>

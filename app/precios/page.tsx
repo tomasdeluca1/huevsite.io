@@ -2,7 +2,6 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { PricingTiers } from "@/components/landing/PricingTiers";
-import { getFounderSeats } from "@/lib/founder-seats";
 import { resolveFounderOffer } from "@/lib/founder-offer";
 import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
 import LocaleToggle from "@/components/LocaleToggle";
@@ -48,8 +47,7 @@ export default async function PreciosPage({
   const pricingUser = user ? { id: user.id, email: user.email } : null;
   const attribution = attributionFromSearchParams(searchParams);
   const utm = attributionToQuery(attribution);
-  const founderSeats = await getFounderSeats();
-  const founderOffer = resolveFounderOffer(founderSeats);
+  const founderOffer = resolveFounderOffer();
 
   // SoftwareApplication + Offers. Makes the plan lineup machine-readable so
   // price-annotated results and AI answers quote the real numbers (including
@@ -66,9 +64,9 @@ export default async function PreciosPage({
           name: "Founder",
           price: String(founderOffer.price),
           description: tPricing("schemaFounderDescription"),
-          availability: founderOffer.soldOut
-            ? "https://schema.org/OutOfStock"
-            : "https://schema.org/InStock",
+          availability: founderOffer.available
+            ? "https://schema.org/InStock"
+            : "https://schema.org/OutOfStock",
         },
       ],
     }),

@@ -3863,14 +3863,14 @@ footer {
 /* On short screens (e.g. 844×390 landscape), let the hero grow with its
    content. A viewport-height sticky frame would permanently clip the CTA. */
 @media (max-height: 600px) {
-  .community-wall { height: auto; }
-  .community-wall-stage {
+  .landing .community-wall { height: auto; }
+  .community-wall .community-wall-stage {
     position: relative;
     top: auto;
     height: auto;
     min-height: calc(100svh - 72px);
   }
-  .community-wall-copy {
+  .community-wall .community-wall-copy {
     position: relative;
     top: auto;
     left: auto;

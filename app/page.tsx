@@ -5,6 +5,7 @@ import { getShowcaseData, getActiveBuildersThisWeek, getNetworkPulse, getAllWinn
 import LandingPageClient from "@/components/landing/LandingPageClient";
 import { SITE_URL } from "@/lib/site-url";
 import { getFeaturedTestimonials } from "@/lib/testimonial-service";
+import { getYearlyCheckoutConfig } from "@/lib/lemon-yearly-checkout";
 import { getPublishedFaqs } from "@/lib/faq-service";
 import { getSiteSettings } from "@/lib/site-settings-service";
 import { safeJsonLd } from "@/lib/json-ld";
@@ -158,6 +159,7 @@ export default async function LandingPage({
         networkPulse={networkPulse}
         heroAbVariant={heroAbVariant}
         founderOffer={founderOffer}
+        yearlyAvailable={Boolean(getYearlyCheckoutConfig())}
         utm={attributionToQuery(attributionFromSearchParams(searchParams))}
         attribution={attributionFromSearchParams(searchParams)}
         communityWall={communityWall}

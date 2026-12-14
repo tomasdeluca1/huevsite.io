@@ -12,6 +12,9 @@ import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, pricingLd } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
+import { getYearlyCheckoutConfig } from "@/lib/lemon-yearly-checkout";
+import { YEARLY_PRO_PRICE } from "@/lib/pro-yearly";
+import { getFeaturedTestimonials } from "@/lib/testimonial-service";
 
 export const dynamic = "force-dynamic";
 
@@ -48,8 +51,9 @@ export default async function PreciosPage({
   const pricingUser = user ? { id: user.id, email: user.email } : null;
   const attribution = attributionFromSearchParams(searchParams);
   const utm = attributionToQuery(attribution);
-  const founderSeats = await getFounderSeats();
+  const [founderSeats, testimonials] = await Promise.all([getFounderSeats(), getFeaturedTestimonials()]);
   const founderOffer = resolveFounderOffer(founderSeats);
+  const yearlyAvailable = Boolean(getYearlyCheckoutConfig());
 
   // SoftwareApplication + Offers. Makes the plan lineup machine-readable so
   // price-annotated results and AI answers quote the real numbers (including
@@ -62,6 +66,13 @@ export default async function PreciosPage({
       offers: [
         { name: "Free", price: "0", description: tPricing("schemaFreeDescription") },
         { name: "Pro", price: "9", recurring: true, description: tPricing("schemaProDescription") },
+        ...(yearlyAvailable ? [{
+          name: tPricing("proYearlyName"),
+          price: String(YEARLY_PRO_PRICE),
+          recurring: true,
+          unitCode: "ANN" as const,
+          description: tPricing("schemaProDescription"),
+        }] : []),
         {
           name: "Founder",
           price: String(founderOffer.price),
@@ -121,6 +132,8 @@ export default async function PreciosPage({
             utm={utm}
             attribution={attribution}
             founderOffer={founderOffer}
+            yearlyAvailable={yearlyAvailable}
+            testimonial={testimonials[0]}
           />
         </div>
 

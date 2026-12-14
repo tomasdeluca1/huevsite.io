@@ -3,10 +3,12 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Sparkles, CheckCircle2, Loader2, BadgeCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { buildLemonCheckoutUrl } from "@/lib/lemon-checkout-url";
 import { supabase } from "@/lib/supabase";
 import { FreeTrialState } from "@/lib/profile-types";
+import { FREE_TRIAL_DAYS } from "@/lib/pro-trial";
 
 interface Props {
   isOpen: boolean;
@@ -65,7 +67,7 @@ export function UpgradeModal({ isOpen, onClose, accentColor, freeTrial, onClaimT
             </h3>
             <p className="text-[var(--text-dim)] text-sm mx-auto max-w-[280px] leading-relaxed">
               {showTrialCTA
-                ? t("upgradeModal.subtitleTrial")
+                ? t("upgradeModal.subtitleTrial", { days: FREE_TRIAL_DAYS })
                 : t("upgradeModal.subtitle")}
             </p>
           </div>
@@ -105,8 +107,11 @@ export function UpgradeModal({ isOpen, onClose, accentColor, freeTrial, onClaimT
               </button>
             )}
             <p className="text-center text-[10px] text-[var(--text-muted)] mt-4 font-mono uppercase tracking-widest">
-              {showTrialCTA ? t("upgradeModal.footerTrial") : t("upgradeModal.footer")}
+              {showTrialCTA ? t("upgradeModal.footerTrial", { days: FREE_TRIAL_DAYS }) : t("upgradeModal.footer")}
             </p>
+            <Link href="/precios#pro" className="mt-4 block text-center text-sm text-[var(--text-dim)] underline underline-offset-4 hover:text-white">
+              {t("upgradeModal.comparePlans")}
+            </Link>
           </div>
         </motion.div>
       </div>

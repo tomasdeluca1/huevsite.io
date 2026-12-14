@@ -19,12 +19,14 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  ExternalLink
+  ExternalLink,
+  Download
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Tooltip } from "@/components/ui/Tooltip";
 import Link from "next/link";
+import { insightsVisitorsCsv } from "@/lib/insights-csv";
 
 type TFn = (key: string, values?: Record<string, any>) => string;
 
@@ -75,6 +77,7 @@ interface InsightsData {
   endDate: string;
   granularity: "hour" | "day";
   onlineNow: number;
+  lastTrialInsightsView: boolean;
 }
 
 interface Props {
@@ -844,6 +847,15 @@ export function InsightsTab({ accentColor, blocks, subscriptionTier, onOptimizeB
             <RefreshCw size={14} className="group-hover:rotate-180 transition-transform duration-700" />
             {t("insights.refreshData")}
           </button>
+          {data?.dailyVisitors.length && !data.lastTrialInsightsView ? (
+            <a
+              href={`data:text/csv;charset=utf-8,${encodeURIComponent(insightsVisitorsCsv(data.dailyVisitors, data.granularity))}`}
+              download={`huevsite-visitors-${data.startDate}-${data.endDate}.csv`}
+              className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 text-xs font-bold text-white/70 hover:bg-white/10"
+            >
+              <Download size={14} /> {t("insights.exportVisitorsCsv")}
+            </a>
+          ) : null}
         </div>
       </div>
 

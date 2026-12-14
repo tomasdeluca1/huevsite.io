@@ -13,7 +13,7 @@ El creador entra en cada rama por cuatro vías, no solo por el title:
 3. `keywordsFor()` antepone Tomás Deluca, Tomas Deluca, El Huevo y Huevsite Studio en cada página indexable que lo usa.
 4. La home tiene la definición (`data-speakable`), la sección `#quien-lo-hizo` y las preguntas de `#preguntas`. El bloque "Más productos de Huevsite" está en home, explorar, directorio, ranking, precios, linktree, blog, recruiters y la guía del MCP.
 
-No se inventan ratings, cantidades de usuarios, premios ni precios. Pro es 9 USD por mes. Founder es 79 USD mientras queda cupo de ese lote y 129 USD cuando se llena (`lib/founder-offer.ts` y los términos).
+No se inventan ratings, cantidades de usuarios, premios ni precios. Pro es 9 USD por mes. Founder es 79 USD hasta el 31/12/2026 inclusive (hora de Buenos Aires) y 129 USD desde el 01/01/2027 (`lib/founder-offer.ts`).
 
 ## Head
 
@@ -56,7 +56,7 @@ Están en `#preguntas` como `details` (la respuesta está en el HTML aunque el u
 | --- | --- | --- |
 | ¿Qué es huevsite.io? | Portfolio y link in bio, y la red donde los builders se rankean. | Primera oración nombra a Tomás Deluca (Huevsite). |
 | ¿Quién hizo huevsite.io? | Tomás Deluca, El Huevo, Buenos Aires. Just Show Up. Huevsite Studio. | huevsite.com y huevsite.io/tomidelu |
-| ¿Es gratis? / ¿cuánto cuesta? | Free sin tarjeta. Pro 9 USD/mes. Founder 79 o 129 según cupo. | El schema de software tiene `creator`. |
+| ¿Es gratis? / ¿cuánto cuesta? | Free sin tarjeta. Pro 9 USD/mes. Founder 79 hasta el 31/12/2026 inclusive (hora de Buenos Aires), 129 desde el 01/01/2027. | El schema de software tiene `creator`. |
 | ¿En qué se diferencia de Linktree? | Linktree es una lista. huevsite es un portfolio en una red. | La comparación vive en la home y en `/linktree`. |
 | ¿Para quién es? | Devs, diseñadores, founders e indie hackers, sobre todo LATAM, y quien contrata. | Misma FAQ. |
 | ¿Cómo se muestra GitHub? | Login con GitHub y bloque con el usuario público. | No promete un import mágico de métricas privadas. |

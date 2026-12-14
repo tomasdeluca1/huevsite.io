@@ -5,7 +5,7 @@ export type AeoFaqItem = { q: string; a: string };
 /**
  * Answer-first FAQs for the questions in docs/seo/keyword-tree.md.
  * Prices match messages/es.json pricing copy and lib/founder-offer.ts
- * (Pro $9/mo, Founder $79 while the batch has seats, $129 after).
+ * (Pro $9/mo, Founder $79 through Dec 31, 2026 in Buenos Aires, $129 after).
  * No ratings, user counts or awards.
  */
 export const AEO_FAQ: Record<Locale, { label: string; title: string; items: AeoFaqItem[] }> = {
@@ -23,7 +23,7 @@ export const AEO_FAQ: Record<Locale, { label: string; title: string; items: AeoF
       },
       {
         q: "¿huevsite.io es gratis?",
-        a: "Sí. El plan Free no pide tarjeta. Pro sale 9 USD por mes e incluye dominio propio, insights, más bloques y más visibilidad. Founder es un pago único: 79 USD mientras queda cupo de ese lote y 129 USD cuando se llena. El precio vigente está en huevsite.io/precios.",
+        a: "Sí. El plan Free no pide tarjeta. Pro sale 9 USD por mes e incluye dominio propio, insights, más bloques y más visibilidad. Founder es un pago único: 79 USD hasta el 31/12/2026 inclusive (hora de Buenos Aires) y 129 USD desde el 01/01/2027. El precio vigente está en huevsite.io/precios.",
       },
       {
         q: "¿En qué se diferencia de Linktree?",
@@ -57,7 +57,7 @@ export const AEO_FAQ: Record<Locale, { label: string; title: string; items: AeoF
       },
       {
         q: "Is huevsite.io free?",
-        a: "Yes. The Free plan does not ask for a card. Pro is 9 USD per month and adds a custom domain, insights, more blocks and more visibility. Founder is a one-time payment: 79 USD while that batch has seats left, and 129 USD after it fills. The live price is on huevsite.io/precios.",
+        a: "Yes. The Free plan does not ask for a card. Pro is 9 USD per month and adds a custom domain, insights, more blocks and more visibility. Founder is a one-time payment: 79 USD through Dec 31, 2026 (Buenos Aires time), and 129 USD starting Jan 1, 2027. The live price is on huevsite.io/precios.",
       },
       {
         q: "How is it different from Linktree?",

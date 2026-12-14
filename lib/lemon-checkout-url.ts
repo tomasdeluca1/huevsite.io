@@ -20,15 +20,6 @@ export const lemonLifetimeCheckoutUrl =
   process.env.NEXT_PUBLIC_LEMON_LIFETIME_CHECKOUT_URL ||
   FALLBACK_LEMON_LIFETIME_CHECKOUT_URL;
 
-// One-time Founder checkout at $129, used only after the $79 batch is full.
-// No hardcoded fallback: if this is empty the pricing card shows "Agotado"
-// instead of sending people through the $79 product. Server-only env is
-// enough because the URL is chosen in a server component and passed down.
-export const lemonFounder129CheckoutUrl =
-  process.env.LEMON_FOUNDER_129_CHECKOUT_URL ||
-  process.env.NEXT_PUBLIC_LEMON_FOUNDER_129_CHECKOUT_URL ||
-  "";
-
 // One-time "Launch boost" checkout ($12: pins a Builders Hunt launch as
 // featured for its week). No hardcoded fallback — the feature stays hidden
 // until the env var points at the live Lemon product.

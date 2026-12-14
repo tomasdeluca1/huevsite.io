@@ -40,7 +40,7 @@ export function DashboardSponsor() {
           <p className="mt-2 text-sm leading-relaxed text-white/45">{t("sponsorEmptyBody")}</p>
         </div>
       )}
-      <Link href="/sponsor" className="mt-4 inline-flex min-h-11 items-center gap-1 text-xs font-bold text-white/55 hover:text-white">{t("sponsorCta")}<ArrowUpRight size={13} /></Link>
+      <Link href="/feed/sponsor" className="mt-4 inline-flex min-h-11 items-center gap-1 text-xs font-bold text-white/55 hover:text-white">{t("sponsorCta")}<ArrowUpRight size={13} /></Link>
     </aside>
   );
 }

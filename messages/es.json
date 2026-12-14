@@ -1251,6 +1251,17 @@
       "rowNotes": "Notas"
     },
     "shell": {
+      "homeWelcome": "Hola, {name}",
+      "homeIntro": "Tu perfil, tus números y el próximo paso. Todo en un lugar.",
+      "homeYourProfile": "Tu huevsite",
+      "homeEditProfile": "Editar mi perfil",
+      "homeViewsWeek": "Visitas · 7 días",
+      "homeCompletion": "Completado",
+      "homeCommunity": "Comunidad",
+      "sponsorLabel": "Sponsor de la semana",
+      "sponsorEmptyTitle": "Tu proyecto, frente a builders.",
+      "sponsorEmptyBody": "Conocé el espacio de sponsor semanal de Builders Hunt.",
+      "sponsorCta": "Ser sponsor",
       "tabHome": "Inicio",
       "tabProfile": "Perfil",
       "tabEdit": "Editar",

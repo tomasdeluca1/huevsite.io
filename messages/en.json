@@ -1251,6 +1251,17 @@
       "rowNotes": "Notes"
     },
     "shell": {
+      "homeWelcome": "Hi, {name}",
+      "homeIntro": "Your profile, your numbers and your next step. All in one place.",
+      "homeYourProfile": "Your huevsite",
+      "homeEditProfile": "Edit my profile",
+      "homeViewsWeek": "Views · 7 days",
+      "homeCompletion": "Complete",
+      "homeCommunity": "Community",
+      "sponsorLabel": "Sponsor of the week",
+      "sponsorEmptyTitle": "Your project, in front of builders.",
+      "sponsorEmptyBody": "Explore the weekly Builders Hunt sponsor space.",
+      "sponsorCta": "Become a sponsor",
       "tabHome": "Home",
       "tabProfile": "Profile",
       "tabEdit": "Edit",

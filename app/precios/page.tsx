@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { PricingTiers } from "@/components/landing/PricingTiers";
 import { getFounderSeats } from "@/lib/founder-seats";
 import { resolveFounderOffer } from "@/lib/founder-offer";
-import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
+import { attributionFromSearchParams } from "@/lib/checkout-attribution";
+import { parseHeroVariant } from "@/lib/checkout-intent";
+import { HERO_VARIANT_KEY } from "@/lib/track";
 import LocaleToggle from "@/components/LocaleToggle";
 import { getLocale } from "@/lib/locale";
 import { canonical, keywordsFor } from "@/lib/seo";
@@ -45,9 +48,8 @@ export default async function PreciosPage({
   const tNav = await getTranslations("nav");
   const tPricing = await getTranslations("pricing");
 
-  const pricingUser = user ? { id: user.id, email: user.email } : null;
   const attribution = attributionFromSearchParams(searchParams);
-  const utm = attributionToQuery(attribution);
+  const ab = parseHeroVariant(cookies().get(HERO_VARIANT_KEY)?.value);
   const founderSeats = await getFounderSeats();
   const founderOffer = resolveFounderOffer(founderSeats);
 
@@ -116,10 +118,9 @@ export default async function PreciosPage({
 
         <div className="grid md:grid-cols-3 gap-5 items-stretch">
           <PricingTiers
-            user={pricingUser}
-            loginNext="/precios"
-            utm={utm}
+            loggedIn={!!user}
             attribution={attribution}
+            ab={ab}
             founderOffer={founderOffer}
           />
         </div>

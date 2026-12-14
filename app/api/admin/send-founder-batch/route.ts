@@ -24,9 +24,8 @@ const UNSUB_MARKER = "__UNSUB_URL__";
  *  - preview=1              render + count recipients + live seats, send nothing
  *  - test_email=<addr>      send only to this address
  *  - start_page=N           catch-up support (skip already-sent pages of 50)
- * "Quedan N" is computed LIVE from profiles.is_lifetime at send time, so the
- * scarcity claim in every email is true when it goes out. Excludes lifetime
- * buyers (they already own a seat) and unsubscribed users.
+ * "Quedan N" uses paid Founder orders at send time. Excludes users who
+ * already have lifetime access and unsubscribed users.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -73,7 +72,7 @@ export async function GET(request: NextRequest) {
 
     const isEligible = (u: { id: string; email?: string | null }) => {
       const p = profMap.get(u.id);
-      // Skip lifetime buyers: they already own a Founder seat.
+      // Skip users who already have lifetime access.
       return (
         !!u.email &&
         !!p &&

@@ -12,9 +12,8 @@ function normalizeUsername(value: unknown) {
 
 /**
  * POST /api/admin/grant-founder { username }
- * Otorga Founder lifetime (is_lifetime + Pro) a un perfil. Cuenta en el cupo
- * porque el cupo es count(profiles.is_lifetime). Idempotente: si ya es
- * Founder, no pisa pro_since ni suma otro lugar.
+ * Otorga Founder lifetime (is_lifetime + Pro) sin consumir un lugar del cupo.
+ * Si el perfil ya es Founder, no pisa pro_since.
  */
 export async function POST(request: NextRequest) {
   const admin = await getAdminClient(request);

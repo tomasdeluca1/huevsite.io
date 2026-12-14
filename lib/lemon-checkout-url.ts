@@ -1,4 +1,5 @@
 import { CHECKOUT_CUSTOM_KEYS, type CheckoutAttribution } from "@/lib/checkout-attribution";
+import type { CheckoutPlan, HeroVariant } from "@/lib/checkout-intent";
 
 // $9 Pro product. The old $5 product (d1f67827…) stays alive in Lemon Squeezy
 // so existing $5 subscribers keep their price; only NEW checkouts use $9.
@@ -44,7 +45,8 @@ export function buildLemonCheckoutUrl(
   userId?: string | null,
   email?: string | null,
   baseUrl: string = lemonCheckoutUrl,
-  attribution?: CheckoutAttribution | null
+  attribution?: CheckoutAttribution | null,
+  ab?: HeroVariant | null
 ): string {
   const parts: string[] = [];
   if (email) parts.push(`checkout[email]=${encodeURIComponent(email)}`);
@@ -55,14 +57,14 @@ export function buildLemonCheckoutUrl(
       if (val) parts.push(`checkout[custom][${key}]=${encodeURIComponent(val)}`);
     }
   }
-  return parts.length ? `${baseUrl}?${parts.join("&")}` : baseUrl;
+  if (ab) parts.push(`checkout[custom][ab]=${ab}`);
+  return parts.length ? `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}${parts.join("&")}` : baseUrl;
 }
 
-// Lemon honors this per checkout, so /checkout/success can tell a Founder
-// purchase from Pro without reading columns the browser role cannot select.
+// Lemon honors this redirect per checkout.
 export function withCheckoutSuccess(
   url: string,
-  plan: "pro" | "founder",
+  plan: CheckoutPlan,
   value?: number
 ): string {
   const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io").replace(/\/$/, "");

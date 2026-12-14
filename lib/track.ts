@@ -22,25 +22,6 @@ export function trackCrossPromoClick(target: string, placement: string) {
   window.gtag?.("event", "cross_promo_click", data);
 }
 
-/** Umami + GA4 purchase. Fired once the post-checkout page confirms Pro. */
-export function trackPurchase(params: {
-  tier: "pro" | "founder";
-  transactionId?: string;
-  value?: number;
-}) {
-  const data: Record<string, any> = { tier: params.tier, currency: "USD" };
-  if (params.transactionId) data.transaction_id = params.transactionId;
-  if (typeof params.value === "number") data.value = params.value;
-  trackEvent("purchase", data);
-  if (typeof window === "undefined") return;
-  window.gtag?.("event", "purchase", {
-    currency: "USD",
-    ...(params.transactionId ? { transaction_id: params.transactionId } : {}),
-    ...(typeof params.value === "number" ? { value: params.value } : {}),
-    items: [{ item_name: params.tier === "founder" ? "Founder" : "Pro" }],
-  });
-}
-
 /** Cookie + localStorage key for the sticky hero A/B variant. Assigned
  *  server-side on the landing (app/page.tsx), persisted client-side, and read
  *  downstream (e.g. onboarding published) so funnel events join per variant. */

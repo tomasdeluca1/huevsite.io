@@ -135,7 +135,7 @@ export async function founderRefundAlreadyRecorded(
   }
 }
 
-// true = active Pro sub, false = none, null = could not verify (caller should retry).
+// true = subscription grants Pro, false = none, null = could not verify (retry).
 export async function hasActiveProSubscription(subscriptionId: string | null | undefined): Promise<boolean | null> {
   if (!subscriptionId) return false;
   const key = process.env.LEMON_SQUEEZY_API_KEY;
@@ -160,8 +160,9 @@ export async function hasActiveProSubscription(subscriptionId: string | null | u
       return null;
     }
     const json = await res.json();
-    const status = json?.data?.attributes?.status;
-    return status === "active" || status === "on_trial";
+    const { status, ends_at } = json?.data?.attributes ?? {};
+    return status === "active" || status === "on_trial" ||
+      (status === "cancelled" && Date.parse(ends_at) > Date.now());
   } catch (e) {
     console.error("[lemon] subscription lookup failed:", e);
     return null;

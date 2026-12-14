@@ -1,6 +1,8 @@
 import * as React from "react";
 import { EmailLayout } from "./EmailLayout";
 import { EmailCtaStrip } from "./EmailCtaStrip";
+import { sponsorEmailHtml } from "@/lib/sponsor-email";
+import type { Sponsor } from "@/lib/sponsor";
 
 interface Mover {
   name: string;
@@ -26,6 +28,7 @@ interface WeeklyDigestEmailProps {
   newProjectsCount: number;
   featuredProjects: FeaturedProject[];
   weekLaunches?: WeekLaunchEmailItem[];
+  sponsor?: Sponsor | null;
   news: { title: string; slug: string } | null;
   unsubscribeUrl: string;
 }
@@ -39,6 +42,7 @@ export const WeeklyDigestEmail: React.FC<WeeklyDigestEmailProps> = ({
   newProjectsCount,
   featuredProjects,
   weekLaunches = [],
+  sponsor,
   news,
   unsubscribeUrl,
 }) => (
@@ -72,6 +76,8 @@ export const WeeklyDigestEmail: React.FC<WeeklyDigestEmailProps> = ({
         Quién subió, qué se lanzó y la última novedad de huevsite.
       </p>
     </div>
+
+    {sponsor && <div dangerouslySetInnerHTML={{ __html: sponsorEmailHtml(sponsor) }} />}
 
     {/* TOP MOVERS */}
     {movers.length > 0 && (

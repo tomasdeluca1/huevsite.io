@@ -15,6 +15,7 @@ import { withHuevsiteUtm } from "@/lib/utm";
 import { trackClick } from "@/components/analytics/AnalyticsTracker";
 import { DiscoveryRail } from "@/components/discovery/DiscoveryRail";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
+import { sponsorUrl, type Sponsor } from "@/lib/sponsor";
 
 type FeedT = ReturnType<typeof useTranslations>;
 
@@ -197,6 +198,7 @@ function FeedContent() {
   const [launchLoadError, setLaunchLoadError] = useState(false);
   const [launchRetry, setLaunchRetry] = useState(0);
   const [votedIds, setVotedIds] = useState<string[]>([]);
+  const [sponsor, setSponsor] = useState<Sponsor | null>(null);
   const [stackFilter, setStackFilter] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -222,6 +224,7 @@ function FeedContent() {
       if (tab === "launches") {
         setLaunchLoadError(false);
         setLoadedLaunchWeek(null);
+        setSponsor(null);
       }
 
       try {
@@ -238,6 +241,7 @@ function FeedContent() {
           if (!Array.isArray(data.launches)) throw new Error("Invalid launches response");
           setLaunches(data.launches);
           setVotedIds(data.votedIds ?? []);
+          setSponsor(data.sponsor ?? null);
           setLoadedLaunchWeek(data.week ?? null);
           setTotalPages(1);
         } else {
@@ -513,6 +517,28 @@ function FeedContent() {
               {t("nextWeek")} <ChevronRight size={14} />
             </button>
           </div>
+
+          {sponsor && sponsorUrl(sponsor.website_url) && (
+            <a
+              href={sponsorUrl(sponsor.website_url)}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              className="flex items-center gap-4 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/[0.05] p-4 hover:border-[var(--accent)]/60"
+            >
+              {sponsorUrl(sponsor.logo_url) && (
+                <img src={sponsorUrl(sponsor.logo_url)} alt="" className="h-12 w-12 rounded-lg bg-white/5 object-contain" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--accent)]">Sponsor de la semana</p>
+                <p className="mt-1 break-words font-bold text-white">{sponsor.company_name}</p>
+                <p className="break-words text-sm text-zinc-400">{sponsor.tagline}</p>
+              </div>
+              <ArrowUpRight size={18} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+            </a>
+          )}
+          <Link href="/feed/sponsor" className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white">
+            Sponsoreá Builders Hunt <ArrowUpRight size={13} aria-hidden="true" />
+          </Link>
 
           {stackChips.length > 0 && (
             <div className="flex flex-wrap gap-2">

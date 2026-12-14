@@ -5,9 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { PricingTiers } from "@/components/landing/PricingTiers";
 import messages from "@/messages/en.json";
+import type { CheckoutAttribution } from "./checkout-attribution";
 import type { PricingUser } from "./pricing-user";
 
-function renderPricing(user: PricingUser | null, showAlreadyProNotice = false) {
+function renderPricing(user: PricingUser | null, showAlreadyProNotice = false, attribution: CheckoutAttribution = { utm_source: "launch" }) {
   return renderToStaticMarkup(createElement(NextIntlClientProvider, {
     locale: "en",
     timeZone: "UTC",
@@ -15,7 +16,7 @@ function renderPricing(user: PricingUser | null, showAlreadyProNotice = false) {
     children: createElement(PricingTiers, {
       user,
       ab: "outcome",
-      attribution: { utm_source: "launch" },
+      attribution,
       founderOffer: { price: 79, remaining: 3, soldOut: false, checkoutUrl: null },
       yearlyAvailable: true,
       showAlreadyProNotice,
@@ -62,4 +63,9 @@ test("pricing sends both paid intervals through server routes with attribution a
   assert.match(html, /href="\/api\/checkout\?utm_source=launch&amp;plan=pro&amp;ab=outcome"/);
   assert.match(html, /href="\/api\/checkout\/yearly\?utm_source=launch&amp;ab=outcome"/);
   assert.doesNotMatch(html, /lemonsqueezy\.com/);
+});
+
+test("yearly checkout login falls back to an internal route when campaign data is too long", () => {
+  const guest = renderPricing(null, false, { utm_source: "界".repeat(200), ref: "界".repeat(200) });
+  assert.match(guest, /href="\/login\?next=%2Fapi%2Fcheckout%2Fyearly%3Fab%3Doutcome"/);
 });

@@ -11,6 +11,7 @@ import type { FounderOffer } from "@/lib/founder-offer";
 import { trackEvent } from "@/lib/track";
 import { FREE_TRIAL_DAYS } from "@/lib/pro-trial";
 import { YEARLY_PRO_PRICE, yearlyCheckoutPath } from "@/lib/pro-yearly";
+import { safeInternalPath } from "@/lib/safe-url";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
 import type { PricingUser } from "@/lib/pricing-user";
 
@@ -46,7 +47,7 @@ export function PricingTiers({
   const hasPaidPro = user?.proCheckoutStatus === "subscribed" || user?.proCheckoutStatus === "lifetime";
   const canStartCheckout = !user || user.proCheckoutStatus === "eligible";
   const canClaimFreeTrial = !user || user.canClaimFreeTrial;
-  const yearlyPath = yearlyCheckoutPath(attribution, ab);
+  const yearlyPath = safeInternalPath(yearlyCheckoutPath(attribution, ab), yearlyCheckoutPath(null, ab));
   const yearlyHref = loggedIn ? yearlyPath : `/login?next=${encodeURIComponent(yearlyPath)}`;
   const trialHref = loggedIn ? "/dashboard" : "/login?next=%2Fdashboard";
   const paidHref = (plan: CheckoutPlan) => loggedIn

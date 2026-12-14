@@ -30,7 +30,8 @@ function SaveStatus({ state }: { state: SaveState }) {
   return (
     <span role="status" className={`hidden items-center gap-2 font-mono text-[11px] md:flex ${state === "error" ? "text-red-300" : "text-white/45"}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${color}`} />
-      {label}
+      <span className="hidden xl:inline">{label}</span>
+      <span className="sr-only xl:hidden">{label}</span>
     </span>
   );
 }
@@ -57,7 +58,7 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
         <button
           type="button"
           onClick={() => onTab("home")}
-          className="grid min-h-11 shrink-0 place-items-center rounded-xl px-1 md:hidden"
+          className="grid min-h-11 shrink-0 place-items-center rounded-xl px-1"
           aria-label={t("tabHome")}
         >
           <Logo className="h-5 w-auto" />
@@ -72,10 +73,10 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
                 type="button"
                 onClick={() => onTab(id)}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-[13px] font-bold transition-colors lg:px-4 ${active ? "" : "text-white/50 hover:text-white"}`}
+                className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-2 text-[13px] font-bold transition-colors lg:px-4 ${active ? "" : "text-white/50 hover:text-white"}`}
                 style={active ? { background: accentColor, color: ink } : undefined}
               >
-                <Icon size={15} strokeWidth={2.2} />
+                <Icon size={15} strokeWidth={2.2} className="hidden lg:block" />
                 {t(desktopKey)}
                 {id === "stats" && statsLocked && <Lock size={11} className="opacity-60" />}
               </button>
@@ -125,7 +126,7 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
           style={{ background: accentColor, color: ink }}
         >
           <Share2 size={15} strokeWidth={2.4} />
-          <span className="hidden min-[400px]:inline">{t("share")}</span>
+          <span className="hidden min-[400px]:inline md:hidden lg:inline">{t("share")}</span>
         </button>
       </div>
     </div>

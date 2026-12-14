@@ -45,7 +45,6 @@ import { FeedbackModal } from "@/components/dashboard/FeedbackModal";
 import { McpAccessModal } from "@/components/dashboard/McpAccessModal";
 import { OnboardingModal } from "@/components/dashboard/OnboardingModal";
 import Link from "next/link";
-import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { createClient } from "@/lib/supabase/client";
 import { saveDashboard } from "@/lib/dashboard-save";
 import { ScoreInfoModal } from "@/components/social/ScoreInfoModal";
@@ -56,12 +55,11 @@ import { DashboardHome } from "@/components/dashboard/shell/DashboardHome";
 import { ProLine } from "@/components/dashboard/shell/ProLine";
 import { DesignPanel } from "@/components/dashboard/shell/DesignPanel";
 import { ScopeSelector } from "@/components/dashboard/shell/ScopeSelector";
-import { EcosystemStrip } from "@/components/dashboard/shell/EcosystemStrip";
 import { StatsTab } from "@/components/dashboard/shell/StatsTab";
 import { SettingsTab, type SettingsSection } from "@/components/dashboard/shell/SettingsTab";
 import { ShareProfileModal } from "@/components/share/ShareProfileModal";
 import { useShareCelebration } from "@/components/dashboard/shell/useShareCelebration";
-import { PulseStrip, useProfilePulse } from "@/components/dashboard/shell/PulseStrip";
+import { useProfilePulse } from "@/components/dashboard/shell/PulseStrip";
 import { Celebrations } from "@/components/dashboard/shell/Celebrations";
 import { InsightsTab } from "@/components/dashboard/InsightsTab";
 import { CreateSubSiteModal } from "@/components/dashboard/CreateSubSiteModal";
@@ -153,7 +151,7 @@ export default function DashboardPage() {
   // Solo en la primera carga alineamos el board editado con el publicado; en
   // refetches posteriores respetamos el board que el usuario está editando.
   const boardInitRef = useRef(false);
-  const [tab, setTab] = useState<DashboardTab>("profile");
+  const [tab, setTab] = useState<DashboardTab>("home");
   const [profileView, setProfileView] = useState<"grid" | "projects">("grid");
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const [isDesignOpen, setIsDesignOpen] = useState(false);
@@ -482,7 +480,7 @@ export default function DashboardPage() {
 
   // Las pestañas viejas (?tab=home|board|projects|insights|more|domain|subsites|transfer
   // y ?scrollTo=referrals) siguen llegando desde mails, avisos y /referrals: cada una
-  // cae en su lugar nuevo. Sin ?tab=, en el celular se abre Inicio.
+  // cae en su lugar nuevo. Sin ?tab=, se abre Inicio en todos los dispositivos.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const legacy = params.get("tab");
@@ -494,7 +492,7 @@ export default function DashboardPage() {
     if (legacy === "domain") { setTab("settings"); setSettingsSection("domain"); return; }
     if (legacy === "subsites") { setTab("settings"); setSettingsSection("subsites"); return; }
     if (legacy) { setTab("profile"); return; }
-    if (window.matchMedia("(max-width: 767px)").matches) setTab("home");
+    setTab("home");
   }, []);
 
   // En el teléfono el tablero de escritorio se aplasta a una columna y los
@@ -1750,10 +1748,6 @@ export default function DashboardPage() {
       <style dangerouslySetInnerHTML={{
         __html: `:root { --accent: ${profile.accentColor}; --accent-dim: ${profile.accentColor}1f; --btn-border: ${isDarkColor(profile.accentColor) ? 'rgba(255,255,255,0.15)' : 'transparent'}; --dashboard-radius: ${profile.borderRadius || '1.5rem'}; --radius-xl: ${profile.borderRadius || '1.5rem'}; }`
       }} />
-      <div className="hidden md:block">
-        <DiscoveryHeader currentUserId={profile?.id} username={profile?.username} />
-      </div>
-
       <main ref={mainRef} className="custom-scrollbar relative min-h-0 flex-1 overflow-x-clip overflow-y-auto pb-28 md:pb-0">
         <DashboardBar
           tab={tab}
@@ -1765,14 +1759,14 @@ export default function DashboardPage() {
           shareButtonRef={dashboardShareButtonRef}
           onShare={openShare}
         />
-        <ProLine
+        {tab === "home" && <ProLine
           profile={profile}
           isPro={isPro}
           claiming={isClaimingTrial}
           onClaim={handleClaimFreeTrial}
           onUpgrade={() => setIsUpgradeModalOpen(true)}
           onOpenStats={() => goTab("stats")}
-        />
+        />}
 
         <div className="mx-auto max-w-[1600px] px-4 pb-16 pt-5 md:px-8 md:pt-8 lg:px-10">
           {tab === "home" && (
@@ -1795,10 +1789,6 @@ export default function DashboardPage() {
           {tab === "profile" && (
             <div className="flex gap-8">
               <div className="flex min-w-0 flex-1 flex-col gap-5">
-                {/* En el celular esto vive en Inicio. Acá queda para el escritorio. */}
-                <div className="hidden md:block">
-                  <PulseStrip pulse={pulse} onOpenStats={() => goTab("stats")} />
-                </div>
                 {/* Qué estás editando + cómo lo ves + agregar */}
                 <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
                   <ScopeSelector
@@ -1844,7 +1834,7 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     onClick={() => setIsDesignOpen(true)}
-                    className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold text-white/80 transition-colors hover:border-white/20 hover:text-white md:flex-none md:min-h-10 xl:hidden"
+                    className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold text-white/80 transition-colors hover:border-white/20 hover:text-white md:flex-none md:min-h-10"
                   >
                     <Palette size={15} /> {t("shell.design")}
                   </button>
@@ -1902,10 +1892,6 @@ export default function DashboardPage() {
                   const socialBlock = profile.blocks.find(b => b.type === 'social');
                   if (socialBlock) setEditingBlock(socialBlock); else addBlock('social');
                 }} />
-
-                {!selectedSubSiteId && profile.publicEcosystemEligible === true && profile.subSites.length > 0 && profileView === "grid" && (
-                  <EcosystemStrip profile={profile} onOpen={openSubsite} onToggle={handleShowEcosystemChange} />
-                )}
 
                 {profileView === "projects" && (
                   <div className="mx-auto w-full max-w-3xl">
@@ -2050,10 +2036,6 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              <aside className="sticky top-24 hidden h-fit w-[290px] shrink-0 rounded-[24px] border border-white/[0.08] bg-white/[0.02] p-5 xl:block" aria-label={t("shell.design")}>
-                <h2 className="mb-4 text-[15px] font-extrabold tracking-tight text-white">{t("shell.design")}</h2>
-                {designPanel}
-              </aside>
             </div>
           )}
 
@@ -2130,7 +2112,7 @@ export default function DashboardPage() {
       {/* Diseño en pantallas chicas: cajón desde la derecha */}
       <AnimatePresence>
         {isDesignOpen && (
-          <div className="fixed inset-0 z-[220] xl:hidden">
+          <div className="fixed inset-0 z-[220]">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsDesignOpen(false)} />
             <motion.aside
               initial={{ x: "100%" }}

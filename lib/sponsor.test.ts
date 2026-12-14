@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { currentLaunchWeek, launchWeekStart } from "@/lib/launch-week";
-import { handleSponsorOrder, reserveSponsor } from "@/lib/sponsor-bookings";
+import { getWeekSponsor, handleSponsorOrder, reserveSponsor } from "@/lib/sponsor-bookings";
 import { sponsorEmailHtml } from "@/lib/sponsor-email";
 import { bookableSponsorWeek, parseSponsor, sponsorWeeks } from "@/lib/sponsor";
 
@@ -12,6 +12,34 @@ const sponsor = {
   logo_url: "https://example.com/logo.png",
   tagline: "Ship <your> ideas.",
 };
+
+test("dashboard sponsor lookup only selects the requested week's paid public creative", async () => {
+  const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-client-injected";
+  const filters: Record<string, string> = {};
+  let creative: Record<string, unknown> | null = sponsor;
+  const query = {
+    select(columns: string) {
+      assert.equal(columns, "company_name, website_url, logo_url, tagline");
+      return query;
+    },
+    eq(column: string, value: string) { filters[column] = value; return query; },
+    async maybeSingle() { return { data: creative, error: null }; },
+  };
+  const db = { from(table: string) { assert.equal(table, "sponsor_bookings"); return query; } } as unknown as Parameters<typeof getWeekSponsor>[1];
+  try {
+    assert.deepEqual(await getWeekSponsor("2026-W53", db), sponsor);
+    assert.deepEqual(filters, { week_start: "2026-12-28", status: "paid" });
+    creative = null;
+    assert.equal(await getWeekSponsor("2026-W53", db), null);
+    creative = { ...sponsor, website_url: "javascript:alert(1)" };
+    assert.equal(await getWeekSponsor("2026-W53", db), null);
+    assert.equal(await getWeekSponsor("invalid-week", db), null);
+  } finally {
+    if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+  }
+});
 
 test("sponsor dates use UTC ISO weeks and sell only the next eight weeks", () => {
   const now = new Date("2027-01-04T00:30:00+01:00");

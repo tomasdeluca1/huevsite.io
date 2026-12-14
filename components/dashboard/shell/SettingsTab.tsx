@@ -67,8 +67,7 @@ function Btn({ children, onClick, primary, danger, accent }: { children: ReactNo
   );
 }
 
-// Ajustes: todo lo que no cambia cómo se ve el perfil. Una sola página con
-// secciones; en escritorio, un índice fijo a la izquierda que salta a cada una.
+// Una sección a la vez: no hace falta recorrer todos los ajustes para encontrar uno.
 export function SettingsTab(props: Props) {
   const { profile, isPro, initialSection, domainCard, referrals, onUpgrade } = props;
   const t = useTranslations("dashboard.shell");
@@ -78,18 +77,15 @@ export function SettingsTab(props: Props) {
   const onTrial = !isPro ? false : profile.subscriptionTier !== "pro" && trial?.active;
 
   useEffect(() => {
-    if (!initialSection) return;
-    const timer = window.setTimeout(() => document.getElementById(`ajustes-${initialSection}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 200);
-    return () => window.clearTimeout(timer);
+    setActive(initialSection || "account");
   }, [initialSection]);
 
   const go = (id: SettingsSection) => {
     setActive(id);
-    document.getElementById(`ajustes-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const Card = ({ id, children }: { id: SettingsSection; children: ReactNode }) => (
-    <section id={`ajustes-${id}`} className="scroll-mt-36">
+    id !== active ? null : <section id={`ajustes-${id}`}>
       <h2 className="mb-3 font-mono text-[11px] uppercase tracking-[0.2em] text-white/40">{t(SECTIONS.find((s) => s.id === id)!.key)}</h2>
       <div className="divide-y divide-white/[0.06] rounded-[24px] border border-white/[0.08] bg-white/[0.02] px-5 py-5 md:px-6">{children}</div>
     </section>
@@ -109,6 +105,7 @@ export function SettingsTab(props: Props) {
             key={s.id}
             type="button"
             onClick={() => go(s.id)}
+            aria-current={active === s.id ? "page" : undefined}
             className={`rounded-xl px-3 py-2 text-left text-[13.5px] font-semibold transition-colors ${active === s.id ? "bg-white/[0.06] text-white" : "text-white/50 hover:text-white"} ${s.id === "danger" ? "mt-3" : ""}`}
           >
             {t(s.key)}
@@ -116,25 +113,12 @@ export function SettingsTab(props: Props) {
         ))}
       </div>
 
-      <div className="sticky top-14 z-30 -mx-4 overflow-x-auto bg-[var(--bg)]/95 px-4 py-2 backdrop-blur-xl md:top-16 lg:hidden">
-        <div className="flex w-max gap-2" role="navigation" aria-label={t("tabSettings")}>
-          {SECTIONS.map((s) => {
-            const on = active === s.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => go(s.id)}
-                aria-current={on ? "true" : undefined}
-                className={`min-h-11 shrink-0 rounded-full border px-4 text-[13px] font-bold ${on ? "border-transparent" : "border-white/10 text-white/65"}`}
-                style={on ? { background: profile.accentColor, color: getContrastColor(profile.accentColor) } : undefined}
-              >
-                {t(s.key)}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <label className="flex flex-col gap-2 text-sm font-bold text-white/70 lg:hidden">
+        {t("tabSettings")}
+        <select value={active} onChange={(event) => go(event.target.value as SettingsSection)} className="min-h-12 w-full rounded-xl border border-white/10 bg-[#141414] px-3 text-white">
+          {SECTIONS.map((s) => <option key={s.id} value={s.id}>{t(s.key)}</option>)}
+        </select>
+      </label>
 
       <div className="flex min-w-0 flex-col gap-8">
         <Card id="account">

@@ -68,7 +68,9 @@ export function StatsTab({ profile, canSeeInsights, insights, visibleBlockCount,
         </section>
       )}
 
-      <section className="flex flex-col gap-4">
+      <details className="rounded-3xl border border-white/[0.08] p-5 md:p-6">
+        <summary className="cursor-pointer text-sm font-bold text-white/70">{t("statsProgress")} · {t("statsBadgesCount", { earned: earned.length, total: ALL_BADGE_KEYS.length })}</summary>
+      <section className="mt-6 flex flex-col gap-4">
         <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/40">{t("statsProgress")}</h2>
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
           <div className="flex flex-col gap-6 rounded-[28px] border border-white/[0.08] bg-white/[0.02] p-6">
@@ -101,7 +103,7 @@ export function StatsTab({ profile, canSeeInsights, insights, visibleBlockCount,
         </div>
       </section>
 
-      <section className="flex flex-col gap-4">
+      <section className="mt-6 flex flex-col gap-4">
         <div className="flex items-baseline justify-between">
           <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/40">{t("statsBadges")}</h2>
           <span className="font-mono text-[11px] text-white/35">{t("statsBadgesCount", { earned: earned.length, total: ALL_BADGE_KEYS.length })}</span>
@@ -117,6 +119,7 @@ export function StatsTab({ profile, canSeeInsights, insights, visibleBlockCount,
           </div>
         </div>
       </section>
+      </details>
     </div>
   );
 }

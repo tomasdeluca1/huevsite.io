@@ -186,7 +186,7 @@ export function CommunityWallHero({ builders, children, onBuilderClick }: Props)
   return (
     <section ref={wrapRef} className="community-wall relative h-[170vh] md:h-[185vh]" aria-label={t("wallLabel")}>
       {/* El header de arriba es fijo y mide 72px: el escenario ocupa el resto de la pantalla. */}
-      <div className="sticky top-[72px] h-[calc(100svh-72px)] overflow-clip focus-within:overflow-hidden">
+      <div className="community-wall-stage sticky top-[72px] h-[calc(100svh-72px)] overflow-clip focus-within:overflow-hidden">
         {wall}
 
         {/* Velo del borde: arranca puesto y se va al scrollear (solo opacidad) */}
@@ -200,7 +200,7 @@ export function CommunityWallHero({ builders, children, onBuilderClick }: Props)
         {/* Degradé abajo: el muro se funde con la sección que sigue */}
         <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] h-[30svh] bg-gradient-to-b from-transparent via-[#050505]/80 to-[#050505]" />
 
-        <div className="pointer-events-none absolute left-1/2 top-1/2 z-[5] flex w-[min(640px,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-5 text-center [&>*]:pointer-events-auto">
+        <div className="community-wall-copy pointer-events-none absolute left-1/2 top-1/2 z-[5] flex w-[min(640px,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-5 text-center [&>*]:pointer-events-auto">
           {children}
         </div>
 

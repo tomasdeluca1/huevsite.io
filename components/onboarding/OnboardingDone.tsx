@@ -11,9 +11,10 @@ import { trackEvent, getStoredHeroVariant } from "@/lib/track";
 interface OnboardingDoneProps {
   state: OnboardingState;
   onContinue?: () => void;
+  yearlyCheckoutHref?: string;
 }
 
-export function OnboardingDone({ state, onContinue }: OnboardingDoneProps) {
+export function OnboardingDone({ state, onContinue, yearlyCheckoutHref }: OnboardingDoneProps) {
   const t = useTranslations("onboarding");
   const [copied, setCopied] = useState(false);
   const accent = state.accentColor;
@@ -139,6 +140,12 @@ export function OnboardingDone({ state, onContinue }: OnboardingDoneProps) {
               <Share2 size={18} /> {t("doneShare")}
             </button>
           </div>
+
+          {yearlyCheckoutHref && (
+            <a href={yearlyCheckoutHref} className="ou-next !py-3 !flex !justify-center">
+              {t("doneYearlyCheckout")}
+            </a>
+          )}
 
           {onContinue && (
             <button

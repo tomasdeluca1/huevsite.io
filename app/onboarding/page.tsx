@@ -6,10 +6,12 @@ import {
   OnboardingExperienceFallback,
   OnboardingExperienceSuspended,
 } from "@/components/onboarding/OnboardingExperience";
+import { yearlyCheckoutFromOnboarding } from "@/lib/pro-yearly";
 
 function OnboardingPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const yearlyCheckoutHref = yearlyCheckoutFromOnboarding(searchParams);
   const [resolvedClaim, setResolvedClaim] = useState<string | undefined>(
     searchParams.get("claim") || undefined
   );
@@ -32,8 +34,9 @@ function OnboardingPageContent() {
       try {
         const response = await fetch("/api/profile", { credentials: "include" });
 
-        if (response.ok) {
-          router.replace("/dashboard");
+        if (!cancelled && response.ok) {
+          if (yearlyCheckoutHref) window.location.replace(yearlyCheckoutHref);
+          else router.replace("/dashboard");
           return;
         }
       } catch (error) {
@@ -50,7 +53,7 @@ function OnboardingPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, yearlyCheckoutHref]);
 
   if (checkingAccess) {
     return <OnboardingExperienceFallback />;
@@ -61,6 +64,7 @@ function OnboardingPageContent() {
       mode="create"
       initialState={resolvedClaim ? { username: resolvedClaim } : undefined}
       referredBy={searchParams.get("ref") || undefined}
+      yearlyCheckoutHref={yearlyCheckoutHref}
     />
   );
 }

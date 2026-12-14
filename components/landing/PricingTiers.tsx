@@ -8,7 +8,7 @@ import type { CheckoutAttribution } from "@/lib/checkout-attribution";
 import type { FounderOffer } from "@/lib/founder-offer";
 import { trackEvent } from "@/lib/track";
 import { FREE_TRIAL_DAYS } from "@/lib/pro-trial";
-import { YEARLY_PRO_PRICE } from "@/lib/pro-yearly";
+import { YEARLY_PRO_PRICE, yearlyCheckoutPath } from "@/lib/pro-yearly";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
 
 interface PricingUser {
@@ -63,7 +63,8 @@ export function PricingTiers({
   const proHref = user
     ? withCheckoutSuccess(buildLemonCheckoutUrl(user.id, user.email, undefined, attribution), "pro", 9)
     : loginHref;
-  const yearlyHref = user ? appendQuery("/api/checkout/yearly", utm) : loginHref;
+  const yearlyPath = yearlyCheckoutPath(attribution ?? {});
+  const yearlyHref = user ? yearlyPath : `/login?next=${encodeURIComponent(yearlyPath)}`;
   const trialHref = user ? "/dashboard" : "/login?next=%2Fdashboard";
   const founderHref = user && founderOffer.checkoutUrl
     ? withCheckoutSuccess(

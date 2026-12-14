@@ -30,6 +30,7 @@ interface OnboardingExperienceProps {
   avatarUrl?: string;
   tagline?: string;
   referredBy?: string;
+  yearlyCheckoutHref?: string;
   skipHref?: string;
   onSkip?: () => void;
   onComplete?: (data: OnboardingCompletionData & { blocks: ReturnType<typeof buildOnboardingBlocks> }) => Promise<void> | void;
@@ -42,6 +43,7 @@ export function OnboardingExperience({
   avatarUrl,
   tagline,
   referredBy,
+  yearlyCheckoutHref,
   skipHref,
   onSkip,
   onComplete,
@@ -152,6 +154,7 @@ export function OnboardingExperience({
     return (
       <OnboardingDone
         state={state}
+        yearlyCheckoutHref={mode === "create" ? yearlyCheckoutHref : undefined}
         onContinue={() => {
           if (mode === "create") {
             router.push("/dashboard");

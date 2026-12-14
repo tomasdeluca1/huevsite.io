@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
+import { attributionFromSearchParams } from "@/lib/checkout-attribution";
 import { getYearlyCheckoutConfig, yearlyCheckoutBody, yearlyCheckoutRedirect } from "@/lib/lemon-yearly-checkout";
+import { yearlyCheckoutPath, yearlyOnboardingPath } from "@/lib/pro-yearly";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +15,7 @@ export async function GET(req: NextRequest) {
   const attribution = attributionFromSearchParams(req.nextUrl.searchParams);
   if (error || !user) {
     const login = new URL("/login", req.url);
-    const query = attributionToQuery(attribution);
-    login.searchParams.set("next", query ? `/precios?${query}` : "/precios");
+    login.searchParams.set("next", yearlyCheckoutPath(attribution));
     return NextResponse.redirect(login);
   }
 
@@ -24,7 +24,8 @@ export async function GET(req: NextRequest) {
     .select("subscription_tier")
     .eq("id", user.id)
     .maybeSingle();
-  if (profileError || !profile) return NextResponse.json({ error: "Could not verify current plan." }, { status: 503 });
+  if (profileError) return NextResponse.json({ error: "Could not verify current plan." }, { status: 503 });
+  if (!profile) return NextResponse.redirect(new URL(yearlyOnboardingPath(attribution), req.url));
   if (profile.subscription_tier === "pro") {
     return NextResponse.json({ error: "This profile already has paid Pro." }, { status: 409 });
   }

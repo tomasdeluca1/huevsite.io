@@ -46,11 +46,17 @@ test("Founder backfill SQL preserves existing ledger rows and never contains buy
   assert.ok(!sql.includes("synthetic@example.org"));
 });
 
-test("both backfill modes fill only missing variants on the same ledger key", async () => {
-  const rows = founderLedgerRows(order).concat(founderLedgerRows({ ...order, id: "456" }));
+test("both backfill modes reconcile missing variants and paid statuses without replacing known values", async () => {
+  const rows = [order, { ...order, id: "456" }, { ...order, id: "789" }].flatMap(item => founderLedgerRows(item));
+  rows.push(...founderLedgerRows({ ...order, id: "999", attributes: { ...order.attributes, status: "refunded" } }));
   assert.match(founderBackfillSql(rows), /set variant_id = b\.variant_id, updated_at = now\(\)[\s\S]*?where p\.event_name = b\.event_name and p\.lemon_id = b\.lemon_id and p\.variant_id is null/);
+  assert.match(founderBackfillSql(rows), /set status = 'paid', updated_at = now\(\)\s+from founder_backfill as b\s+where b\.event_name = 'order_created' and b\.status = 'paid'\s+and p\.event_name = b\.event_name and p\.lemon_id = b\.lemon_id and p\.status is null/);
 
-  const existing = [{ ...rows[0], variant_id: null }, { ...rows[1], variant_id: "existing", utm_source: "existing-source" }];
+  const existing = [
+    { ...rows[0], variant_id: null, status: null },
+    { ...rows[1], variant_id: "existing", utm_source: "existing-source", status: "refunded" },
+    { ...rows[2], status: "pending" },
+  ];
   const supabase = createClient("https://example.org", "test-key", {
     global: { fetch: async (request, init) => {
       const url = new URL(String(request));
@@ -58,19 +64,35 @@ test("both backfill modes fill only missing variants on the same ledger key", as
         assert.match(new Headers(init.headers).get("prefer") ?? "", /resolution=ignore-duplicates/);
       } else {
         assert.equal(init?.method, "PATCH");
-        assert.equal(url.searchParams.get("event_name"), "eq.order_created");
-        assert.equal(url.searchParams.get("lemon_id"), "in.(123,456)");
-        assert.equal(url.searchParams.get("variant_id"), "is.null");
         const patch = JSON.parse(String(init?.body));
-        assert.equal(patch.variant_id, founder);
-        for (const row of existing) if (row.variant_id === null) row.variant_id = patch.variant_id;
+        if (patch.variant_id) {
+          assert.equal(url.searchParams.get("variant_id"), "is.null");
+          assert.equal(patch.variant_id, founder);
+          if (url.searchParams.get("event_name") === "eq.order_created") {
+            assert.equal(url.searchParams.get("lemon_id"), "in.(123,456,789,999)");
+            for (const row of existing) if (row.variant_id === null) row.variant_id = patch.variant_id;
+          } else {
+            assert.equal(url.searchParams.get("event_name"), "eq.order_refunded");
+            assert.equal(url.searchParams.get("lemon_id"), "in.(999)");
+          }
+        } else if (patch.status === "paid") {
+          assert.equal(url.searchParams.get("event_name"), "eq.order_created");
+          assert.equal(url.searchParams.get("lemon_id"), "in.(123,456,789)");
+          assert.equal(url.searchParams.get("status"), "is.null");
+          for (const row of existing) if (row.status === null) row.status = patch.status;
+        } else {
+          assert.equal(patch.status, "refunded");
+          assert.equal(url.searchParams.get("event_name"), "eq.order_created");
+          assert.equal(url.searchParams.get("lemon_id"), "in.(999)");
+        }
       }
       return new Response(null, { status: 204 });
     } },
   });
   await writeFounderLedger(supabase, rows);
-  assert.deepEqual(existing.map(row => row.variant_id), [founder, "existing"]);
+  assert.deepEqual(existing.map(row => row.variant_id), [founder, "existing", founder]);
   assert.equal(existing[1].utm_source, "existing-source");
+  assert.deepEqual(existing.map(row => row.status), ["paid", "refunded", "pending"]);
 });
 
 test("Founder backfill leaves an auth-only buyer unlinked instead of using a missing profile ID", async () => {

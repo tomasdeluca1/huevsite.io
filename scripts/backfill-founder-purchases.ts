@@ -63,6 +63,11 @@ set variant_id = b.variant_id, updated_at = now()
 from founder_backfill as b
 where p.event_name = b.event_name and p.lemon_id = b.lemon_id and p.variant_id is null;
 update public.lemon_purchases as p
+set status = 'paid', updated_at = now()
+from founder_backfill as b
+where b.event_name = 'order_created' and b.status = 'paid'
+  and p.event_name = b.event_name and p.lemon_id = b.lemon_id and p.status is null;
+update public.lemon_purchases as p
 set status = 'refunded', updated_at = now()
 from founder_backfill as b
 where b.event_name = 'order_refunded' and p.event_name = 'order_created'
@@ -142,6 +147,15 @@ export async function writeFounderLedger(supabase: SupabaseClient, rows: LedgerR
           .is("variant_id", null);
         if (error) throw new Error("Founder ledger variant update failed.");
       }
+    }
+    const paid = batch.filter(row => row.event_name === "order_created" && row.status === "paid").map(row => row.lemon_id);
+    if (paid.length) {
+      const { error } = await supabase.from(TABLE)
+        .update({ status: "paid", updated_at: new Date().toISOString() })
+        .eq("event_name", "order_created")
+        .in("lemon_id", paid)
+        .is("status", null);
+      if (error) throw new Error("Founder ledger paid status update failed.");
     }
     const refunds = batch.filter(row => row.event_name === "order_refunded").map(row => row.lemon_id);
     if (refunds.length) {

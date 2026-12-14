@@ -52,7 +52,7 @@ export function PricingTiers({
   builderCount?: number;
 }) {
   const t = useTranslations("pricing");
-  const currentlySubscribed = user?.proCheckoutStatus === "subscribed";
+  const hasPaidPro = user?.proCheckoutStatus === "subscribed" || user?.proCheckoutStatus === "lifetime";
   const canStartCheckout = !user || user.proCheckoutStatus === "eligible";
   // Deslogueado: volvemos a la misma página CON los UTMs, así tras loguearse el
   // checkout ya los arrastra. Logueado: van directo a la URL de Lemon.
@@ -109,10 +109,10 @@ export function PricingTiers({
             <span className="text-[9px] bg-[var(--accent)] text-black px-2 py-0.5 rounded font-black uppercase tracking-wider">{t("proBadge")}</span>
           </div>
           <p className="text-sm text-[var(--text-dim)] mb-5">{t("proSubtitle")}</p>
-          <Link href={currentlySubscribed ? "/dashboard" : trialHref} className="btn btn-accent w-full !rounded-2xl !py-3 justify-center text-center">
-            {currentlySubscribed ? t("proDashboardCta") : t("proTrialCta", { days: FREE_TRIAL_DAYS })}
+          <Link href={hasPaidPro ? "/dashboard" : trialHref} className="btn btn-accent w-full !rounded-2xl !py-3 justify-center text-center">
+            {hasPaidPro ? t("proDashboardCta") : t("proTrialCta", { days: FREE_TRIAL_DAYS })}
           </Link>
-          <p className="mt-2 mb-6 text-center text-xs text-[var(--text-dim)]">{t(currentlySubscribed ? "proAlreadySubscribed" : "proTrialNote")}</p>
+          <p className="mt-2 mb-6 text-center text-xs text-[var(--text-dim)]">{t(hasPaidPro ? "proAlreadySubscribed" : "proTrialNote")}</p>
           <ul className="space-y-3 text-left mb-8 flex-1">
             {[
               t("proFeature1"), t("proFeature2"), t("proFeature3"), t("proFeature4"),
@@ -141,7 +141,7 @@ export function PricingTiers({
               )}
             </div>
             <p className="mt-3 text-xs text-[var(--text-dim)] text-center">{t("proCancelNote")}</p>
-          </> : !currentlySubscribed && (
+          </> : !hasPaidPro && (
             <p className="text-xs text-[var(--text-dim)] text-center">{t("proCheckoutUnavailable")}</p>
           )}
           {testimonial ? (

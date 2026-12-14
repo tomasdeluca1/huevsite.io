@@ -6,15 +6,17 @@ import { RequestAsyncStorageWrapper } from "next/dist/server/async-storage/reque
 import { NextRequest } from "next/server";
 import { GET } from "../app/api/checkout/yearly/route";
 import { yearlyCheckoutFromOnboarding } from "./pro-yearly";
+import { getPricingUser } from "./pricing-user";
 
 const user = { id: "f3eb3815-eea6-45a3-b981-b3b29a9f0ac2", email: "builder@example.test" };
 
-function loadCheckout(t: TestContext, profile: () => Response, signedIn = true) {
+function loadCheckout(t: TestContext, profile: () => Response, signedIn = true, action: "checkout" | "pricing" = "checkout") {
   const env = process.env;
   process.env = {
     ...env,
     NEXT_PUBLIC_SUPABASE_URL: "http://supabase.test",
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY: "test-key",
+    SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key",
     LEMON_SQUEEZY_API_KEY: "test-key",
     LEMON_SQUEEZY_STORE_ID: "21",
     LEMON_SQUEEZY_YEARLY_VARIANT_ID: "42",
@@ -22,6 +24,9 @@ function loadCheckout(t: TestContext, profile: () => Response, signedIn = true) 
   t.after(() => { process.env = env; });
   const fetchMock = t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo) => {
     const url = new URL(String(input));
+    if (url.href === "https://api.lemonsqueezy.com/v1/checkouts") {
+      return Response.json({ data: { attributes: { url: "https://huevsite.lemonsqueezy.com/checkout/buy/123" } } });
+    }
     assert.equal(url.origin, "http://supabase.test");
     if (url.pathname === "/auth/v1/user") return Response.json(user);
     assert.equal(url.pathname, "/rest/v1/profiles");
@@ -37,15 +42,14 @@ function loadCheckout(t: TestContext, profile: () => Response, signedIn = true) 
       user,
     }));
   }
-  return {
-    response: RequestAsyncStorageWrapper.wrap(requestAsyncStorage, { req: request }, () => GET(request)),
-    fetchMock,
-  };
+  const withRequest = <T,>(handler: () => T) =>
+    RequestAsyncStorageWrapper.wrap(requestAsyncStorage, { req: request }, handler);
+  return { withRequest, request, fetchMock, response: action === "checkout" ? withRequest(() => GET(request)) : null };
 }
 
 test("yearly checkout sends a new account through onboarding and preserves only recognized attribution on return", async (t) => {
   const { response, fetchMock } = loadCheckout(t, () => Response.json([]));
-  const result = await response;
+  const result = await response!;
   assert.equal(result.status, 307);
   assert.equal(fetchMock.mock.callCount(), 2);
   const onboarding = new URL(result.headers.get("location")!);
@@ -57,7 +61,7 @@ test("yearly checkout sends a new account through onboarding and preserves only 
 
 test("yearly checkout redirects guests to login without losing their selection", async (t) => {
   const { response, fetchMock } = loadCheckout(t, () => assert.fail("Unexpected profile read"), false);
-  const result = await response;
+  const result = await response!;
   assert.equal(result.status, 307);
   assert.equal(fetchMock.mock.callCount(), 0);
   const login = new URL(result.headers.get("location")!);
@@ -70,6 +74,17 @@ test("yearly checkout does not send a failed profile read through onboarding", a
     { code: "42501", message: "permission denied for table profiles" },
     { status: 403 },
   ));
-  assert.equal((await response).status, 503);
+  assert.equal((await response!).status, 503);
   assert.equal(fetchMock.mock.callCount(), 2);
+});
+
+test("referral Pro without a Lemon subscription is still eligible on pricing and for yearly checkout", async (t) => {
+  const { withRequest, request, fetchMock } = loadCheckout(t, () => Response.json([
+    { subscription_tier: "pro", lemon_squeezy_subscription_id: null, is_lifetime: false },
+  ]), true, "pricing");
+  assert.equal((await withRequest(getPricingUser))?.proCheckoutStatus, "eligible");
+  const result = await withRequest(() => GET(request));
+  assert.equal(result.status, 302);
+  assert.equal(result.headers.get("location"), "https://huevsite.lemonsqueezy.com/checkout/buy/123");
+  assert.equal(fetchMock.mock.callCount(), 5);
 });

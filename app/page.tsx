@@ -5,6 +5,7 @@ import { getShowcaseData, getActiveBuildersThisWeek, getNetworkPulse, getAllWinn
 import LandingPageClient from "@/components/landing/LandingPageClient";
 import { SITE_URL } from "@/lib/site-url";
 import { getFeaturedTestimonials } from "@/lib/testimonial-service";
+import { getYearlyCheckoutConfig } from "@/lib/lemon-yearly-checkout";
 import { getPublishedFaqs } from "@/lib/faq-service";
 import { getSiteSettings } from "@/lib/site-settings-service";
 import { safeJsonLd } from "@/lib/json-ld";
@@ -17,6 +18,7 @@ import { getCommunityWall } from "@/lib/community-wall";
 import { resolveFounderOffer } from "@/lib/founder-offer";
 import { attributionFromSearchParams } from "@/lib/checkout-attribution";
 import { BING_SITE_AUTH_CODE } from "@/lib/bing-site-auth";
+import { getPricingUser } from "@/lib/pricing-user";
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +106,7 @@ export default async function LandingPage({
       ? "identity"
       : "outcome";
 
-  const [data, testimonials, faqs, settings, activeThisWeek, networkPulse, founderSeats, communityWall, winners, projectCount] = await Promise.all([
+  const [data, testimonials, faqs, settings, activeThisWeek, networkPulse, founderSeats, communityWall, winners, projectCount, pricingUser] = await Promise.all([
     getShowcaseData(),
     getFeaturedTestimonials(),
     getPublishedFaqs(),
@@ -115,6 +117,7 @@ export default async function LandingPage({
     getCommunityWall(),
     getAllWinners().catch(() => []),
     getPublishedProjectCount(),
+    getPricingUser(),
   ]);
 
   // FAQPage: the answer-first set (keyword tree) plus any admin FAQ that
@@ -158,6 +161,8 @@ export default async function LandingPage({
         networkPulse={networkPulse}
         heroAbVariant={heroAbVariant}
         founderOffer={founderOffer}
+        yearlyAvailable={Boolean(getYearlyCheckoutConfig())}
+        pricingUser={pricingUser}
         attribution={attributionFromSearchParams(searchParams)}
         communityWall={communityWall}
         winners={winners}

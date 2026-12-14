@@ -23,3 +23,11 @@ export function checkoutLoginPath(plan: CheckoutPlan, attribution?: CheckoutAttr
   const next = safeInternalPath(checkoutPath(plan, attribution, ab), checkoutPath(plan, null, ab));
   return `/login?${new URLSearchParams({ next })}`;
 }
+
+export function alreadyProPricingUrl(requestUrl: string, attribution: CheckoutAttribution): URL {
+  const pricing = new URL("/precios", requestUrl);
+  pricing.search = attributionToQuery(attribution);
+  pricing.searchParams.set("checkout", "already-pro");
+  pricing.hash = "pro";
+  return pricing;
+}

@@ -158,7 +158,7 @@ export function pricingLd({
   name: string;
   description: string;
   url: string;
-  offers: { name: string; price: string; currency?: string; recurring?: boolean; description?: string; availability?: string }[];
+  offers: { name: string; price: string; currency?: string; recurring?: boolean; unitCode?: "MON" | "ANN"; description?: string; availability?: string }[];
 }) {
   return {
     "@context": "https://schema.org",
@@ -189,7 +189,7 @@ export function pricingLd({
               priceCurrency: offer.currency ?? "USD",
               billingDuration: 1,
               billingIncrement: 1,
-              unitCode: "MON",
+              unitCode: offer.unitCode ?? "MON",
             },
           }
         : {}),

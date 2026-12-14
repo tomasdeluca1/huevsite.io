@@ -9,6 +9,11 @@ import { rememberCheckoutAttribution } from "@/lib/checkout-browser";
 import { checkoutLoginPath, checkoutPath, type CheckoutPlan, type HeroVariant } from "@/lib/checkout-intent";
 import type { FounderOffer } from "@/lib/founder-offer";
 import { trackEvent } from "@/lib/track";
+import { FREE_TRIAL_DAYS } from "@/lib/pro-trial";
+import { YEARLY_PRO_PRICE, yearlyCheckoutPath } from "@/lib/pro-yearly";
+import { safeInternalPath } from "@/lib/safe-url";
+import type { LandingTestimonial } from "@/lib/testimonial-service";
+import type { PricingUser } from "@/lib/pricing-user";
 
 /**
  * Los 3 tiers (Free / Pro / Founder) como bloque reusable, fuente única de verdad
@@ -17,24 +22,40 @@ import { trackEvent } from "@/lib/track";
  * El contenedor (grid) lo pone el padre, así la landing puede envolverlo en motion.
  */
 export function PricingTiers({
-  loggedIn,
+  user,
   attribution,
   ab,
   founderOffer,
+  yearlyAvailable,
+  testimonial,
+  builderCount,
+  showAlreadyProNotice = false,
 }: {
-  loggedIn: boolean;
+  user?: PricingUser | null;
   attribution?: CheckoutAttribution | null;
   ab?: HeroVariant | null;
   /** Precio, checkout y estado de cupo, resueltos en el server. */
   founderOffer: FounderOffer;
+  yearlyAvailable: boolean;
+  testimonial?: Pick<LandingTestimonial, "name" | "quote">;
+  builderCount?: number;
+  showAlreadyProNotice?: boolean;
 }) {
   const t = useTranslations("pricing");
   useEffect(() => rememberCheckoutAttribution(attribution), [attribution]);
+  const loggedIn = !!user;
+  const hasPaidPro = user?.proCheckoutStatus === "subscribed" || user?.proCheckoutStatus === "lifetime";
+  const canStartYearlyCheckout = !user || user.proCheckoutStatus === "eligible";
+  const canStartMonthlyCheckout = canStartYearlyCheckout || user?.proCheckoutStatus === "subscription-unverified";
+  const canClaimFreeTrial = !user || user.canClaimFreeTrial;
+  const yearlyPath = safeInternalPath(yearlyCheckoutPath(attribution, ab), yearlyCheckoutPath(null, ab));
+  const yearlyHref = loggedIn ? yearlyPath : `/login?next=${encodeURIComponent(yearlyPath)}`;
+  const trialHref = loggedIn ? "/dashboard" : "/login?next=%2Fdashboard";
   const paidHref = (plan: CheckoutPlan) => loggedIn
     ? checkoutPath(plan, attribution, ab)
     : checkoutLoginPath(plan, attribution, ab);
-  const trackTier = (tier: "free" | "pro" | "founder") =>
-    trackEvent("landing_pricing_click", { tier, loggedIn, ab: ab ?? "none" });
+  const trackTier = (tier: "free" | "pro" | "founder", interval?: "month" | "year") =>
+    trackEvent("landing_pricing_click", { tier, loggedIn, ab: ab ?? "none", ...(interval ? { interval } : {}) });
 
   return (
     <>
@@ -63,18 +84,25 @@ export function PricingTiers({
       </div>
 
       {/* PRO — highlighted */}
-      <div className="relative flex flex-col overflow-hidden rounded-[1.6rem] border border-[rgba(200,255,0,0.45)] bg-[rgba(200,255,0,0.04)] p-7 shadow-[0_0_60px_-20px_rgba(200,255,0,0.35)] md:p-8">
+      <div id="pro" className="relative flex scroll-mt-8 flex-col overflow-hidden rounded-[1.6rem] border border-[rgba(200,255,0,0.45)] bg-[rgba(200,255,0,0.04)] p-7 shadow-[0_0_60px_-20px_rgba(200,255,0,0.35)] md:p-8">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-[var(--accent)]/10 blur-[100px] rounded-full opacity-60 pointer-events-none" />
         <div className="relative z-10 flex flex-col h-full">
           <div className="flex items-center justify-between mb-3">
             <span className="text-[10px] font-mono uppercase tracking-[0.3em] text-[var(--accent)]">{t("proLabel")}</span>
             <span className="text-[9px] bg-[var(--accent)] text-black px-2 py-0.5 rounded font-black uppercase tracking-wider">{t("proBadge")}</span>
           </div>
-          <div className="flex items-baseline gap-1 mb-1">
-            <span className="text-5xl font-black text-white">$9</span>
-            <span className="text-sm font-mono text-[var(--text-muted)]">{t("proPriceUnit")}</span>
-          </div>
-          <p className="text-xs text-[var(--text-muted)] mb-8">{t("proSubtitle")}</p>
+          <p className="text-sm text-[var(--text-dim)] mb-5">{t("proSubtitle")}</p>
+          {showAlreadyProNotice && (
+            <p role="status" className="mb-4 rounded-xl border border-white/15 px-3 py-2 text-sm text-white">
+              {t("proAlreadySubscribedNotice")}
+            </p>
+          )}
+          <Link href={canClaimFreeTrial ? trialHref : "/dashboard"} className="btn btn-accent w-full !rounded-2xl !py-3 justify-center text-center">
+            {canClaimFreeTrial ? t("proTrialCta", { days: FREE_TRIAL_DAYS }) : t("proDashboardCta")}
+          </Link>
+          {canClaimFreeTrial || hasPaidPro ? (
+            <p className="mt-2 mb-6 text-center text-xs text-[var(--text-dim)]">{t(hasPaidPro ? "proAlreadySubscribed" : "proTrialNote")}</p>
+          ) : <div className="mb-6" />}
           <ul className="space-y-3 text-left mb-8 flex-1">
             {[
               t("proFeature1"), t("proFeature2"), t("proFeature3"), t("proFeature4"),
@@ -86,14 +114,34 @@ export function PricingTiers({
               </li>
             ))}
           </ul>
-          <a
-            href={paidHref("pro")}
-            onClick={() => trackTier("pro")}
-            className="btn btn-accent w-full !py-4 !text-base !font-bold !rounded-2xl text-center justify-center"
-          >
-            {loggedIn ? t("proCtaUser") : t("proCtaGuest")}
-          </a>
-          <p className="mt-4 text-[9px] font-mono text-[var(--text-muted)] uppercase tracking-widest opacity-40 text-center">{t("proCancelNote")}</p>
+          {canStartMonthlyCheckout ? <>
+            <div className="space-y-2">
+              <a href={paidHref("pro")} onClick={() => trackTier("pro", "month")} className="flex items-center justify-between gap-2 rounded-xl border border-white/15 px-3 py-3 text-sm hover:border-[var(--accent)]">
+                <span className="font-bold">{t("proMonthlyName")}</span>
+                <span className="whitespace-nowrap font-mono text-xs text-[var(--text-dim)]">$9 {t("proPriceUnit")}</span>
+              </a>
+              {yearlyAvailable && canStartYearlyCheckout && (
+                <a href={yearlyHref} onClick={() => trackTier("pro", "year")} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/35 bg-[var(--accent)]/5 px-3 py-3 text-sm hover:border-[var(--accent)]">
+                  <span className="flex flex-col gap-0.5 font-bold">
+                    {t("proYearlyName")}
+                    <span className="text-xs font-medium text-[var(--accent)]">{t("proYearlySavings", { savings: 9 * 12 - YEARLY_PRO_PRICE })}</span>
+                  </span>
+                  <span className="whitespace-nowrap font-mono text-xs text-[var(--text-dim)]">${YEARLY_PRO_PRICE} {t("proYearlyPriceUnit")}</span>
+                </a>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-[var(--text-dim)] text-center">{t("proCancelNote")}</p>
+          </> : !hasPaidPro && (
+            <p className="text-xs text-[var(--text-dim)] text-center">{t("proCheckoutUnavailable")}</p>
+          )}
+          {testimonial ? (
+            <figure className="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed">
+              <blockquote className="text-[var(--text-dim)]">“{testimonial.quote}”</blockquote>
+              <figcaption className="mt-1.5 font-semibold text-white">{testimonial.name}</figcaption>
+            </figure>
+          ) : Boolean(builderCount) && (
+            <p className="mt-5 border-t border-white/10 pt-4 text-center text-xs text-[var(--text-dim)]">{t("proCommunityProof", { count: builderCount })}</p>
+          )}
         </div>
       </div>
 

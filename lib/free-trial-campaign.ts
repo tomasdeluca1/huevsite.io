@@ -1,4 +1,4 @@
-export const FREE_TRIAL_DAYS = 14;
+import { FREE_TRIAL_DAYS } from "@/lib/pro-trial";
 
 export type FreeTrialTweetVariant =
   | "launch"
@@ -8,11 +8,11 @@ export type FreeTrialTweetVariant =
   | "last_call";
 
 export const FREE_TRIAL_TWEETS: Record<FreeTrialTweetVariant, string> = {
-  launch: `Probá Huevsite Pro gratis por 14 días.\n\nDesbloqueás Insights, más bloques y más análisis de dominios y subsites.\n\nSi querés entender mejor qué pasa con tu perfil, este es el momento.\n\nClaim free trial en huevsite.io`,
-  insights: `Lo más potente de Huevsite Pro no son solo más bloques.\n\nSon los Insights.\n\nVer qué está pasando con tu perfil y tomar mejores decisiones cambia todo.\n\nAhora podés probarlo gratis por 14 días en huevsite.io`,
-  benefits: `Activamos una prueba gratis de 14 días de Huevsite Pro.\n\nEmpezá por Insights.\nDespués seguí con más bloques y análisis más profundos de dominios y subsites.\n\nProbalo y decidí si querés quedarte en Pro.`,
-  reminder: `Tu perfil puede verse bien.\nPero con Insights entendés mejor qué está funcionando.\n\nHuevsite Pro ahora se puede probar gratis por 14 días.\n\nClaim free trial en huevsite.io`,
-  last_call: `Si ya venís usando Huevsite y querías ver el valor real de Pro, este es el momento.\n\nInsights, más bloques y más análisis.\n\n14 días gratis para probarlo en serio.\n\nhuevsite.io`,
+  launch: `Probá Huevsite Pro gratis por ${FREE_TRIAL_DAYS} días.\n\nDesbloqueás Insights, más bloques y más análisis de dominios y subsites.\n\nSi querés entender mejor qué pasa con tu perfil, este es el momento.\n\nClaim free trial en huevsite.io`,
+  insights: `Lo más potente de Huevsite Pro no son solo más bloques.\n\nSon los Insights.\n\nVer qué está pasando con tu perfil y tomar mejores decisiones cambia todo.\n\nAhora podés probarlo gratis por ${FREE_TRIAL_DAYS} días en huevsite.io`,
+  benefits: `Activamos una prueba gratis de ${FREE_TRIAL_DAYS} días de Huevsite Pro.\n\nEmpezá por Insights.\nDespués seguí con más bloques y análisis más profundos de dominios y subsites.\n\nProbalo y decidí si querés quedarte en Pro.`,
+  reminder: `Tu perfil puede verse bien.\nPero con Insights entendés mejor qué está funcionando.\n\nHuevsite Pro ahora se puede probar gratis por ${FREE_TRIAL_DAYS} días.\n\nClaim free trial en huevsite.io`,
+  last_call: `Si ya venís usando Huevsite y querías ver el valor real de Pro, este es el momento.\n\nInsights, más bloques y más análisis.\n\n${FREE_TRIAL_DAYS} días gratis para probarlo en serio.\n\nhuevsite.io`,
 };
 
 export type FreeTrialEmailStage =
@@ -26,25 +26,25 @@ export type FreeTrialEmailStage =
 export const FREE_TRIAL_EMAIL_COPY: Record<FreeTrialEmailStage, { subject: string; preview: string; title: string; body: string; cta: string; ctaHref: string; eyebrow?: string; }> = {
   launch: {
     subject: "Tu perfil tiene potencial — desbloquealo",
-    preview: "14 días de Pro gratis para entender qué pasa con tu huevsite.",
+    preview: `${FREE_TRIAL_DAYS} días de Pro gratis para entender qué pasa con tu huevsite.`,
     eyebrow: "Solo para vos",
     title: "Tu perfil tiene más potencial del que estás viendo",
-    body: "Armaste tu huevsite, pero todavía no viste lo que pasa detrás. Con Pro podés abrir Insights y entender quién te visita, desde dónde y qué bloques funcionan mejor. También desbloqueás sub-sites, dominio custom y más bloques. Son 14 días gratis — sin tarjeta.",
+    body: `Armaste tu huevsite, pero todavía no viste lo que pasa detrás. Con Pro podés abrir Insights y entender quién te visita, desde dónde y qué bloques funcionan mejor. También desbloqueás sub-sites, dominio custom y más bloques. Son ${FREE_TRIAL_DAYS} días gratis — sin tarjeta.`,
     cta: "Activar mi prueba gratis",
     ctaHref: "https://huevsite.io/dashboard",
   },
   welcome: {
     subject: "Arrancó tu prueba Pro — empezá por acá",
     preview: "Tu primer paso: abrí Insights y mirá quién te visita.",
-    eyebrow: "14 días de Pro",
+    eyebrow: `${FREE_TRIAL_DAYS} días de Pro`,
     title: "Tu prueba Pro ya está activa",
-    body: "Tenés 14 días para explorar todo lo que Pro tiene. Nuestro consejo: empezá por Insights. Ahí vas a ver las visitas a tu perfil, de dónde vienen, qué bloques captan más atención y cuánto engagement generás. Después probá agregar más bloques, sub-sites o conectar tu dominio.",
+    body: `Tenés ${FREE_TRIAL_DAYS} días para explorar las herramientas de Pro. Empezá por Insights: ahí vas a ver las visitas a tu perfil, de dónde vienen y qué bloques reciben más clics. Después probá agregar más bloques, crear sub-sites o conectar tu dominio.`,
     cta: "Abrir mis Insights",
     ctaHref: "https://huevsite.io/dashboard?tab=insights",
   },
   activation: {
     subject: "Llevas 3 días de Pro y todavía no abriste Insights",
-    preview: "Es lo que más valor te va a dar en estos 14 días.",
+    preview: `Es lo que más valor te va a dar en estos ${FREE_TRIAL_DAYS} días.`,
     eyebrow: "Día 3 de tu trial",
     title: "Lo mejor de Pro está en un solo click",
     body: "Ya pasaron 3 días de tu prueba y todavía no entraste a Insights. Ahí está la data real: quién mira tu perfil, desde qué ciudades, qué dispositivos usan y qué bloques les interesan más. No es solo un dashboard bonito — es información para tomar mejores decisiones sobre tu presencia online.",
@@ -65,7 +65,7 @@ export const FREE_TRIAL_EMAIL_COPY: Record<FreeTrialEmailStage, { subject: strin
     preview: "Podés abrir Insights una última vez antes de que se bloquee.",
     eyebrow: "Trial finalizado",
     title: "Volviste al plan free",
-    body: "Tu prueba de 14 días terminó. Ya estás en el plan gratuito — si tenías más de 5 bloques, te vamos a pedir que elijas cuáles mantener visibles. Pero antes de eso, te dejamos abrir Insights una última vez para que guardes lo que necesites. Después de esta vista, queda bloqueado.",
+    body: "Tu prueba terminó. Ya estás en el plan gratuito — si tenías más de 5 bloques, te vamos a pedir que elijas cuáles mantener visibles. Pero antes de eso, te dejamos abrir Insights una última vez para que guardes lo que necesites. Después de esta vista, queda bloqueado.",
     cta: "Abrir mi última vista de Insights",
     ctaHref: "https://huevsite.io/dashboard?tab=insights",
   },

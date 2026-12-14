@@ -223,12 +223,15 @@ export async function founderRefundAlreadyRecorded(
   }
 }
 
-// true = active Pro sub, false = none, null = could not verify (caller should retry).
-export async function hasActiveProSubscription(subscriptionId: string | null | undefined): Promise<boolean | null> {
+// true = subscription grants Pro, false = none, null = could not verify (retry).
+export async function hasActiveProSubscription(
+  subscriptionId: string | null | undefined,
+  { includePastDue = false }: { includePastDue?: boolean } = {},
+): Promise<boolean | null> {
   if (!subscriptionId) return false;
   const key = process.env.LEMON_SQUEEZY_API_KEY;
   if (!key) {
-    console.error("[lemon] falta LEMON_SQUEEZY_API_KEY para verificar la suscripción en un reembolso");
+    console.error("[lemon] falta LEMON_SQUEEZY_API_KEY para verificar la suscripción");
     return null;
   }
   try {
@@ -240,6 +243,7 @@ export async function hasActiveProSubscription(subscriptionId: string | null | u
           Authorization: `Bearer ${key}`,
         },
         cache: "no-store",
+        signal: AbortSignal.timeout(5_000),
       }
     );
     if (res.status === 404) return false;
@@ -248,8 +252,11 @@ export async function hasActiveProSubscription(subscriptionId: string | null | u
       return null;
     }
     const json = await res.json();
-    const status = json?.data?.attributes?.status;
-    return status === "active" || status === "on_trial";
+    const { status, ends_at } = json?.data?.attributes ?? {};
+    if (typeof status !== "string") return null;
+    return status === "active" || status === "on_trial" ||
+      (includePastDue && status === "past_due") ||
+      (status === "cancelled" && Date.parse(ends_at) > Date.now());
   } catch (e) {
     console.error("[lemon] subscription lookup failed:", e);
     return null;

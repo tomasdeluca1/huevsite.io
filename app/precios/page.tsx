@@ -12,6 +12,8 @@ import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, pricingLd } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
+import { Suspense } from "react";
+import { PricingSocialProof } from "@/components/landing/PricingSocialProof";
 
 export const dynamic = "force-dynamic";
 
@@ -127,6 +129,10 @@ export default async function PreciosPage({
         <p className="text-center text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-widest mt-12 opacity-50">
           {tPricing("securePaymentNote")}
         </p>
+
+        <Suspense fallback={null}>
+          <PricingSocialProof />
+        </Suspense>
       </div>
       <HuevsiteFamily />
     </main>

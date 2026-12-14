@@ -8,10 +8,10 @@ const FIRST_MILLISECOND = Date.parse("2027-01-01T03:00:00.000Z");
 const NEXT_CHECKOUT = "https://example.lemonsqueezy.com/checkout/buy/founder-129";
 const USER = { id: "buyer-id", email: "buyer@example.com" };
 
-function configureCheckout(t: TestContext, url?: string, variant?: string) {
+function configureCheckout(t: TestContext, url?: string) {
   const settings = {
     LEMON_FOUNDER_129_CHECKOUT_URL: url,
-    LEMON_FOUNDER_129_VARIANT_ID: variant,
+    LEMON_FOUNDER_129_VARIANT_ID: undefined,
     NEXT_PUBLIC_LEMON_FOUNDER_129_CHECKOUT_URL: undefined,
   };
   for (const [key, value] of Object.entries(settings)) {
@@ -26,7 +26,7 @@ function configureCheckout(t: TestContext, url?: string, variant?: string) {
 }
 
 test("the offer switches at midnight in Buenos Aires, not at midnight UTC", (t) => {
-  configureCheckout(t, NEXT_CHECKOUT, "123456");
+  configureCheckout(t, NEXT_CHECKOUT);
   assert.deepEqual(resolveFounderOffer(Date.parse("2027-01-01T00:00:00Z")), {
     price: 79, launchPriceActive: true, available: true,
   });
@@ -39,7 +39,7 @@ test("the offer switches at midnight in Buenos Aires, not at midnight UTC", (t) 
 });
 
 test("checkout selects the matching Lemon link and preserves buyer and attribution", (t) => {
-  configureCheckout(t, NEXT_CHECKOUT, "123456");
+  configureCheckout(t, NEXT_CHECKOUT);
   for (const [time, base, price] of [
     [LAST_MILLISECOND, lemonLifetimeCheckoutUrl, "79"],
     [FIRST_MILLISECOND, NEXT_CHECKOUT, "129"],
@@ -57,13 +57,9 @@ test("checkout selects the matching Lemon link and preserves buyer and attributi
 });
 
 test("after the cutoff, missing or reused checkout configuration cannot charge $79", async (t) => {
-  for (const [url, variant] of [
-    [undefined, "123456"],
-    [NEXT_CHECKOUT, undefined],
-    [lemonLifetimeCheckoutUrl, "123456"],
-  ]) {
-    await t.test(`url: ${url}, variant: ${variant}`, (subtest) => {
-      configureCheckout(subtest, url, variant);
+  for (const url of [undefined, lemonLifetimeCheckoutUrl]) {
+    await t.test(`url: ${url}`, (subtest) => {
+      configureCheckout(subtest, url);
       assert.equal(resolveFounderOffer(FIRST_MILLISECOND).price, 129);
       assert.equal(resolveFounderOffer(FIRST_MILLISECOND).available, false);
       assert.equal(resolveFounderCheckoutUrl(USER, undefined, undefined, FIRST_MILLISECOND), null);

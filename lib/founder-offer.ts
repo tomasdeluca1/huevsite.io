@@ -17,8 +17,7 @@ function founderCheckout(now: number) {
   const price = launchPriceActive ? FOUNDER_LAUNCH_PRICE : FOUNDER_NEXT_PRICE_USD;
   const nextUrl = (process.env.LEMON_FOUNDER_129_CHECKOUT_URL ||
     process.env.NEXT_PUBLIC_LEMON_FOUNDER_129_CHECKOUT_URL)?.trim();
-  const nextVariant = process.env.LEMON_FOUNDER_129_VARIANT_ID?.trim();
-  const nextCheckout = nextVariant && nextUrl && nextUrl !== lemonLifetimeCheckoutUrl ? nextUrl : null;
+  const nextCheckout = nextUrl && nextUrl !== lemonLifetimeCheckoutUrl ? nextUrl : null;
   const checkoutUrl = launchPriceActive ? lemonLifetimeCheckoutUrl : nextCheckout;
   return { price, launchPriceActive, checkoutUrl };
 }

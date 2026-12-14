@@ -37,7 +37,7 @@ LAUNCHY_WEBHOOK_SECRET         # shared secret for the inbound Launchy webhook (
 LEMON_BOOST_VARIANT_ID         # Lemon variant id of the one-time $12 "Launch boost" product — order_created with this variant flips project_launches.featured (webhook validates ownership via custom_data)
 NEXT_PUBLIC_LEMON_BOOST_CHECKOUT_URL  # checkout URL of the boost product; the "Destacar mi lanzamiento" button in DiscoveryRail stays hidden until this is set
 LEMON_FOUNDER_129_CHECKOUT_URL  # Live, single-variant Founder checkout at $129 (see Founder price cutover below)
-LEMON_FOUNDER_129_VARIANT_ID    # Variant ID of that $129 checkout; needed by the lifetime webhook
+LEMON_FOUNDER_129_VARIANT_ID    # Optional additional Founder variant recognized by the lifetime webhook
 FOUNDER_SEATS_CAP              # Legacy campaign counter only: counts paid, non-refunded Founder orders in lemon_purchases
 FOUNDER_NEXT_PRICE             # price communicated after the batch sells out (default "$129") — shown in the founder-batch email
 UMAMI_WEBSITE_ID                # server-side checkout_start and verified purchase events (optional)
@@ -52,7 +52,7 @@ Lemon must deliver `order_created`, `order_refunded`, and `subscription_payment_
 ### Founder price cutover
 
 - The site uses the $79 checkout through December 31, 2026, Buenos Aires time. At January 1, 2027 00:00 ART (03:00 UTC), it switches to $129.
-- In the live Lemon Squeezy store, use or create a separate product named **Founder / Lifetime ($129)** with a single **Founder Lifetime** variant, a **one-time** price of **USD 129.00**, and the same fulfillment as the $79 Founder product. Publish it, copy its checkout buy URL into `LEMON_FOUNDER_129_CHECKOUT_URL` and its numeric variant ID into `LEMON_FOUNDER_129_VARIANT_ID`, and redeploy before the cutoff. With either setting missing, the post-cutoff checkout stays disabled rather than charging $79.
+- The live Lemon Squeezy product **Huevsite Founder — Lifetime** (product ID `1493527`) has one default variant (`2326874`) at **USD 129.00 one-time**. Set `LEMON_FOUNDER_129_CHECKOUT_URL` to this product's `buy_now_url` and redeploy before the cutoff. The webhook recognizes this variant and the original $79 variant without an env override. With the $129 checkout URL missing, the post-cutoff checkout stays disabled rather than charging $79.
 - At the cutoff, unpublish/disable purchases on the old $79 product/variant in Lemon and verify that its previously shared checkout URLs can no longer accept payment. The app cannot revoke an already-open or copied external Lemon link. Keep the old variant ID recognized by the webhook for refunds.
 
 ## Database: `profiles` table (key columns)

@@ -26,7 +26,7 @@ export function sponsorUrl(value: unknown) {
   try {
     const url = new URL(link);
     if (url.protocol !== "https:" || url.username || url.password) return "";
-    return url.href;
+    return url.href.length <= 2048 ? url.href : "";
   } catch {
     return "";
   }

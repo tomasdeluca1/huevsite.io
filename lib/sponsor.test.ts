@@ -104,3 +104,16 @@ test("Beehiiv fragment escapes sponsor copy and only allows HTTPS URLs", () => {
   assert.match(html, /source=hunt&amp;medium=email/);
   assert.doesNotMatch(html, /<your>/);
 });
+
+test("sponsor URLs must fit the length limit after encoding and round-trip through storage", () => {
+  const base = "https://example.test/";
+  const tooLong = base + "é".repeat(340);
+  const atLimit = base + "é".repeat(337) + "a".repeat(5);
+  for (const field of ["website_url", "logo_url"] as const) {
+    assert.equal(parseSponsor({ ...sponsor, [field]: tooLong }), null);
+    const stored = parseSponsor({ ...sponsor, [field]: atLimit });
+    assert.ok(stored);
+    assert.equal(stored[field].length, 2048);
+    assert.deepEqual(parseSponsor({ ...stored }), stored);
+  }
+});

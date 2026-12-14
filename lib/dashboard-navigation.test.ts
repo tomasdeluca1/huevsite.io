@@ -22,7 +22,7 @@ test("dashboard sponsor opens the booking page and profile completion cannot con
   const noop = () => {};
   const router = { push: noop, replace: noop, back: noop, forward: noop, refresh: noop, prefetch: async () => {} };
   const html = renderToStaticMarkup(createElement(NextIntlClientProvider, {
-    locale: "en", timeZone: "UTC", messages,
+    locale: "en", timeZone: "UTC", messages: { dashboard: { shell: messages.dashboard.shell }, discovery: messages.discovery },
     children: createElement(AppRouterContext.Provider, {
       value: router,
       children: createElement(DashboardHome, {

@@ -83,14 +83,36 @@ type PurchaseClient = {
 };
 
 export async function countPaidFounderOrders(supabase: PurchaseClient): Promise<number> {
-  const { count, error } = await supabase
-    .from("lemon_purchases")
-    .select("id", { count: "exact", head: true })
-    .eq("event_name", "order_created")
-    .eq("status", "paid")
-    .in("variant_id", founderVariantIds());
-  if (error) throw error;
-  return count ?? 0;
+  const variantIds = founderVariantIds();
+  const pageSize = 100;
+  let sold = 0;
+  let after: string | undefined;
+  for (;;) {
+    let query = supabase
+      .from("lemon_purchases")
+      .select("lemon_id")
+      .eq("event_name", "order_created")
+      .eq("status", "paid")
+      .in("variant_id", variantIds)
+      .order("lemon_id")
+      .limit(pageSize);
+    if (after !== undefined) query = query.gt("lemon_id", after);
+    const { data: orders, error }: { data: { lemon_id: string }[] | null; error: unknown } = await query;
+    if (error) throw error;
+    if (!orders?.length) return sold;
+
+    const ids = orders.map(order => order.lemon_id);
+    const { count: refunded, error: refundError } = await supabase
+      .from("lemon_purchases")
+      .select("lemon_id", { count: "exact", head: true })
+      .eq("event_name", "order_refunded")
+      .in("lemon_id", ids);
+    if (refundError) throw refundError;
+
+    sold += ids.length - (refunded ?? 0);
+    if (ids.length < pageSize) return sold;
+    after = ids[ids.length - 1];
+  }
 }
 
 export async function recordLemonPurchase(

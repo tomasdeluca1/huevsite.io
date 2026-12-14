@@ -48,33 +48,71 @@ test("only the atomic first ledger insert permits the purchase event", async () 
   assert.deepEqual(await Promise.all([recordLemonPurchase(store, input), recordLemonPurchase(store, input)]), [true, false]);
 });
 
-test("Founder count queries only paid orders of recognized variants, never profile grants", async () => {
-  const rows = [
-    { event_name: "order_created", status: "paid", variant_id: founderVariantIds()[0] },
-    { event_name: "order_created", status: "refunded", variant_id: founderVariantIds()[0] },
-    { event_name: "order_created", status: null, variant_id: founderVariantIds()[0] },
-    { event_name: "order_created", status: "paid", variant_id: "not-founder" },
-    { event_name: "subscription_payment_success", status: "paid", variant_id: null },
-  ];
-  const store = {
+type LedgerRow = { lemon_id: string; event_name: string; status: string | null; variant_id: string | null };
+
+function founderCountStore(rows: LedgerRow[]) {
+  return {
     from(table: string) {
       assert.equal(table, "lemon_purchases");
       return {
-        select(_columns: string, options: object) {
-          assert.deepEqual(options, { count: "exact", head: true });
+        select(columns: string, options?: { count: "exact"; head: true }) {
+          assert.ok(columns === "id" || columns === "lemon_id");
           let selected = rows;
+          let limit = selected.length;
           return {
-            eq(key: "event_name" | "status", value: string) {
+            eq(key: keyof LedgerRow, value: string) {
               selected = selected.filter(row => row[key] === value);
               return this;
             },
-            async in(key: "variant_id", values: string[]) {
-              return { count: selected.filter(row => row[key] !== null && values.includes(row[key])).length, error: null };
+            in(key: "variant_id" | "lemon_id", values: string[]) {
+              selected = selected.filter(row => row[key] !== null && values.includes(row[key]));
+              return this;
+            },
+            order(key: "lemon_id") {
+              selected = [...selected].sort((a, b) => a[key].localeCompare(b[key]));
+              return this;
+            },
+            limit(size: number) {
+              limit = size;
+              return this;
+            },
+            gt(key: "lemon_id", after: string) {
+              selected = selected.filter(row => row[key] > after);
+              return this;
+            },
+            then(resolve: (result: { data: LedgerRow[] | null; count: number | null; error: null }) => void) {
+              resolve({ data: options?.head ? null : selected.slice(0, limit), count: options?.count ? selected.length : null, error: null });
             },
           };
         },
       };
     },
   };
-  assert.equal(await countPaidFounderOrders(store), 1);
+}
+
+test("Founder count queries only paid orders of recognized variants, never profile grants", async () => {
+  const founder = founderVariantIds()[0];
+  const rows = [
+    { lemon_id: "1", event_name: "order_created", status: "paid", variant_id: founder },
+    { lemon_id: "2", event_name: "order_created", status: "refunded", variant_id: founder },
+    { lemon_id: "3", event_name: "order_created", status: null, variant_id: founder },
+    { lemon_id: "4", event_name: "order_created", status: "paid", variant_id: "not-founder" },
+    { lemon_id: "5", event_name: "subscription_payment_success", status: "paid", variant_id: null },
+  ];
+  assert.equal(await countPaidFounderOrders(founderCountStore(rows)), 1);
+});
+
+test("a recorded refund excludes its late-arriving paid Founder order", async () => {
+  const founder = founderVariantIds()[0];
+  const rows = [
+    { lemon_id: "1", event_name: "order_refunded", status: "refunded", variant_id: founder },
+    { lemon_id: "1", event_name: "order_created", status: "paid", variant_id: founder },
+    ...Array.from({ length: 100 }, (_, index) => ({
+      lemon_id: String(index + 100),
+      event_name: "order_created",
+      status: "paid",
+      variant_id: founder,
+    })),
+  ];
+  assert.equal(await countPaidFounderOrders(founderCountStore(rows)), 100);
 });

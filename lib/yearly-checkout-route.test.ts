@@ -88,3 +88,13 @@ test("referral Pro without a Lemon subscription is still eligible on pricing and
   assert.equal(result.headers.get("location"), "https://huevsite.lemonsqueezy.com/checkout/buy/123");
   assert.equal(fetchMock.mock.callCount(), 5);
 });
+
+test("yearly checkout redirects an existing subscriber to the pricing notice without creating a checkout", async (t) => {
+  const { response, fetchMock } = loadCheckout(t, () => Response.json([
+    { subscription_tier: "pro", lemon_squeezy_subscription_id: "42", is_lifetime: false },
+  ]));
+  const result = await response!;
+  assert.equal(result.status, 307);
+  assert.equal(fetchMock.mock.callCount(), 2);
+  assert.equal(result.headers.get("location"), "https://huevsite.io/precios?utm_source=launch&ref=builder&checkout=already-pro#pro");
+});

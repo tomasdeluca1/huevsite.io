@@ -38,6 +38,7 @@ export function PricingTiers({
   yearlyAvailable,
   testimonial,
   builderCount,
+  showAlreadyProNotice = false,
 }: {
   user: PricingUser | null;
   loginNext?: string;
@@ -50,6 +51,7 @@ export function PricingTiers({
   yearlyAvailable: boolean;
   testimonial?: Pick<LandingTestimonial, "name" | "quote">;
   builderCount?: number;
+  showAlreadyProNotice?: boolean;
 }) {
   const t = useTranslations("pricing");
   const hasPaidPro = user?.proCheckoutStatus === "subscribed" || user?.proCheckoutStatus === "lifetime";
@@ -109,6 +111,11 @@ export function PricingTiers({
             <span className="text-[9px] bg-[var(--accent)] text-black px-2 py-0.5 rounded font-black uppercase tracking-wider">{t("proBadge")}</span>
           </div>
           <p className="text-sm text-[var(--text-dim)] mb-5">{t("proSubtitle")}</p>
+          {showAlreadyProNotice && (
+            <p role="status" className="mb-4 rounded-xl border border-white/15 px-3 py-2 text-sm text-white">
+              {t("proAlreadySubscribedNotice")}
+            </p>
+          )}
           <Link href={hasPaidPro ? "/dashboard" : trialHref} className="btn btn-accent w-full !rounded-2xl !py-3 justify-center text-center">
             {hasPaidPro ? t("proDashboardCta") : t("proTrialCta", { days: FREE_TRIAL_DAYS })}
           </Link>

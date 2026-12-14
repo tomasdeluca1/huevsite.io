@@ -49,6 +49,8 @@ export default async function PreciosPage({
   const [pricingUser, founderSeats, testimonials] = await Promise.all([getPricingUser(), getFounderSeats(), getFeaturedTestimonials()]);
   const founderOffer = resolveFounderOffer(founderSeats);
   const yearlyAvailable = Boolean(getYearlyCheckoutConfig());
+  const showAlreadyProNotice = searchParams?.checkout === "already-pro" &&
+    (pricingUser?.proCheckoutStatus === "subscribed" || pricingUser?.proCheckoutStatus === "lifetime");
 
   // SoftwareApplication + Offers. Makes the plan lineup machine-readable so
   // price-annotated results and AI answers quote the real numbers (including
@@ -129,6 +131,7 @@ export default async function PreciosPage({
             founderOffer={founderOffer}
             yearlyAvailable={yearlyAvailable}
             testimonial={testimonials[0]}
+            showAlreadyProNotice={showAlreadyProNotice}
           />
         </div>
 

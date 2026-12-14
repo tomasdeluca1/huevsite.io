@@ -1856,6 +1856,7 @@
     "proTrialNote": "No card or automatic charge. Choose a plan only if you want to keep Pro.",
     "proDashboardCta": "Go to my dashboard",
     "proAlreadySubscribed": "You already have Pro.",
+    "proAlreadySubscribedNotice": "Your account already has Pro. We didn’t start a new subscription.",
     "proCheckoutUnavailable": "We couldn't check your current plan. Reload to retry.",
     "proMonthlyName": "Monthly Pro",
     "proYearlyName": "Yearly Pro",

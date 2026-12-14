@@ -7,7 +7,7 @@ import { PricingTiers } from "@/components/landing/PricingTiers";
 import messages from "@/messages/en.json";
 import type { PricingUser } from "./pricing-user";
 
-function renderPricing(user: PricingUser | null) {
+function renderPricing(user: PricingUser | null, showAlreadyProNotice = false) {
   return renderToStaticMarkup(createElement(NextIntlClientProvider, {
     locale: "en",
     timeZone: "UTC",
@@ -16,6 +16,7 @@ function renderPricing(user: PricingUser | null) {
       user,
       founderOffer: { price: 79, remaining: 3, soldOut: false, checkoutUrl: null },
       yearlyAvailable: true,
+      showAlreadyProNotice,
     }),
   }));
 }
@@ -38,4 +39,10 @@ test("recurring checkout is hidden if the current plan could not be checked", ()
   const html = renderPricing({ id: "unverified-plan", proCheckoutStatus: "unavailable" });
   assert.match(html, /Reload to retry/);
   assert.doesNotMatch(html, /Monthly Pro|Yearly Pro/);
+});
+
+test("pricing explains why an existing subscriber was returned from yearly checkout", () => {
+  const html = renderPricing({ id: "existing-pro", proCheckoutStatus: "subscribed" }, true);
+  assert.match(html, /role="status"/);
+  assert.match(html, /We didn’t start a new subscription/);
 });

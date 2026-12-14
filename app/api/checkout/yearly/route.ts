@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { attributionFromSearchParams } from "@/lib/checkout-attribution";
+import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
 import { getYearlyCheckoutConfig, yearlyCheckoutBody, yearlyCheckoutRedirect } from "@/lib/lemon-yearly-checkout";
 import { yearlyCheckoutPath, yearlyOnboardingPath } from "@/lib/pro-yearly";
 import { getProCheckoutStatus } from "@/lib/pricing-user";
@@ -24,7 +24,11 @@ export async function GET(req: NextRequest) {
   if (status === "unavailable") return NextResponse.json({ error: "Could not verify current plan." }, { status: 503 });
   if (status === "no-profile") return NextResponse.redirect(new URL(yearlyOnboardingPath(attribution), req.url));
   if (status === "subscribed" || status === "lifetime") {
-    return NextResponse.json({ error: "This profile already has paid Pro." }, { status: 409 });
+    const pricing = new URL("/precios", req.url);
+    pricing.search = attributionToQuery(attribution);
+    pricing.searchParams.set("checkout", "already-pro");
+    pricing.hash = "pro";
+    return NextResponse.redirect(pricing, { headers: { "Cache-Control": "no-store" } });
   }
 
   try {

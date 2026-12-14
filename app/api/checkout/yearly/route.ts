@@ -1,7 +1,7 @@
 import { waitUntil } from "@vercel/functions";
 import { NextRequest, NextResponse } from "next/server";
-import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
-import { parseHeroVariant } from "@/lib/checkout-intent";
+import { attributionFromSearchParams } from "@/lib/checkout-attribution";
+import { alreadyProPricingUrl, parseHeroVariant } from "@/lib/checkout-intent";
 import { trackFunnelEvent } from "@/lib/funnel-analytics";
 import { getYearlyCheckoutConfig, yearlyCheckoutBody, yearlyCheckoutRedirect } from "@/lib/lemon-yearly-checkout";
 import { yearlyCheckoutPath, yearlyOnboardingPath } from "@/lib/pro-yearly";
@@ -29,11 +29,9 @@ export async function GET(req: NextRequest) {
   if (status === "unavailable") return NextResponse.json({ error: "Could not verify current plan." }, { status: 503 });
   if (status === "no-profile") return NextResponse.redirect(new URL(yearlyOnboardingPath(attribution, ab), req.url));
   if (status === "subscribed" || status === "lifetime") {
-    const pricing = new URL("/precios", req.url);
-    pricing.search = attributionToQuery(attribution);
-    pricing.searchParams.set("checkout", "already-pro");
-    pricing.hash = "pro";
-    return NextResponse.redirect(pricing, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.redirect(alreadyProPricingUrl(req.url, attribution), {
+      headers: { "Cache-Control": "no-store" },
+    });
   }
 
   try {

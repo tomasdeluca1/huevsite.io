@@ -13,7 +13,7 @@ export async function getProCheckoutState(authenticatedUserId: string): Promise<
   status: ProCheckoutStatus | "no-profile";
   canClaimFreeTrial: boolean;
 }> {
-  // The billing ID is not readable by the browser role. Both callers authenticate first.
+  // The billing ID is not readable by the browser role. Callers authenticate first.
   const { data: profile, error } = await createServiceRoleClient()
     .from("profiles")
     .select("subscription_tier, lemon_squeezy_subscription_id, is_lifetime, pro_since, referral_reward_expires_at, free_trial_claimed_at, free_trial_ends_at")

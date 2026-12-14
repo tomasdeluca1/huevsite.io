@@ -10,11 +10,7 @@ import { trackEvent } from "@/lib/track";
 import { FREE_TRIAL_DAYS } from "@/lib/pro-trial";
 import { YEARLY_PRO_PRICE, yearlyCheckoutPath } from "@/lib/pro-yearly";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
-
-interface PricingUser {
-  id?: string | null;
-  email?: string | null;
-}
+import type { PricingUser } from "@/lib/pricing-user";
 
 // Appendea un query string (sin ? ni & inicial) a una URL, respetando si ya tiene ?.
 function appendQuery(url: string, qs?: string): string {
@@ -56,6 +52,8 @@ export function PricingTiers({
   builderCount?: number;
 }) {
   const t = useTranslations("pricing");
+  const currentlySubscribed = user?.proCheckoutStatus === "subscribed";
+  const canStartCheckout = !user || user.proCheckoutStatus === "eligible";
   // Deslogueado: volvemos a la misma página CON los UTMs, así tras loguearse el
   // checkout ya los arrastra. Logueado: van directo a la URL de Lemon.
   const nextTarget = appendQuery(loginNext, utm);
@@ -111,10 +109,10 @@ export function PricingTiers({
             <span className="text-[9px] bg-[var(--accent)] text-black px-2 py-0.5 rounded font-black uppercase tracking-wider">{t("proBadge")}</span>
           </div>
           <p className="text-sm text-[var(--text-dim)] mb-5">{t("proSubtitle")}</p>
-          <Link href={trialHref} className="btn btn-accent w-full !rounded-2xl !py-3 justify-center text-center">
-            {t("proTrialCta", { days: FREE_TRIAL_DAYS })}
+          <Link href={currentlySubscribed ? "/dashboard" : trialHref} className="btn btn-accent w-full !rounded-2xl !py-3 justify-center text-center">
+            {currentlySubscribed ? t("proDashboardCta") : t("proTrialCta", { days: FREE_TRIAL_DAYS })}
           </Link>
-          <p className="mt-2 mb-6 text-center text-xs text-[var(--text-dim)]">{t("proTrialNote")}</p>
+          <p className="mt-2 mb-6 text-center text-xs text-[var(--text-dim)]">{t(currentlySubscribed ? "proAlreadySubscribed" : "proTrialNote")}</p>
           <ul className="space-y-3 text-left mb-8 flex-1">
             {[
               t("proFeature1"), t("proFeature2"), t("proFeature3"), t("proFeature4"),
@@ -126,22 +124,26 @@ export function PricingTiers({
               </li>
             ))}
           </ul>
-          <div className="space-y-2">
-            <a href={proHref} onClick={() => trackTier("pro", "month")} className="flex items-center justify-between gap-2 rounded-xl border border-white/15 px-3 py-3 text-sm hover:border-[var(--accent)]">
-              <span className="font-bold">{t("proMonthlyName")}</span>
-              <span className="whitespace-nowrap font-mono text-xs text-[var(--text-dim)]">$9 {t("proPriceUnit")}</span>
-            </a>
-            {yearlyAvailable && (
-              <a href={yearlyHref} onClick={() => trackTier("pro", "year")} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/35 bg-[var(--accent)]/5 px-3 py-3 text-sm hover:border-[var(--accent)]">
-                <span className="flex flex-col gap-0.5 font-bold">
-                  {t("proYearlyName")}
-                  <span className="text-xs font-medium text-[var(--accent)]">{t("proYearlySavings", { savings: 9 * 12 - YEARLY_PRO_PRICE })}</span>
-                </span>
-                <span className="whitespace-nowrap font-mono text-xs text-[var(--text-dim)]">${YEARLY_PRO_PRICE} {t("proYearlyPriceUnit")}</span>
+          {canStartCheckout ? <>
+            <div className="space-y-2">
+              <a href={proHref} onClick={() => trackTier("pro", "month")} className="flex items-center justify-between gap-2 rounded-xl border border-white/15 px-3 py-3 text-sm hover:border-[var(--accent)]">
+                <span className="font-bold">{t("proMonthlyName")}</span>
+                <span className="whitespace-nowrap font-mono text-xs text-[var(--text-dim)]">$9 {t("proPriceUnit")}</span>
               </a>
-            )}
-          </div>
-          <p className="mt-3 text-xs text-[var(--text-dim)] text-center">{t("proCancelNote")}</p>
+              {yearlyAvailable && (
+                <a href={yearlyHref} onClick={() => trackTier("pro", "year")} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/35 bg-[var(--accent)]/5 px-3 py-3 text-sm hover:border-[var(--accent)]">
+                  <span className="flex flex-col gap-0.5 font-bold">
+                    {t("proYearlyName")}
+                    <span className="text-xs font-medium text-[var(--accent)]">{t("proYearlySavings", { savings: 9 * 12 - YEARLY_PRO_PRICE })}</span>
+                  </span>
+                  <span className="whitespace-nowrap font-mono text-xs text-[var(--text-dim)]">${YEARLY_PRO_PRICE} {t("proYearlyPriceUnit")}</span>
+                </a>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-[var(--text-dim)] text-center">{t("proCancelNote")}</p>
+          </> : !currentlySubscribed && (
+            <p className="text-xs text-[var(--text-dim)] text-center">{t("proCheckoutUnavailable")}</p>
+          )}
           {testimonial ? (
             <figure className="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed">
               <blockquote className="text-[var(--text-dim)]">“{testimonial.quote}”</blockquote>

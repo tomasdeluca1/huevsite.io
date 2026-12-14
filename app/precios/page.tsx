@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { createClient } from "@/lib/supabase/server";
 import { PricingTiers } from "@/components/landing/PricingTiers";
 import { getFounderSeats } from "@/lib/founder-seats";
 import { resolveFounderOffer } from "@/lib/founder-offer";
@@ -15,6 +14,7 @@ import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 import { getYearlyCheckoutConfig } from "@/lib/lemon-yearly-checkout";
 import { YEARLY_PRO_PRICE } from "@/lib/pro-yearly";
 import { getFeaturedTestimonials } from "@/lib/testimonial-service";
+import { getPricingUser } from "@/lib/pricing-user";
 
 export const dynamic = "force-dynamic";
 
@@ -40,18 +40,13 @@ export default async function PreciosPage({
 }: {
   searchParams?: { [key: string]: string | string[] | undefined };
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
   const t = await getTranslations("landing");
   const tNav = await getTranslations("nav");
   const tPricing = await getTranslations("pricing");
 
-  const pricingUser = user ? { id: user.id, email: user.email } : null;
   const attribution = attributionFromSearchParams(searchParams);
   const utm = attributionToQuery(attribution);
-  const [founderSeats, testimonials] = await Promise.all([getFounderSeats(), getFeaturedTestimonials()]);
+  const [pricingUser, founderSeats, testimonials] = await Promise.all([getPricingUser(), getFounderSeats(), getFeaturedTestimonials()]);
   const founderOffer = resolveFounderOffer(founderSeats);
   const yearlyAvailable = Boolean(getYearlyCheckoutConfig());
 
@@ -107,8 +102,8 @@ export default async function PreciosPage({
           </Link>
           <div className="flex items-center gap-3">
             <LocaleToggle />
-            <Link href={user ? "/dashboard" : "/login"} className="btn btn-ghost">
-              {user ? tNav("myHuevsite") : tNav("login")}
+            <Link href={pricingUser ? "/dashboard" : "/login"} className="btn btn-ghost">
+              {pricingUser ? tNav("myHuevsite") : tNav("login")}
             </Link>
           </div>
         </div>

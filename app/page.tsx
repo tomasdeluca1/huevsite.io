@@ -18,6 +18,7 @@ import { getCommunityWall } from "@/lib/community-wall";
 import { resolveFounderOffer } from "@/lib/founder-offer";
 import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
 import { BING_SITE_AUTH_CODE } from "@/lib/bing-site-auth";
+import { getPricingUser } from "@/lib/pricing-user";
 
 export const dynamic = "force-dynamic";
 
@@ -105,7 +106,7 @@ export default async function LandingPage({
       ? "identity"
       : "outcome";
 
-  const [data, testimonials, faqs, settings, activeThisWeek, networkPulse, founderSeats, communityWall, winners, projectCount] = await Promise.all([
+  const [data, testimonials, faqs, settings, activeThisWeek, networkPulse, founderSeats, communityWall, winners, projectCount, pricingUser] = await Promise.all([
     getShowcaseData(),
     getFeaturedTestimonials(),
     getPublishedFaqs(),
@@ -116,6 +117,7 @@ export default async function LandingPage({
     getCommunityWall(),
     getAllWinners().catch(() => []),
     getPublishedProjectCount(),
+    getPricingUser(),
   ]);
 
   // FAQPage: the answer-first set (keyword tree) plus any admin FAQ that
@@ -160,6 +162,7 @@ export default async function LandingPage({
         heroAbVariant={heroAbVariant}
         founderOffer={founderOffer}
         yearlyAvailable={Boolean(getYearlyCheckoutConfig())}
+        pricingUser={pricingUser}
         utm={attributionToQuery(attributionFromSearchParams(searchParams))}
         attribution={attributionFromSearchParams(searchParams)}
         communityWall={communityWall}

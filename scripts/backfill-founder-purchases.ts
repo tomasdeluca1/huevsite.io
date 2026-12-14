@@ -1,7 +1,7 @@
 import { realpath, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { attributionFromCustomData } from "@/lib/checkout-attribution";
 import { findUserIdByEmail } from "@/lib/find-user-by-email";
 import { FOUNDER_REFUND_BACKFILL_STATUS, isFounderVariant, orderVariantId } from "@/lib/lemon-purchases";
@@ -59,6 +59,10 @@ select user_id, event_name, lemon_id, variant_id, status, utm_source, utm_medium
 from founder_backfill
 on conflict (event_name, lemon_id) do nothing;
 update public.lemon_purchases as p
+set variant_id = b.variant_id, updated_at = now()
+from founder_backfill as b
+where p.event_name = b.event_name and p.lemon_id = b.lemon_id and p.variant_id is null;
+update public.lemon_purchases as p
 set status = 'refunded', updated_at = now()
 from founder_backfill as b
 where b.event_name = 'order_refunded' and p.event_name = 'order_created'
@@ -112,10 +116,26 @@ async function applyBackfill(orders: LemonOrder[], url: string, key: string) {
     }
     rows.push(...founderLedgerRows(order, userId));
   }
+  await writeFounderLedger(supabase, rows);
+}
+
+export async function writeFounderLedger(supabase: SupabaseClient, rows: LedgerRow[]) {
   for (let i = 0; i < rows.length; i += 100) {
     const batch = rows.slice(i, i + 100);
     const { error } = await supabase.from(TABLE).upsert(batch, { onConflict: "event_name,lemon_id", ignoreDuplicates: true });
     if (error) throw new Error("Founder ledger insert failed.");
+    for (const variant of Array.from(new Set(batch.map(row => row.variant_id)))) {
+      for (const event of ["order_created", "order_refunded"]) {
+        const ids = batch.filter(row => row.variant_id === variant && row.event_name === event).map(row => row.lemon_id);
+        if (!ids.length) continue;
+        const { error } = await supabase.from(TABLE)
+          .update({ variant_id: variant, updated_at: new Date().toISOString() })
+          .eq("event_name", event)
+          .in("lemon_id", ids)
+          .is("variant_id", null);
+        if (error) throw new Error("Founder ledger variant update failed.");
+      }
+    }
     const refunds = batch.filter(row => row.event_name === "order_refunded").map(row => row.lemon_id);
     if (refunds.length) {
       const { error } = await supabase.from(TABLE)

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { founderBackfillSql, founderLedgerRows, listOrders, type LemonOrder } from "../scripts/backfill-founder-purchases";
+import { createClient } from "@supabase/supabase-js";
+import { founderBackfillSql, founderLedgerRows, listOrders, writeFounderLedger, type LemonOrder } from "../scripts/backfill-founder-purchases";
 import { founderRefundAlreadyRecorded, founderVariantIds, markLemonOrderRefunded } from "./lemon-purchases";
 
 const founder = founderVariantIds()[0];
@@ -43,6 +44,33 @@ test("Founder backfill SQL preserves existing ledger rows and never contains buy
   assert.match(sql, /b\.event_name = 'order_refunded' and p\.event_name = 'order_created'/);
   assert.ok(sql.includes("friend''s"));
   assert.ok(!sql.includes("synthetic@example.org"));
+});
+
+test("both backfill modes fill only missing variants on the same ledger key", async () => {
+  const rows = founderLedgerRows(order).concat(founderLedgerRows({ ...order, id: "456" }));
+  assert.match(founderBackfillSql(rows), /set variant_id = b\.variant_id, updated_at = now\(\)[\s\S]*?where p\.event_name = b\.event_name and p\.lemon_id = b\.lemon_id and p\.variant_id is null/);
+
+  const existing = [{ ...rows[0], variant_id: null }, { ...rows[1], variant_id: "existing", utm_source: "existing-source" }];
+  const supabase = createClient("https://example.org", "test-key", {
+    global: { fetch: async (request, init) => {
+      const url = new URL(String(request));
+      if (init?.method === "POST") {
+        assert.match(new Headers(init.headers).get("prefer") ?? "", /resolution=ignore-duplicates/);
+      } else {
+        assert.equal(init?.method, "PATCH");
+        assert.equal(url.searchParams.get("event_name"), "eq.order_created");
+        assert.equal(url.searchParams.get("lemon_id"), "in.(123,456)");
+        assert.equal(url.searchParams.get("variant_id"), "is.null");
+        const patch = JSON.parse(String(init?.body));
+        assert.equal(patch.variant_id, founder);
+        for (const row of existing) if (row.variant_id === null) row.variant_id = patch.variant_id;
+      }
+      return new Response(null, { status: 204 });
+    } },
+  });
+  await writeFounderLedger(supabase, rows);
+  assert.deepEqual(existing.map(row => row.variant_id), [founder, "existing"]);
+  assert.equal(existing[1].utm_source, "existing-source");
 });
 
 test("a backfilled refund does not suppress revocation until the webhook records completion", async () => {

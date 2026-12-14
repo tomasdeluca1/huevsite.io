@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { founderBackfillSql, founderLedgerRows, listOrders, type LemonOrder } from "../scripts/backfill-founder-purchases";
-import { founderVariantIds } from "./lemon-purchases";
+import { founderRefundAlreadyRecorded, founderVariantIds, markLemonOrderRefunded } from "./lemon-purchases";
 
 const founder = founderVariantIds()[0];
 const order: LemonOrder = {
@@ -23,7 +23,7 @@ test("Founder backfill reconciles full and partial refunds and skips non-sales",
   for (const status of ["refunded", "partial_refund"]) {
     const rows = founderLedgerRows({ ...order, attributes: { ...order.attributes, status } });
     assert.deepEqual(rows.map(({ event_name, status, lemon_id }) => [event_name, status, lemon_id]), [
-      ["order_created", "refunded", "123"], ["order_refunded", "refunded", "123"],
+      ["order_created", "refunded", "123"], ["order_refunded", "backfilled_refund", "123"],
     ]);
   }
   for (const attrs of [
@@ -43,6 +43,48 @@ test("Founder backfill SQL preserves existing ledger rows and never contains buy
   assert.match(sql, /b\.event_name = 'order_refunded' and p\.event_name = 'order_created'/);
   assert.ok(sql.includes("friend''s"));
   assert.ok(!sql.includes("synthetic@example.org"));
+});
+
+test("a backfilled refund does not suppress revocation until the webhook records completion", async () => {
+  const rows = founderLedgerRows({ ...order, attributes: { ...order.attributes, status: "refunded" } });
+  const supabase = {
+    from(table: string) {
+      assert.equal(table, "lemon_purchases");
+      return {
+        select() {
+          let matching = rows;
+          return {
+            eq(key: "event_name" | "lemon_id" | "status", value: string) {
+              matching = matching.filter(row => row[key] === value);
+              return this;
+            },
+            async maybeSingle() { return { data: matching[0] ?? null, error: null }; },
+          };
+        },
+        upsert(refund: { event_name: string; lemon_id: string }) {
+          assert.ok(rows.some(row => row.event_name === refund.event_name && row.lemon_id === refund.lemon_id));
+          return { select: async () => ({ data: [], error: null }) };
+        },
+        update(patch: { status: string }) {
+          return {
+            in(key: "event_name", values: string[]) {
+              return {
+                async eq(secondKey: "lemon_id", value: string) {
+                  for (const row of rows) {
+                    if (values.includes(row[key]) && row[secondKey] === value) row.status = patch.status;
+                  }
+                  return { error: null };
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+  assert.equal(await founderRefundAlreadyRecorded(supabase, order.id), false);
+  await markLemonOrderRefunded(supabase, order.id, null, founder);
+  assert.equal(await founderRefundAlreadyRecorded(supabase, order.id), true);
 });
 
 test("Founder backfill reads each Lemon page with GET and refuses off-origin pagination", async (t) => {

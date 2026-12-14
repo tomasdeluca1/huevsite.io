@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import { attributionFromCustomData } from "@/lib/checkout-attribution";
 import { findUserIdByEmail } from "@/lib/find-user-by-email";
-import { isFounderVariant, orderVariantId } from "@/lib/lemon-purchases";
+import { FOUNDER_REFUND_BACKFILL_STATUS, isFounderVariant, orderVariantId } from "@/lib/lemon-purchases";
 
 const API = "https://api.lemonsqueezy.com";
 const TABLE = "lemon_purchases";
@@ -39,7 +39,7 @@ export function founderLedgerRows(order: LemonOrder, userId: string | null = nul
   };
   const refunded = attrs.status !== "paid" || attrs.refunded === true || (attrs.refunded_amount ?? 0) > 0;
   const rows = [{ ...common, event_name: "order_created", status: refunded ? "refunded" : "paid" }];
-  if (refunded) rows.push({ ...common, event_name: "order_refunded", status: "refunded" });
+  if (refunded) rows.push({ ...common, event_name: "order_refunded", status: FOUNDER_REFUND_BACKFILL_STATUS });
   return rows;
 }
 

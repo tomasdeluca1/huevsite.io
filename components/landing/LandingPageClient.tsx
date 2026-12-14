@@ -8,6 +8,7 @@ import LocaleToggle from "@/components/LocaleToggle";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { CommunityValue } from "@/components/landing/CommunityValue";
 import { CommunityWallHero } from "@/components/landing/CommunityWallHero";
+import { CommunityProof } from "@/components/landing/CommunityProof";
 import type { CommunityWall } from "@/lib/community-wall";
 import { LatamFlags } from "@/components/landing/LatamFlags";
 import { BuilderSpotlightCard } from "@/components/landing/BuilderSpotlightCard";
@@ -332,6 +333,9 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             ? t.rich("wallTitle", { count: fmtNum(communityWall.total), accent: (chunks) => <span className="text-[var(--accent)]">{chunks}</span> })
             : t("wallTitleFallback")}
         </h1>
+        <p className="max-w-[460px] text-balance text-base leading-relaxed text-[var(--text-dim)] sm:text-lg">
+          {t("wallDescription")}
+        </p>
 
         {user && (
           <div className="flex flex-wrap items-center justify-center gap-3.5">
@@ -389,7 +393,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
                 {/* Trust microcopy at the point of max intent (the claim bar IS the
                     primary CTA) — the same reassurance was previously only visible
                     on the preview card and the final CTA. */}
-                <div className="text-[11px] font-mono text-white/35">{t("claimTrustLine")}</div>
+                <div className="text-[11px] font-mono text-[var(--text-dim)]">{t("claimTrustLine")}</div>
                 {claimStatus === "invalid" && (
                   <div className="text-[11px] font-mono text-red-300/80">{t("claimInvalid")}</div>
                 )}
@@ -422,6 +426,13 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             )}
 
       </CommunityWallHero>
+
+      <CommunityProof
+        totalBuilders={communityWall.total}
+        projectCount={projectCount}
+        activeThisWeek={activeThisWeek}
+        testimonials={testimonials}
+      />
 
       {/* POR QUÉ EXISTE HUEVSITE — el manifiesto corto + números reales de la
           comunidad (nunca inventados: cada celda se oculta si el dato es

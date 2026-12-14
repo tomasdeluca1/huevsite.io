@@ -69,7 +69,7 @@ export function TestimonialsWall({ testimonials }: { testimonials: LandingTestim
   const rowB = testimonials.slice(half);
 
   return (
-    <section style={{ padding: "var(--section-y) 0" }} className="overflow-hidden">
+    <section id="testimonios" style={{ padding: "var(--section-y) 0" }} className="scroll-mt-20 overflow-hidden">
       <TestimonialFaceBoard testimonials={testimonials} />
 
       {SHOW_FEATURED_QUOTE && current && (

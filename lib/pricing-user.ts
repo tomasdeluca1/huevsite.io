@@ -5,8 +5,6 @@ import { getFreeTrialState, hasProAccess } from "@/lib/pro-access";
 type ProCheckoutStatus = "eligible" | "subscribed" | "lifetime" | "unavailable";
 
 export type PricingUser = {
-  id: string;
-  email?: string;
   proCheckoutStatus: ProCheckoutStatus;
   canClaimFreeTrial: boolean;
 };
@@ -38,8 +36,6 @@ export async function getPricingUser(): Promise<PricingUser | null> {
 
   const { status, canClaimFreeTrial } = await getProCheckoutState(user.id);
   return {
-    id: user.id,
-    email: user.email,
     proCheckoutStatus: status === "no-profile" ? "eligible" : status,
     canClaimFreeTrial,
   };

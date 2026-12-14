@@ -16,7 +16,7 @@ import { faqPageLd, mergeFaqs } from "@/lib/aeo-faq";
 import { getFounderSeats } from "@/lib/founder-seats";
 import { getCommunityWall } from "@/lib/community-wall";
 import { resolveFounderOffer } from "@/lib/founder-offer";
-import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
+import { attributionFromSearchParams } from "@/lib/checkout-attribution";
 import { BING_SITE_AUTH_CODE } from "@/lib/bing-site-auth";
 import { getPricingUser } from "@/lib/pricing-user";
 
@@ -163,7 +163,6 @@ export default async function LandingPage({
         founderOffer={founderOffer}
         yearlyAvailable={Boolean(getYearlyCheckoutConfig())}
         pricingUser={pricingUser}
-        utm={attributionToQuery(attributionFromSearchParams(searchParams))}
         attribution={attributionFromSearchParams(searchParams)}
         communityWall={communityWall}
         winners={winners}

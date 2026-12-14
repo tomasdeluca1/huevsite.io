@@ -14,6 +14,8 @@ function renderPricing(user: PricingUser | null, showAlreadyProNotice = false) {
     messages: { pricing: messages.pricing },
     children: createElement(PricingTiers, {
       user,
+      ab: "outcome",
+      attribution: { utm_source: "launch" },
       founderOffer: { price: 79, remaining: 3, soldOut: false, checkoutUrl: null },
       yearlyAvailable: true,
       showAlreadyProNotice,
@@ -22,13 +24,13 @@ function renderPricing(user: PricingUser | null, showAlreadyProNotice = false) {
 }
 
 test("paid Pro accounts see their active plan instead of either recurring checkout", () => {
-  const html = renderPricing({ id: "existing-pro", proCheckoutStatus: "subscribed", canClaimFreeTrial: false });
+  const html = renderPricing({ proCheckoutStatus: "subscribed", canClaimFreeTrial: false });
   assert.match(html, /You already have Pro/);
   assert.doesNotMatch(html, /Monthly Pro|Yearly Pro|\/api\/checkout\/yearly|checkout\/buy/);
 });
 
 test("eligible accounts and guests can choose either interval", () => {
-  for (const user of [{ id: "free-builder", proCheckoutStatus: "eligible" as const, canClaimFreeTrial: true }, null]) {
+  for (const user of [{ proCheckoutStatus: "eligible" as const, canClaimFreeTrial: true }, null]) {
     const html = renderPricing(user);
     assert.match(html, /Monthly Pro/);
     assert.match(html, /Yearly Pro/);
@@ -37,20 +39,27 @@ test("eligible accounts and guests can choose either interval", () => {
 });
 
 test("recurring checkout is hidden if the current plan could not be checked", () => {
-  const html = renderPricing({ id: "unverified-plan", proCheckoutStatus: "unavailable", canClaimFreeTrial: false });
+  const html = renderPricing({ proCheckoutStatus: "unavailable", canClaimFreeTrial: false });
   assert.match(html, /Reload to retry/);
   assert.doesNotMatch(html, /Monthly Pro|Yearly Pro/);
 });
 
 test("pricing explains why an existing subscriber was returned from yearly checkout", () => {
-  const html = renderPricing({ id: "existing-pro", proCheckoutStatus: "subscribed", canClaimFreeTrial: false }, true);
+  const html = renderPricing({ proCheckoutStatus: "subscribed", canClaimFreeTrial: false }, true);
   assert.match(html, /role="status"/);
   assert.match(html, /We didn’t start a new subscription/);
 });
 
 test("referral Pro can choose either paid interval but is not offered a trial", () => {
-  const html = renderPricing({ id: "referral-pro", proCheckoutStatus: "eligible", canClaimFreeTrial: false });
+  const html = renderPricing({ proCheckoutStatus: "eligible", canClaimFreeTrial: false });
   assert.doesNotMatch(html, /Try Pro free|No card or automatic charge/);
   assert.match(html, /Monthly Pro/);
   assert.match(html, /Yearly Pro/);
+});
+
+test("pricing sends both paid intervals through server routes with attribution and the hero variant", () => {
+  const html = renderPricing({ proCheckoutStatus: "eligible", canClaimFreeTrial: true });
+  assert.match(html, /href="\/api\/checkout\?utm_source=launch&amp;plan=pro&amp;ab=outcome"/);
+  assert.match(html, /href="\/api\/checkout\/yearly\?utm_source=launch&amp;ab=outcome"/);
+  assert.doesNotMatch(html, /lemonsqueezy\.com/);
 });

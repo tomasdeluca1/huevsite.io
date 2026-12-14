@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { PricingTiers } from "@/components/landing/PricingTiers";
 import { getFounderSeats } from "@/lib/founder-seats";
 import { resolveFounderOffer } from "@/lib/founder-offer";
-import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
+import { attributionFromSearchParams } from "@/lib/checkout-attribution";
+import { parseHeroVariant } from "@/lib/checkout-intent";
+import { HERO_VARIANT_KEY } from "@/lib/track";
 import LocaleToggle from "@/components/LocaleToggle";
 import { getLocale } from "@/lib/locale";
 import { canonical, keywordsFor } from "@/lib/seo";
@@ -13,8 +16,9 @@ import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 import { getYearlyCheckoutConfig } from "@/lib/lemon-yearly-checkout";
 import { YEARLY_PRO_PRICE } from "@/lib/pro-yearly";
-import { getFeaturedTestimonials } from "@/lib/testimonial-service";
 import { getPricingUser } from "@/lib/pricing-user";
+import { Suspense } from "react";
+import { PricingSocialProof } from "@/components/landing/PricingSocialProof";
 
 export const dynamic = "force-dynamic";
 
@@ -45,8 +49,8 @@ export default async function PreciosPage({
   const tPricing = await getTranslations("pricing");
 
   const attribution = attributionFromSearchParams(searchParams);
-  const utm = attributionToQuery(attribution);
-  const [pricingUser, founderSeats, testimonials] = await Promise.all([getPricingUser(), getFounderSeats(), getFeaturedTestimonials()]);
+  const ab = parseHeroVariant(cookies().get(HERO_VARIANT_KEY)?.value);
+  const [pricingUser, founderSeats] = await Promise.all([getPricingUser(), getFounderSeats()]);
   const founderOffer = resolveFounderOffer(founderSeats);
   const yearlyAvailable = Boolean(getYearlyCheckoutConfig());
   const showAlreadyProNotice = searchParams?.checkout === "already-pro" &&
@@ -125,12 +129,10 @@ export default async function PreciosPage({
         <div className="grid md:grid-cols-3 gap-5 items-stretch">
           <PricingTiers
             user={pricingUser}
-            loginNext="/precios"
-            utm={utm}
             attribution={attribution}
+            ab={ab}
             founderOffer={founderOffer}
             yearlyAvailable={yearlyAvailable}
-            testimonial={testimonials[0]}
             showAlreadyProNotice={showAlreadyProNotice}
           />
         </div>
@@ -138,6 +140,10 @@ export default async function PreciosPage({
         <p className="text-center text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-widest mt-12 opacity-50">
           {tPricing("securePaymentNote")}
         </p>
+
+        <Suspense fallback={null}>
+          <PricingSocialProof />
+        </Suspense>
       </div>
       <HuevsiteFamily />
     </main>

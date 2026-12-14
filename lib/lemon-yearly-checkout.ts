@@ -1,4 +1,5 @@
 import { CHECKOUT_CUSTOM_KEYS, type CheckoutAttribution } from "@/lib/checkout-attribution";
+import type { HeroVariant } from "@/lib/checkout-intent";
 import { YEARLY_PRO_PRICE } from "@/lib/pro-yearly";
 
 const DEFAULT_YEARLY_VARIANT_ID = "1769697";
@@ -16,11 +17,13 @@ export function yearlyCheckoutBody(
   user: { id: string; email?: string },
   attribution: CheckoutAttribution,
   origin: string,
+  ab?: HeroVariant | null,
 ) {
   const redirect = new URL("/checkout/success", origin);
   redirect.searchParams.set("plan", "pro");
   redirect.searchParams.set("value", String(YEARLY_PRO_PRICE));
   const custom: Record<string, string> = { user_id: user.id };
+  if (ab) custom.ab = ab;
   for (const key of CHECKOUT_CUSTOM_KEYS) {
     const value = attribution[key];
     if (value) custom[key] = value;

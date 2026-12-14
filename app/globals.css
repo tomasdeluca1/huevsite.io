@@ -3860,6 +3860,26 @@ footer {
   animation: hv-launch-shine 1.3s ease-out 2 0.35s both;
 }
 
+/* On short screens (e.g. 844×390 landscape), let the hero grow with its
+   content. A viewport-height sticky frame would permanently clip the CTA. */
+@media (max-height: 600px) {
+  .landing .community-wall { height: auto; }
+  .community-wall .community-wall-stage {
+    position: relative;
+    top: auto;
+    height: auto;
+    min-height: calc(100svh - 72px);
+  }
+  .community-wall .community-wall-copy {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    margin-inline: auto;
+    padding-block: 64px;
+  }
+}
+
 /* Testimonios: filas que se mueven solas (TestimonialsWall). Pausa al pasar el mouse. */
 @keyframes hv-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .hv-marquee { animation: hv-marquee var(--hv-dur, 60s) linear infinite; will-change: transform; }

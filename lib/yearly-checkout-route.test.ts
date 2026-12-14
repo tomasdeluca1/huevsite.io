@@ -20,12 +20,18 @@ function loadCheckout(t: TestContext, profile: () => Response, signedIn = true, 
     LEMON_SQUEEZY_API_KEY: "test-key",
     LEMON_SQUEEZY_STORE_ID: "21",
     LEMON_SQUEEZY_YEARLY_VARIANT_ID: "42",
+    UMAMI_WEBSITE_ID: "",
+    GA4_API_SECRET: "",
   };
   t.after(() => { process.env = env; });
-  const fetchMock = t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.href === "https://api.lemonsqueezy.com/v1/checkouts") {
       return Response.json({ data: { attributes: { url: "https://huevsite.lemonsqueezy.com/checkout/buy/123" } } });
+    }
+    if (url.href === "https://gateway.umami.is/api/send") {
+      assert.equal(init?.method, "POST");
+      return Response.json({});
     }
     assert.equal(url.origin, "http://supabase.test");
     if (url.pathname === "/auth/v1/user") return Response.json(user);
@@ -67,6 +73,28 @@ test("yearly checkout redirects guests to login without losing their selection",
   const login = new URL(result.headers.get("location")!);
   assert.equal(login.pathname, "/login");
   assert.equal(login.searchParams.get("next"), "/api/checkout/yearly?utm_source=launch&ref=builder");
+});
+
+test("yearly checkout carries its hero variant through onboarding, checkout, and funnel tracking", async (t) => {
+  let hasProfile = false;
+  const { request, withRequest, fetchMock } = loadCheckout(t, () => Response.json(
+    hasProfile ? [{ subscription_tier: "free", is_lifetime: false }] : [],
+  ), true, "pricing");
+  request.nextUrl.searchParams.set("ab", "outcome");
+  const onboarding = await withRequest(() => GET(request));
+  const next = yearlyCheckoutFromOnboarding(new URL(onboarding.headers.get("location")!).searchParams);
+  assert.equal(next, "/api/checkout/yearly?utm_source=launch&ref=builder&ab=outcome");
+
+  hasProfile = true;
+  process.env.UMAMI_WEBSITE_ID = "test-website";
+  const result = await withRequest(() => GET(request));
+  assert.equal(result.status, 302);
+  const payloadFor = (url: string) => {
+    const call = fetchMock.mock.calls.find(({ arguments: [input] }) => String(input) === url);
+    return JSON.parse(String(call?.arguments[1]?.body));
+  };
+  assert.equal(payloadFor("https://api.lemonsqueezy.com/v1/checkouts").data.attributes.checkout_data.custom.ab, "outcome");
+  assert.deepEqual(payloadFor("https://gateway.umami.is/api/send").payload.data, { tier: "pro", ab: "outcome" });
 });
 
 test("yearly checkout does not send a failed profile read through onboarding", async (t) => {

@@ -69,10 +69,13 @@ export async function POST(req: NextRequest) {
       const eventName = payload.meta.event_name;
       const customData = payload.meta.custom_data;
 
-      // Lemon also sends subscription_updated on cancellation. Both events
-      // leave access intact until subscription_expired at the end of grace.
+      // Failed-payment events describe invoices, not current subscription state.
+      // Keep access through cancellation grace and payment retries.
+      const subscriptionStatus = payload.data?.attributes?.status;
       if (eventName === "subscription_cancelled" ||
-          (eventName === "subscription_updated" && payload.data.attributes.status === "cancelled")) {
+          eventName === "subscription_payment_failed" ||
+          (eventName === "subscription_updated" &&
+            (subscriptionStatus === "cancelled" || subscriptionStatus === "past_due"))) {
          return NextResponse.json({ message: "Webhook processed successfully" }, { status: 200 });
       }
 
@@ -239,15 +242,12 @@ export async function POST(req: NextRequest) {
             await recomputeScoreSafe(row.id);
          }
       }
-      // Handle Subscription Expired/Payment Failed/Paused
+      // Handle Subscription Expired/Paused
       else if (
          eventName === 'subscription_expired' ||
-         eventName === 'subscription_payment_failed' ||
          eventName === 'subscription_paused'
       ) {
-         const subscriptionId = eventName === "subscription_payment_failed"
-            ? payload.data.attributes.subscription_id
-            : payload.data.id;
+         const subscriptionId = payload.data.id;
          if (subscriptionId == null || subscriptionId === "") {
             return NextResponse.json({ error: "Missing subscription id" }, { status: 400 });
          }

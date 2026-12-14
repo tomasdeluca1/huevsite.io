@@ -93,9 +93,21 @@ for (const [interval, variant_id] of [["monthly", 10], ["yearly", 20]] as const)
   });
 }
 
-test("failed renewal invoices downgrade the associated subscription, not the invoice ID", async (t) => {
-  const { send, profile } = await mockWebhook(t);
-  await send("subscription_payment_failed", { subscription_id: 42 }, "9000");
+test("a delayed failed renewal invoice does not revoke Pro after payment recovery", async (t) => {
+  const { send, profile, fetchMock } = await mockWebhook(t);
+  await send("subscription_updated", { status: "past_due" });
+  assert.equal(fetchMock.mock.callCount(), 0);
+  assert.equal(hasProAccess(profile), true);
+
+  await send("subscription_updated", { status: "active" });
+  const callsAfterRecovery = fetchMock.mock.callCount();
+  const proSince = profile.pro_since;
+  await send("subscription_payment_failed", { subscription_id: 42, status: "pending" }, "9000");
+  assert.equal(fetchMock.mock.callCount(), callsAfterRecovery);
+  assert.equal(profile.pro_since, proSince);
+  assert.equal(hasProAccess(profile), true);
+
+  await send("subscription_updated", { status: "unpaid" });
   assert.equal(profile.subscription_tier, "free");
   assert.equal(profile.pro_since, null);
 });

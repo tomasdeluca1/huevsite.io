@@ -3,7 +3,11 @@ import { parseHeroVariant, type CheckoutPlan } from "@/lib/checkout-intent";
 
 // Keep both Founder variants recognized for orders and refunds.
 const FOUNDER_LAUNCH_VARIANT_ID = "1769406";
+
 const FOUNDER_NEXT_VARIANT_ID = "2326874";
+
+export const FOUNDER_REFUND_BACKFILL_STATUS = "backfilled_refund";
+
 
 export function founderVariantIds(): string[] {
   const ids = new Set<string>([FOUNDER_LAUNCH_VARIANT_ID, FOUNDER_NEXT_VARIANT_ID]);
@@ -174,7 +178,7 @@ export async function markLemonOrderRefunded(
     const { error } = await supabase
       .from("lemon_purchases")
       .update({ status: "refunded", updated_at: new Date().toISOString() })
-      .eq("event_name", "order_created")
+      .in("event_name", ["order_created", "order_refunded"])
       .eq("lemon_id", orderId);
     if (error) console.error("[lemon_purchases] refund status:", error.message);
   } catch (e) {
@@ -208,6 +212,7 @@ export async function founderRefundAlreadyRecorded(
       .select("id")
       .eq("event_name", "order_refunded")
       .eq("lemon_id", orderId)
+      .eq("status", "refunded")
       .maybeSingle();
     if (error) {
       console.error("[lemon_purchases] refund lookup:", error.message);

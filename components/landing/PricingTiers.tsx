@@ -45,7 +45,8 @@ export function PricingTiers({
   useEffect(() => rememberCheckoutAttribution(attribution), [attribution]);
   const loggedIn = !!user;
   const hasPaidPro = user?.proCheckoutStatus === "subscribed" || user?.proCheckoutStatus === "lifetime";
-  const canStartCheckout = !user || user.proCheckoutStatus === "eligible";
+  const canStartYearlyCheckout = !user || user.proCheckoutStatus === "eligible";
+  const canStartMonthlyCheckout = canStartYearlyCheckout || user?.proCheckoutStatus === "subscription-unverified";
   const canClaimFreeTrial = !user || user.canClaimFreeTrial;
   const yearlyPath = safeInternalPath(yearlyCheckoutPath(attribution, ab), yearlyCheckoutPath(null, ab));
   const yearlyHref = loggedIn ? yearlyPath : `/login?next=${encodeURIComponent(yearlyPath)}`;
@@ -113,13 +114,13 @@ export function PricingTiers({
               </li>
             ))}
           </ul>
-          {canStartCheckout ? <>
+          {canStartMonthlyCheckout ? <>
             <div className="space-y-2">
               <a href={paidHref("pro")} onClick={() => trackTier("pro", "month")} className="flex items-center justify-between gap-2 rounded-xl border border-white/15 px-3 py-3 text-sm hover:border-[var(--accent)]">
                 <span className="font-bold">{t("proMonthlyName")}</span>
                 <span className="whitespace-nowrap font-mono text-xs text-[var(--text-dim)]">$9 {t("proPriceUnit")}</span>
               </a>
-              {yearlyAvailable && (
+              {yearlyAvailable && canStartYearlyCheckout && (
                 <a href={yearlyHref} onClick={() => trackTier("pro", "year")} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/35 bg-[var(--accent)]/5 px-3 py-3 text-sm hover:border-[var(--accent)]">
                   <span className="flex flex-col gap-0.5 font-bold">
                     {t("proYearlyName")}

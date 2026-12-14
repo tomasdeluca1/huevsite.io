@@ -45,6 +45,13 @@ test("recurring checkout is hidden if the current plan could not be checked", ()
   assert.doesNotMatch(html, /Monthly Pro|Yearly Pro/);
 });
 
+test("pricing offers only monthly checkout when Lemon cannot verify the subscription", () => {
+  const html = renderPricing({ proCheckoutStatus: "subscription-unverified", canClaimFreeTrial: false });
+  assert.match(html, /href="\/api\/checkout\?utm_source=launch&amp;plan=pro&amp;ab=outcome"/);
+  assert.match(html, /Monthly Pro/);
+  assert.doesNotMatch(html, /Yearly Pro|\/api\/checkout\/yearly/);
+});
+
 test("pricing explains why an existing subscriber was returned from yearly checkout", () => {
   const html = renderPricing({ proCheckoutStatus: "subscribed", canClaimFreeTrial: false }, true);
   assert.match(html, /role="status"/);

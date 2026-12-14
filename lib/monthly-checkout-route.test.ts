@@ -9,7 +9,7 @@ import { lemonCheckoutUrl } from "./lemon-checkout-url";
 
 const user = { id: "f3eb3815-eea6-45a3-b981-b3b29a9f0ac2", email: "builder@example.test" };
 
-function loadCheckout(t: TestContext, profile: () => Response, method = "GET", signedIn = true, subscriptionStatus = "active") {
+function loadCheckout(t: TestContext, profile: () => Response, method = "GET", signedIn = true, subscriptionStatus: string | number | null = "active") {
   const env = process.env;
   process.env = {
     ...env,
@@ -20,10 +20,12 @@ function loadCheckout(t: TestContext, profile: () => Response, method = "GET", s
     UMAMI_WEBSITE_ID: "",
     GA4_API_SECRET: "",
   };
+  if (subscriptionStatus === null) delete process.env.LEMON_SQUEEZY_API_KEY;
   t.after(() => { process.env = env; });
   const fetchMock = t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo) => {
     const url = new URL(String(input));
     if (url.href === "https://api.lemonsqueezy.com/v1/subscriptions/42") {
+      if (typeof subscriptionStatus === "number") return new Response(null, { status: subscriptionStatus });
       return Response.json({ data: { attributes: { status: subscriptionStatus } } });
     }
     assert.equal(url.origin, "http://supabase.test");
@@ -101,9 +103,21 @@ test("monthly checkout preserves the guest login return without checking a profi
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
-test("monthly checkout stops when paid status cannot be verified", async (t) => {
+test("monthly checkout still stops when the profile read fails", async (t) => {
   const { response } = loadCheckout(t, () => Response.json({ code: "42501" }, { status: 403 }));
   const result = await response;
   assert.equal(result.status, 503);
   assert.equal(result.headers.get("location"), null);
 });
+
+for (const [reason, lookup] of [["the Lemon API key is absent", null], ["Lemon returns an error", 503]] as const) {
+  test(`monthly checkout remains available with a stored subscription ID when ${reason}`, async (t) => {
+    const { response, fetchMock } = loadCheckout(t, () => Response.json([
+      { subscription_tier: "free", lemon_squeezy_subscription_id: "42", is_lifetime: false },
+    ]), "GET", true, lookup);
+    const result = await response;
+    assert.equal(result.status, 303);
+    assert.equal(new URL(result.headers.get("location")!).pathname, new URL(lemonCheckoutUrl).pathname);
+    assert.equal(fetchMock.mock.callCount(), lookup === null ? 2 : 3);
+  });
+}

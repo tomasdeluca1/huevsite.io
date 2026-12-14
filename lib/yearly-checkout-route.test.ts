@@ -10,7 +10,7 @@ import { getPricingUser } from "./pricing-user";
 
 const user = { id: "f3eb3815-eea6-45a3-b981-b3b29a9f0ac2", email: "builder@example.test" };
 
-function loadCheckout(t: TestContext, profile: () => Response, signedIn = true, action: "checkout" | "pricing" = "checkout", subscriptionStatus = "active") {
+function loadCheckout(t: TestContext, profile: () => Response, signedIn = true, action: "checkout" | "pricing" = "checkout", subscriptionStatus: string | number = "active") {
   const env = process.env;
   process.env = {
     ...env,
@@ -27,6 +27,7 @@ function loadCheckout(t: TestContext, profile: () => Response, signedIn = true, 
   const fetchMock = t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.href === "https://api.lemonsqueezy.com/v1/subscriptions/42") {
+      if (typeof subscriptionStatus === "number") return new Response(null, { status: subscriptionStatus });
       return Response.json({ data: { attributes: { status: subscriptionStatus } } });
     }
     if (url.href === "https://api.lemonsqueezy.com/v1/checkouts") {
@@ -165,4 +166,15 @@ test("pricing and yearly checkout allow referral Pro with an expired subscriptio
   const result = await withRequest(() => GET(request));
   assert.equal(result.status, 302);
   assert.equal(result.headers.get("location"), "https://huevsite.lemonsqueezy.com/checkout/buy/123");
+});
+
+test("yearly checkout still stops when Lemon cannot verify the subscription", async (t) => {
+  const { withRequest, request, fetchMock } = loadCheckout(t, () => Response.json([
+    { subscription_tier: "free", lemon_squeezy_subscription_id: "42", is_lifetime: false },
+  ]), true, "pricing", 503);
+  assert.equal((await withRequest(getPricingUser))?.proCheckoutStatus, "subscription-unverified");
+  const result = await withRequest(() => GET(request));
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get("location"), null);
+  assert.equal(fetchMock.mock.callCount(), 6);
 });

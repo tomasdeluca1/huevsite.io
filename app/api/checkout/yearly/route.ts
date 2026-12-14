@@ -26,7 +26,9 @@ export async function GET(req: NextRequest) {
   }
 
   const { status } = await getProCheckoutState(user.id);
-  if (status === "unavailable") return NextResponse.json({ error: "Could not verify current plan." }, { status: 503 });
+  if (status === "unavailable" || status === "subscription-unverified") {
+    return NextResponse.json({ error: "Could not verify current plan." }, { status: 503 });
+  }
   if (status === "no-profile") return NextResponse.redirect(new URL(yearlyOnboardingPath(attribution, ab), req.url));
   if (status === "subscribed" || status === "lifetime") {
     return NextResponse.redirect(alreadyProPricingUrl(req.url, attribution), {

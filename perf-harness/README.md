@@ -1,9 +1,13 @@
-# Huevsite Lighthouse baseline
+# Huevsite Lighthouse baseline — harness v2
 
 This is an evaluation harness, not part of the app or its deployment. Run it on the
 same idle machine, with the same browser, Node version and Supabase dataset for
 each experiment. Do not treat small score deltas inside the observed spread as
 improvements without repeating the measurement.
+
+Tomás approved the one-time change to 15 runs per page and layout-shift
+capture. Version 2 is now frozen for optimization experiments; v1 reports
+are historical and are not the v2 gate.
 
 ## Run
 
@@ -14,8 +18,8 @@ From the repository root, with Node 22.24.0 and Chrome for Testing
 npm ci
 npm ci --prefix perf-harness
 export CHROME_PATH=/path/to/chrome
-node perf-harness/measure.mjs --target local > local.json
-node perf-harness/measure.mjs --target live > live.json
+node perf-harness/measure.mjs --target local --output local.json
+node perf-harness/measure.mjs --target live --output live.json
 ```
 
 Use a trusted Supabase instance with the schema, a representative dataset and
@@ -31,7 +35,7 @@ you can skip root `npm ci` for live-only runs. Verify harness math with
 
 - Warm each route once, then run Lighthouse 13.0.1 Performance only with its
   default mobile viewport, simulated network and CPU throttling. Audit `/` then
-  `/tomidelu`, five sequential navigations each, with a new headless Chrome
+  `/tomidelu`, 15 sequential navigations each, with a new headless Chrome
   process and empty profile every time. Seed only the locale (`en`) and the
   existing landing A/B variant (`identity`); this keeps the content variant
   fixed while the browser cache stays cold.
@@ -42,9 +46,20 @@ you can skip root `npm ci` for live-only runs. Verify harness math with
   estimate (which can include headers and Brotli). Inline JS is part of HTML
   and not counted; requests after Lighthouse's capture window are not counted.
   A missing body makes that run's JS value unavailable rather than undercounting.
-- JSON on stdout retains all five raw runs and the median/min/max for each
-  metric; the stderr table reads as median (min–max). A failed build, invalid
-  route, audit or missing JS total exits nonzero and is surfaced in the report.
+- The report file and stdout retain all 15 runs and the median/min/max for each
+  metric. The stderr table reads as median (min–max), plus [p25–p75] for
+  Performance (linear interpolation between sorted scores). If `--output`
+  is omitted, the file defaults to `perf-local.json` or `perf-live.json`.
+- Each scoring navigation saves its CLS and all Chromium `LayoutShift`
+  events in its own JSON under the report's sibling `<stem>.traces/` directory.
+  The report links each trace and flags run numbers with CLS > 0.1.
+  Events include Chromium trace-clock microseconds, weighted shift score,
+  recent-input and main-frame flags, and affected node selectors and raw
+  [x, y, width, height] rects. Selectors are null when the node cannot be
+  resolved. Raw events include shifts Lighthouse may exclude from CLS;
+  the Lighthouse audit's possible causes are retained without markup or URLs.
+- A failed build, invalid route, audit or missing JS total exits nonzero and
+  is surfaced in the report.
   Elapsed time includes the build (local), startup, warmups, audits and teardown,
   but not dependency installation. Measure the targets serially to avoid CPU
   contention, and note whether the Next build cache was already populated.
@@ -52,7 +67,36 @@ you can skip root `npm ci` for live-only runs. Verify harness math with
   are not controlled by the harness; live is a reference, not the experiment
   gate.
 
-## Recorded baseline
+## Recorded v2 baseline (15 runs)
+
+2026-12-14 UTC, local app source `44b5e2a`, Node 22.24.0 and Chrome
+156.0.8078.47. Performance is median (min–max) [p25–p75]; other metrics
+are medians.
+
+| Target | Page | Performance /100 | LCP ms | TBT ms | CLS | JS gzip KB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Local | `/` | 62 (54–85) [58.5–77] | 8,955 | 274 | 0.000 | 448.553 |
+| Local | `/tomidelu` | 60 (51–70) [58–67] | 13,105 | 356 | 0.000 | 493.063 |
+| Live | `/` | 68 (61–76) [67–69.5] | 7,325 | 220 | 0.000 | 451.079 |
+| Live | `/tomidelu` | 43 (39–68) [42–53.5] | 10,185 | 208 | 1.001 | 493.610 |
+
+[Local report](baseline-v2-local.json): **396.3 s**, including a **36.5 s**
+production build with a populated Next build cache.
+[Live report](baseline-v2-live.json): **409.0 s**.
+
+Live profile CLS exceeded 0.1 in 11 of 15 runs and reached 1.029 in seven.
+Each flagged run had a score-1 shift of the profile's `main` to 412 px wide;
+the seven 1.029 runs first widened from 312 to 356 px in a separate shift.
+Both shifts carry Chromium's recent-input flag; Lighthouse 13 counts such
+early events in its viewport adjustment window, so this is not field CLS.
+The audit points to the unsized laurel in some of the large shifts, but
+[run 1](baseline-v2-live.traces/tomidelu-01.json) shows the large shift with
+no audit cause and then a separate 0.001166 laurel-attributed banner shift.
+[Local run 11](baseline-v2-local.traces/tomidelu-11.json) has only the small
+shift. The traces establish the large shift's geometry and its contribution
+to the lab score, not its underlying trigger.
+
+## Historical v1 baseline (five runs)
 
 2026-12-14 UTC, Linux x86-64 with four logical CPUs, local app source
 `44b5e2a`. Values are median (min–max) over five runs.
@@ -68,7 +112,7 @@ you can skip root `npm ci` for live-only runs. Verify harness math with
 
 The [full configured local measurement](baseline-local.json) took **136.1 s**,
 including a **40.3 s** production build with a populated Next build cache.
-Use this configured run as the local reference, not the placeholder smoke test.
+This is the historical v1 local reference, not the v2 gate.
 The [full live measurement](baseline-live.json) took **144.4 s**.
 The [earlier partial local measurement](baseline-local-placeholder.json) took
 **68.6 s**, including a **31.5 s** build with a populated Next build cache.

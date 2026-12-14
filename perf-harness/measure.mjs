@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdir, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
@@ -7,15 +9,20 @@ import { launch } from "chrome-launcher";
 import lighthouse from "lighthouse";
 import { connect } from "puppeteer-core";
 import { isJavaScript, measureJavaScript, summarize } from "./metrics.mjs";
+import { collectLayoutShifts } from "./layout-shifts.mjs";
 
-const { values: { target = "local" } } = parseArgs({ options: { target: { type: "string" } } });
+const { values: { target = "local", output = `perf-${target}.json` } } = parseArgs({
+  options: { target: { type: "string" }, output: { type: "string" } },
+});
 if (!["local", "live"].includes(target)) throw new Error("Use --target local or --target live");
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const port = 3000;
 const origin = target === "local" ? `http://localhost:${port}` : "https://huevsite.io";
 const routes = ["/", "/tomidelu"];
-const runsPerPage = 5;
+const runsPerPage = 15;
+const traceDirectoryName = `${basename(output, extname(output))}.traces`;
+const traceDirectory = join(dirname(output), traceDirectoryName);
 const chromeFlags = ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage"];
 const cookies = { NEXT_LOCALE: "en", hv_hero_variant: "identity" };
 const production = { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" };
@@ -77,7 +84,7 @@ async function measurePage(url) {
         .catch(() => null));
     });
     await cdp.send("Network.enable", { maxTotalBufferSize: 64 * 1024 * 1024 });
-    const { lhr } = await lighthouse(url, {
+    const { lhr, artifacts } = await lighthouse(url, {
       onlyCategories: ["performance"], logLevel: "error", locale: "en-US", disableStorageReset: true,
     }, undefined, page);
     if (lhr.runtimeError) throw new Error(lhr.runtimeError.message);
@@ -99,13 +106,14 @@ async function measurePage(url) {
       const body = await pending;
       if (body) bodies.set(scriptUrl, body);
     }
-    return {
+    const metrics = {
       ...values,
       ...measureJavaScript(audits["network-requests"].details.items, bodies),
       chrome: await browser.version(),
       lighthouse: lhr.lighthouseVersion,
       benchmarkIndex: lhr.environment.benchmarkIndex,
     };
+    return { metrics, layoutShifts: await collectLayoutShifts(artifacts, audits["layout-shifts"], cdp) };
   } finally {
     browser?.disconnect();
     await chrome.kill();
@@ -113,9 +121,10 @@ async function measurePage(url) {
 }
 
 const started = performance.now();
-const result = { target, origin, date: new Date().toISOString(), node: process.version, runsPerPage, cookies, pages: {} };
+const result = { harnessVersion: 2, target, origin, date: new Date().toISOString(), node: process.version, runsPerPage, cookies, pages: {} };
 let server;
 try {
+  await mkdir(traceDirectory, { recursive: true });
   if (target === "local") {
     const buildStarted = performance.now();
     const [code, signal] = await once(appProcess("npm", ["run", "build"]), "exit");
@@ -134,13 +143,19 @@ try {
       await warmPage(path);
       for (let index = 1; index <= runsPerPage; index++) {
         console.error(`${target} ${path}: Lighthouse run ${index}/${runsPerPage}`);
-        pageResult.runs.push(await measurePage(origin + path));
+        const { metrics, layoutShifts } = await measurePage(origin + path);
+        const name = `${path === "/" ? "home" : path.slice(1)}-${String(index).padStart(2, "0")}.json`;
+        await writeFile(join(traceDirectory, name), JSON.stringify({
+          route: path, run: index, cls: metrics.cls, ...layoutShifts,
+        }, null, 2) + "\n");
+        pageResult.runs.push({ ...metrics, layoutShiftTrace: `${traceDirectoryName}/${name}` });
       }
       pageResult.summary = summarize(pageResult.runs);
       if (pageResult.summary.jsGzipKB === null) pageResult.error = "Missing JavaScript response bodies";
     } catch (error) {
       pageResult.error = error.message;
     }
+    pageResult.clsOverThresholdRuns = pageResult.runs.flatMap((run, index) => run.cls > 0.1 ? [index + 1] : []);
   }
 } catch (error) {
   result.error = error.message;
@@ -156,12 +171,16 @@ result.elapsedSeconds = (performance.now() - started) / 1000;
 const cell = (stat, digits) => stat ?
   `${stat.median.toFixed(digits)} (${stat.min.toFixed(digits)}–${stat.max.toFixed(digits)})` : "N/A";
 console.error(`\n${target}: ${result.elapsedSeconds.toFixed(1)} s${result.error ? ` — ${result.error}` : ""}`);
-console.error("Route | Performance /100 | LCP ms | TBT ms | CLS | JS gzip KB");
+console.error("Route | Performance /100 [p25–p75] | LCP ms | TBT ms | CLS | JS gzip KB");
 for (const path of routes) {
-  const { summary = {}, error } = result.pages[path] ?? {};
-  console.error([path, cell(summary.performance, 0), cell(summary.lcpMs, 0), cell(summary.tbtMs, 0),
+  const { summary = {}, clsOverThresholdRuns = [], error } = result.pages[path] ?? {};
+  const perf = summary.performance;
+  console.error([path, perf ? `${cell(perf, 0)} [${perf.p25}–${perf.p75}]` : "N/A", cell(summary.lcpMs, 0), cell(summary.tbtMs, 0),
     cell(summary.cls, 3), cell(summary.jsGzipKB, 1)].join(" | "));
+  if (clsOverThresholdRuns.length) console.error(`  CLS > 0.1: runs ${clsOverThresholdRuns.join(", ")}`);
   if (error) console.error(`  ${error}`);
 }
-console.log(JSON.stringify(result, null, 2));
+const json = JSON.stringify(result, null, 2) + "\n";
+await writeFile(output, json);
+process.stdout.write(json);
 if (result.error || Object.values(result.pages).some(page => page.error)) process.exitCode = 1;

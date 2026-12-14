@@ -99,10 +99,10 @@ export function DashboardHome({ profile, pulse, visibleBlockCount, onEdit, onAdd
                 <span className="block text-2xl font-extrabold tabular-nums text-white">{profile.builderScore || 0}</span>
                 <span className="text-xs text-white/45">{t("homeScore")}</span>
               </button>
-              <button type="button" onClick={onOpenStats} className="min-w-0 border-l border-white/[0.08] pl-3 text-left">
+              <div className="min-w-0 border-l border-white/[0.08] pl-3 text-left">
                 <span className="block text-2xl font-extrabold tabular-nums text-white">{complete ? Math.round(complete.ratio * 100) + "%" : "—"}</span>
                 <span className="text-xs text-white/45">{t("homeCompletion")}</span>
-              </button>
+              </div>
             </div>
           </section>
 

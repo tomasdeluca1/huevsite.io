@@ -1,11 +1,14 @@
 import { CHECKOUT_CUSTOM_KEYS, type CheckoutAttribution } from "@/lib/checkout-attribution";
 import { YEARLY_PRO_PRICE } from "@/lib/pro-yearly";
 
+const DEFAULT_YEARLY_VARIANT_ID = "1769697";
+
 export function getYearlyCheckoutConfig() {
   const { LEMON_SQUEEZY_API_KEY, LEMON_SQUEEZY_STORE_ID, LEMON_SQUEEZY_YEARLY_VARIANT_ID } = process.env;
-  if (!LEMON_SQUEEZY_API_KEY || !LEMON_SQUEEZY_STORE_ID || !LEMON_SQUEEZY_YEARLY_VARIANT_ID) return null;
-  if (!/^[1-9]\d*$/.test(LEMON_SQUEEZY_STORE_ID) || !/^[1-9]\d*$/.test(LEMON_SQUEEZY_YEARLY_VARIANT_ID)) return null;
-  return { apiKey: LEMON_SQUEEZY_API_KEY, storeId: LEMON_SQUEEZY_STORE_ID, variantId: LEMON_SQUEEZY_YEARLY_VARIANT_ID };
+  const variantId = LEMON_SQUEEZY_YEARLY_VARIANT_ID || DEFAULT_YEARLY_VARIANT_ID;
+  if (!LEMON_SQUEEZY_API_KEY || !LEMON_SQUEEZY_STORE_ID) return null;
+  if (!/^[1-9]\d*$/.test(LEMON_SQUEEZY_STORE_ID) || !/^[1-9]\d*$/.test(variantId)) return null;
+  return { apiKey: LEMON_SQUEEZY_API_KEY, storeId: LEMON_SQUEEZY_STORE_ID, variantId };
 }
 
 export function yearlyCheckoutBody(

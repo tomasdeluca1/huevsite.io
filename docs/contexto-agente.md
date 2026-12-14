@@ -30,7 +30,7 @@ SUPABASE_SERVICE_ROLE_KEY
 NEXT_PUBLIC_SITE_URL
 LEMON_SQUEEZY_API_KEY / WEBHOOK_SECRET / CHECKOUT_URL
 LEMON_SQUEEZY_STORE_ID        # Store ID used to create yearly Pro checkouts
-LEMON_SQUEEZY_YEARLY_VARIANT_ID # Variant ID: $79 USD charged every year, no Lemon trial
+LEMON_SQUEEZY_YEARLY_VARIANT_ID # Optional override for the $79 USD yearly variant (no Lemon trial)
 NEXT_PUBLIC_FF_SOCIAL          # "true" to enable social features
 ADMIN_SECRET
 TWITTER_API_KEY / SECRET / ACCESS_TOKEN / ACCESS_SECRET

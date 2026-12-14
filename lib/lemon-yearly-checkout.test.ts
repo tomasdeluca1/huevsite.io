@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { yearlyCheckoutBody, yearlyCheckoutRedirect } from "./lemon-yearly-checkout";
+import { getYearlyCheckoutConfig, yearlyCheckoutBody, yearlyCheckoutRedirect } from "./lemon-yearly-checkout";
+
+test("yearly checkout defaults to the published variant and allows a valid override", (t) => {
+  const env = process.env;
+  t.after(() => { process.env = env; });
+  process.env = { ...env, LEMON_SQUEEZY_API_KEY: "test-key", LEMON_SQUEEZY_STORE_ID: "21" };
+  delete process.env.LEMON_SQUEEZY_YEARLY_VARIANT_ID;
+  assert.equal(getYearlyCheckoutConfig()?.variantId, "1769697");
+
+  process.env.LEMON_SQUEEZY_YEARLY_VARIANT_ID = "42";
+  assert.equal(getYearlyCheckoutConfig()?.variantId, "42");
+  process.env.LEMON_SQUEEZY_YEARLY_VARIANT_ID = "invalid";
+  assert.equal(getYearlyCheckoutConfig(), null);
+
+  delete process.env.LEMON_SQUEEZY_YEARLY_VARIANT_ID;
+  delete process.env.LEMON_SQUEEZY_STORE_ID;
+  assert.equal(getYearlyCheckoutConfig(), null);
+  process.env.LEMON_SQUEEZY_STORE_ID = "21";
+  delete process.env.LEMON_SQUEEZY_API_KEY;
+  assert.equal(getYearlyCheckoutConfig(), null);
+});
 
 test("yearly checkout locks the yearly variant and passes subscriber identity to the existing webhook", () => {
   const { data } = yearlyCheckoutBody(

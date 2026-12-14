@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
-import { createClient } from "@/lib/supabase/server";
 import { PricingTiers } from "@/components/landing/PricingTiers";
 import { resolveFounderOffer } from "@/lib/founder-offer";
 import { attributionFromSearchParams } from "@/lib/checkout-attribution";
@@ -14,6 +13,9 @@ import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, pricingLd } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
+import { getYearlyCheckoutConfig } from "@/lib/lemon-yearly-checkout";
+import { YEARLY_PRO_PRICE } from "@/lib/pro-yearly";
+import { getPricingUser } from "@/lib/pricing-user";
 import { Suspense } from "react";
 import { PricingSocialProof } from "@/components/landing/PricingSocialProof";
 
@@ -41,17 +43,17 @@ export default async function PreciosPage({
 }: {
   searchParams?: { [key: string]: string | string[] | undefined };
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
   const t = await getTranslations("landing");
   const tNav = await getTranslations("nav");
   const tPricing = await getTranslations("pricing");
 
   const attribution = attributionFromSearchParams(searchParams);
   const ab = parseHeroVariant(cookies().get(HERO_VARIANT_KEY)?.value);
+  const pricingUser = await getPricingUser();
   const founderOffer = resolveFounderOffer();
+  const yearlyAvailable = Boolean(getYearlyCheckoutConfig());
+  const showAlreadyProNotice = searchParams?.checkout === "already-pro" &&
+    (pricingUser?.proCheckoutStatus === "subscribed" || pricingUser?.proCheckoutStatus === "lifetime");
 
   // SoftwareApplication + Offers. Makes the plan lineup machine-readable so
   // price-annotated results and AI answers quote the real numbers (including
@@ -64,6 +66,13 @@ export default async function PreciosPage({
       offers: [
         { name: "Free", price: "0", description: tPricing("schemaFreeDescription") },
         { name: "Pro", price: "9", recurring: true, description: tPricing("schemaProDescription") },
+        ...(yearlyAvailable ? [{
+          name: tPricing("proYearlyName"),
+          price: String(YEARLY_PRO_PRICE),
+          recurring: true,
+          unitCode: "ANN" as const,
+          description: tPricing("schemaProDescription"),
+        }] : []),
         {
           name: "Founder",
           price: String(founderOffer.price),
@@ -98,8 +107,8 @@ export default async function PreciosPage({
           </Link>
           <div className="flex items-center gap-3">
             <LocaleToggle />
-            <Link href={user ? "/dashboard" : "/login"} className="btn btn-ghost">
-              {user ? tNav("myHuevsite") : tNav("login")}
+            <Link href={pricingUser ? "/dashboard" : "/login"} className="btn btn-ghost">
+              {pricingUser ? tNav("myHuevsite") : tNav("login")}
             </Link>
           </div>
         </div>
@@ -118,10 +127,12 @@ export default async function PreciosPage({
 
         <div className="grid md:grid-cols-3 gap-5 items-stretch">
           <PricingTiers
-            loggedIn={!!user}
+            user={pricingUser}
             attribution={attribution}
             ab={ab}
             founderOffer={founderOffer}
+            yearlyAvailable={yearlyAvailable}
+            showAlreadyProNotice={showAlreadyProNotice}
           />
         </div>
 

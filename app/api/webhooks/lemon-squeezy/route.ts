@@ -6,6 +6,7 @@ import { postProUpgrade } from "@/lib/twitter";
 import { resolveXHandles } from "@/lib/twitter-utils";
 import { findUserIdByEmail } from "@/lib/find-user-by-email";
 import { scoreService } from "@/lib/score-service";
+import { handleSponsorOrder } from "@/lib/sponsor-bookings";
 import {
   confirmedFunnelPurchase,
   founderRefundAlreadyRecorded,
@@ -29,6 +30,8 @@ async function recomputeScoreSafe(userId: string) {
 }
 
 export const dynamic = 'force-dynamic';
+
+const freeSubscription = { subscription_tier: "free", pro_since: null };
 
 export async function POST(req: NextRequest) {
    try {
@@ -68,6 +71,14 @@ export async function POST(req: NextRequest) {
       const payload = JSON.parse(rawBody);
       const eventName = payload.meta.event_name;
       const customData = payload.meta.custom_data;
+      const sponsorOrder = await handleSponsorOrder(supabase, payload, process.env.LEMON_SPONSOR_VARIANT_ID);
+      if (sponsorOrder) {
+         if (sponsorOrder.status >= 400) {
+            console.error("[sponsor] Lemon order needs review:", payload.data?.id, sponsorOrder.message);
+         }
+         return NextResponse.json({ message: sponsorOrder.message }, { status: sponsorOrder.status });
+      }
+
       const purchase = confirmedFunnelPurchase(
          eventName,
          String(payload.data?.id ?? ""),
@@ -89,6 +100,16 @@ export async function POST(req: NextRequest) {
             if (recorded) await trackFunnelEvent("purchase", purchase.tier, purchase.ab, purchase.analytics);
          }
          return NextResponse.json({ message: "Subscription payment processed" });
+      }
+
+      // Failed-payment events describe invoices, not current subscription state.
+      // Keep access through cancellation grace and payment retries.
+      const subscriptionStatus = payload.data?.attributes?.status;
+      if (eventName === "subscription_cancelled" ||
+          eventName === "subscription_payment_failed" ||
+          (eventName === "subscription_updated" &&
+            (subscriptionStatus === "cancelled" || subscriptionStatus === "past_due"))) {
+         return NextResponse.json({ message: "Webhook processed successfully" }, { status: 200 });
       }
 
       // Handle Subscription Created/Updated
@@ -132,7 +153,7 @@ export async function POST(req: NextRequest) {
 
          const isPro = status === "active" || status === "on_trial";
 
-         const { error } = await supabase
+         const update = supabase
             .from("profiles")
             .update({
                subscription_tier: isPro ? "pro" : "free",
@@ -141,6 +162,7 @@ export async function POST(req: NextRequest) {
                pro_since: isPro ? new Date().toISOString() : null
             })
             .eq("id", userId);
+         const { error } = await (isPro ? update : update.eq("is_lifetime", false));
 
          if (error) {
             console.error("Error actualizando el perfil en Supabase:", error);
@@ -238,13 +260,11 @@ export async function POST(req: NextRequest) {
          const status = payload.data.attributes.status;
          const isPro = status === "active" || status === "on_trial";
 
-         const { data: resumed, error } = await supabase
+         const update = supabase
             .from("profiles")
-            .update({
-               subscription_tier: isPro ? "pro" : "free",
-            })
-            .eq("lemon_squeezy_subscription_id", subscriptionId)
-            .select("id");
+            .update(isPro ? { subscription_tier: "pro" } : freeSubscription)
+            .eq("lemon_squeezy_subscription_id", subscriptionId);
+         const { data: resumed, error } = await (isPro ? update : update.eq("is_lifetime", false)).select("id");
 
          if (error) {
             console.error("Error resumiendo el perfil en Supabase:", error);
@@ -255,23 +275,20 @@ export async function POST(req: NextRequest) {
             await recomputeScoreSafe(row.id);
          }
       }
-      // Handle Subscription Expired/Payment Failed/Paused/Cancelled
+      // Handle Subscription Expired/Paused
       else if (
          eventName === 'subscription_expired' ||
-         eventName === 'subscription_payment_failed' ||
-         eventName === 'subscription_paused' ||
-         eventName === 'subscription_cancelled'
+         eventName === 'subscription_paused'
       ) {
-         // Find the user by subscription ID
-         const subscriptionId = payload.data.id.toString();
+         const subscriptionId = payload.data.id;
+         if (subscriptionId == null || subscriptionId === "") {
+            return NextResponse.json({ error: "Missing subscription id" }, { status: 400 });
+         }
 
          const { data: downgraded, error } = await supabase
             .from("profiles")
-            .update({
-               subscription_tier: "free",
-               // Don't remove the IDs just in case they resubscribe later
-            })
-            .eq("lemon_squeezy_subscription_id", subscriptionId)
+            .update(freeSubscription)
+            .eq("lemon_squeezy_subscription_id", String(subscriptionId))
             // Never downgrade a lifetime (Founder) buyer over a stale sub event.
             .eq("is_lifetime", false)
             .select("id");
@@ -411,7 +428,7 @@ export async function POST(req: NextRequest) {
          }
       }
       // Full or partial refund of a Founder order. Drops lifetime. Pro stays
-      // only when a separate subscription is active or on trial right now.
+      // only when a separate subscription still grants access.
       else if (eventName === "order_refunded") {
          const attrs = payload.data.attributes || {};
          const orderVariant = orderVariantId(attrs);
@@ -452,7 +469,7 @@ export async function POST(req: NextRequest) {
          }
 
          const patch: Record<string, unknown> = { is_lifetime: false };
-         if (!keepPro) patch.subscription_tier = "free";
+         if (!keepPro) Object.assign(patch, freeSubscription);
 
          const { error } = await supabase.from("profiles").update(patch).eq("id", userId);
          if (error) {

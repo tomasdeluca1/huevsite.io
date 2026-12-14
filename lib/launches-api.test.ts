@@ -21,6 +21,11 @@ async function getLaunches(t: TestContext, responses: Record<string, Response>) 
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     assert.equal(url.origin, "http://supabase.test");
+    if (url.pathname === "/rest/v1/sponsor_bookings") {
+      assert.equal(url.searchParams.get("week_start"), "eq.2025-12-29");
+      assert.equal(url.searchParams.get("status"), "eq.paid");
+      return responses[url.pathname] ?? Response.json([]);
+    }
     assert.ok(responses[url.pathname], `Unexpected Supabase request: ${url}`);
     return responses[url.pathname];
   });
@@ -53,4 +58,19 @@ test("launches API still returns an empty list after a successful empty query", 
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { week, launches: [], votedIds: [] });
+});
+
+test("launches API returns the paid week's sponsor even with no launches", async (t) => {
+  const sponsor = {
+    company_name: "Sponsor",
+    website_url: "https://example.test/",
+    logo_url: "https://example.test/logo.png",
+    tagline: "Build something.",
+  };
+  const response = await getLaunches(t, {
+    "/rest/v1/project_launches": Response.json([]),
+    "/rest/v1/sponsor_bookings": Response.json([sponsor]),
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { week, launches: [], votedIds: [], sponsor });
 });

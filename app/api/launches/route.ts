@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { currentLaunchWeek, compareWeeks } from "@/lib/launch-week";
 import { getWeekLaunches, createLaunch } from "@/lib/launch-service";
+import { getWeekSponsor } from "@/lib/sponsor-bookings";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +18,14 @@ export async function GET(req: NextRequest) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    const { launches, votedIds } = await getWeekLaunches(week, user?.id || null);
-    return NextResponse.json({ week, launches, votedIds });
+    const [{ launches, votedIds }, sponsor] = await Promise.all([
+      getWeekLaunches(week, user?.id || null),
+      getWeekSponsor(week).catch((error) => {
+        console.error("[launches] sponsor lookup failed:", error);
+        return null;
+      }),
+    ]);
+    return NextResponse.json({ week, launches, votedIds, ...(sponsor ? { sponsor } : {}) });
   } catch (e) {
     console.error("[launches] feed error:", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });

@@ -3,9 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { buildLemonCheckoutUrl, withCheckoutSuccess } from "@/lib/lemon-checkout-url";
 import { attributionFromSearchParams } from "@/lib/checkout-attribution";
-import { checkoutLoginPath, parseCheckoutPlan, parseHeroVariant } from "@/lib/checkout-intent";
+import { alreadyProPricingUrl, checkoutLoginPath, parseCheckoutPlan, parseHeroVariant } from "@/lib/checkout-intent";
 import { resolveFounderCheckoutUrl } from "@/lib/founder-offer";
 import { trackFunnelEvent } from "@/lib/funnel-analytics";
+import { getProCheckoutState } from "@/lib/pricing-user";
 import { HERO_VARIANT_KEY } from "@/lib/track";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,17 @@ async function handler(req: NextRequest) {
 
   if (authError || !user) {
     return redirect(new URL(checkoutLoginPath(plan, attribution, ab), req.url));
+  }
+
+  if (plan === "pro") {
+    const { status } = await getProCheckoutState(user.id);
+    if (status === "unavailable") return NextResponse.json({ error: "Could not verify current plan." }, { status: 503 });
+    if (status === "subscribed") {
+      return NextResponse.redirect(alreadyProPricingUrl(req.url, attribution), {
+        status: 303,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
   }
 
   const url = plan === "founder"

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Sparkles, X } from "lucide-react";
 import type { ProfileData } from "@/lib/profile-types";
+import { FREE_TRIAL_DAYS } from "@/lib/pro-trial";
 
 interface Props {
   profile: ProfileData;
@@ -28,7 +29,7 @@ export function ProLine({ profile, isPro, claiming, onClaim, onUpgrade, onOpenSt
   let dismissable = true;
 
   if (!isPro && trial.eligible) {
-    text = t("proEligible");
+    text = t("proEligible", { days: FREE_TRIAL_DAYS });
     cta = { label: t("proEligibleCta"), onClick: onClaim, disabled: claiming };
     dismissable = false;
   } else if (trial.active && profile.subscriptionTier !== "pro") {

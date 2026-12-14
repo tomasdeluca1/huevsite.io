@@ -38,12 +38,16 @@ LEMON_BOOST_VARIANT_ID         # Lemon variant id of the one-time $12 "Launch bo
 NEXT_PUBLIC_LEMON_BOOST_CHECKOUT_URL  # checkout URL of the boost product; the "Destacar mi lanzamiento" button in DiscoveryRail stays hidden until this is set
 LEMON_FOUNDER_129_CHECKOUT_URL  # Live, single-variant Founder checkout at $129 (see Founder price cutover below)
 LEMON_FOUNDER_129_VARIANT_ID    # Variant ID of that $129 checkout; needed by the lifetime webhook
-FOUNDER_SEATS_CAP              # Legacy Founder campaign counter only (default 20); not used for pricing
+FOUNDER_SEATS_CAP              # Legacy campaign counter only: counts paid, non-refunded Founder orders in lemon_purchases
 FOUNDER_NEXT_PRICE             # price communicated after the batch sells out (default "$129") — shown in the founder-batch email
+UMAMI_WEBSITE_ID                # server-side checkout_start and verified purchase events (optional)
+GA4_MEASUREMENT_ID / GA4_API_SECRET  # server-side begin_checkout and verified purchase events (optional; both required for GA4)
 NEXT_PUBLIC_LAUNCHY_URL        # base URL of Launchy (default https://launchy.huevsite.com) — used to build the "Lanzar en Launchy" deep link
 TYPEFULLY_API_KEY              # Typefully API key (Settings → API). Used by lib/linkedin.ts (v2 API) for LinkedIn auto-announcements and by lib/typefully.ts (legacy v1) for BDLS drafts
 TYPEFULLY_SOCIAL_SET_ID        # Typefully social set with the huevsite.io LinkedIn page connected. Without both vars, LinkedIn posts are skipped with a warning (announcements still tweet)
 ```
+
+Lemon must deliver `order_created`, `order_refunded`, and `subscription_payment_success` for purchase analytics and the Founder counter. Ensure `supabase/migrations/20261101000000_lemon_purchases.sql` is applied and reconcile historical paid Founder orders/refunds against Lemon: orders predating the ledger or lacking a recognized variant are not counted.
 
 ### Founder price cutover
 

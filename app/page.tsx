@@ -14,7 +14,7 @@ import { homeSoftwareLd } from "@/lib/creator";
 import { faqPageLd, mergeFaqs } from "@/lib/aeo-faq";
 import { getCommunityWall } from "@/lib/community-wall";
 import { resolveFounderOffer } from "@/lib/founder-offer";
-import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
+import { attributionFromSearchParams } from "@/lib/checkout-attribution";
 import { BING_SITE_AUTH_CODE } from "@/lib/bing-site-auth";
 
 export const dynamic = "force-dynamic";
@@ -156,7 +156,6 @@ export default async function LandingPage({
         networkPulse={networkPulse}
         heroAbVariant={heroAbVariant}
         founderOffer={founderOffer}
-        utm={attributionToQuery(attributionFromSearchParams(searchParams))}
         attribution={attributionFromSearchParams(searchParams)}
         communityWall={communityWall}
         winners={winners}

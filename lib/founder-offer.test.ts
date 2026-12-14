@@ -44,11 +44,12 @@ test("checkout selects the matching Lemon link and preserves buyer and attributi
     [LAST_MILLISECOND, lemonLifetimeCheckoutUrl, "79"],
     [FIRST_MILLISECOND, NEXT_CHECKOUT, "129"],
   ] as const) {
-    const url = new URL(resolveFounderCheckoutUrl(USER, { utm_source: "newsletter" }, time)!);
+    const url = new URL(resolveFounderCheckoutUrl(USER, { utm_source: "newsletter" }, "outcome", time)!);
     assert.equal(url.origin + url.pathname, base);
     assert.equal(url.searchParams.get("checkout[email]"), USER.email);
     assert.equal(url.searchParams.get("checkout[custom][user_id]"), USER.id);
     assert.equal(url.searchParams.get("checkout[custom][utm_source]"), "newsletter");
+    assert.equal(url.searchParams.get("checkout[custom][ab]"), "outcome");
     const success = new URL(url.searchParams.get("checkout[product_options][redirect_url]")!);
     assert.equal(success.searchParams.get("plan"), "founder");
     assert.equal(success.searchParams.get("value"), price);
@@ -65,7 +66,7 @@ test("after the cutoff, missing or reused checkout configuration cannot charge $
       configureCheckout(subtest, url, variant);
       assert.equal(resolveFounderOffer(FIRST_MILLISECOND).price, 129);
       assert.equal(resolveFounderOffer(FIRST_MILLISECOND).available, false);
-      assert.equal(resolveFounderCheckoutUrl(USER, undefined, FIRST_MILLISECOND), null);
+      assert.equal(resolveFounderCheckoutUrl(USER, undefined, undefined, FIRST_MILLISECOND), null);
     });
   }
 });

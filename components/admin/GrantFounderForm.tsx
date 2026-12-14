@@ -34,7 +34,7 @@ export function GrantFounderForm() {
         type: "ok",
         text: json.already
           ? `@${json.username} ya era Founder. El cupo no cambia.${remaining}`
-          : `@${json.username} ahora es Founder: Pro de por vida, y ocupa un lugar del cupo.${remaining}`,
+          : `@${json.username} ahora es Founder: Pro de por vida. El cupo de ventas no cambia.${remaining}`,
       });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "No se pudo otorgar Founder.";
@@ -49,8 +49,7 @@ export function GrantFounderForm() {
       <div className="section-label mb-2">// founder de regalo</div>
       <h2 className="text-lg font-black tracking-tight text-white">Otorgar Founder</h2>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--text-muted)]">
-        Activa Pro de por vida para un username. Cuenta como lugar ocupado del cupo.
-        Si ya era Founder, no se vuelve a contar.
+        Activa Pro de por vida para un username sin ocupar un lugar del cupo de ventas.
       </p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <input

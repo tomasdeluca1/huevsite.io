@@ -1,5 +1,6 @@
 import { buildLemonCheckoutUrl, lemonLifetimeCheckoutUrl, withCheckoutSuccess } from "@/lib/lemon-checkout-url";
 import type { CheckoutAttribution } from "@/lib/checkout-attribution";
+import type { HeroVariant } from "@/lib/checkout-intent";
 
 export const FOUNDER_LAUNCH_PRICE = 79;
 export const FOUNDER_NEXT_PRICE_USD = 129;
@@ -29,13 +30,14 @@ export function resolveFounderOffer(now = Date.now()): FounderOffer {
 
 export function resolveFounderCheckoutUrl(
   user: { id: string; email?: string | null },
-  attribution?: CheckoutAttribution,
+  attribution?: CheckoutAttribution | null,
+  ab?: HeroVariant | null,
   now = Date.now(),
 ): string | null {
   const { checkoutUrl, price } = founderCheckout(now);
   if (!checkoutUrl) return null;
   return withCheckoutSuccess(
-    buildLemonCheckoutUrl(user.id, user.email, checkoutUrl, attribution),
+    buildLemonCheckoutUrl(user.id, user.email, checkoutUrl, attribution, ab),
     "founder",
     price,
   );

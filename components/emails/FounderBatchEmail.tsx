@@ -15,7 +15,7 @@ const UTM = "utm_source=email&utm_medium=email&utm_campaign=founder-batch";
 
 // One-time Founder batch announcement: $79 lifetime, capped seats, price moves
 // to nextPrice when they run out. Send via /api/admin/send-founder-batch —
-// `remaining` is counted live from profiles.is_lifetime so scarcity is real.
+// `remaining` is based on paid, non-refunded Founder orders.
 export const FounderBatchEmail: React.FC<FounderBatchEmailProps> = ({
   remaining,
   cap,

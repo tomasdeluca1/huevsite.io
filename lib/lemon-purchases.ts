@@ -1,4 +1,5 @@
 import { attributionFromCustomData } from "@/lib/checkout-attribution";
+import { parseHeroVariant, type CheckoutPlan } from "@/lib/checkout-intent";
 
 // The $79 Founder variant the webhook already expects. An env override is
 // added on top so a renamed product still grants lifetime, and the original
@@ -25,9 +26,94 @@ export function orderVariantId(attrs: { first_order_item?: { variant_id?: unknow
   return String(id);
 }
 
+type LemonPayment = {
+  status?: unknown;
+  test_mode?: unknown;
+  billing_reason?: unknown;
+  subscription_id?: unknown;
+  total?: unknown;
+  total_usd?: unknown;
+  first_order_item?: { variant_id?: unknown };
+};
+
+export function confirmedFunnelPurchase(
+  event: string,
+  orderId: string,
+  attrs: LemonPayment,
+  customData?: Record<string, unknown> | null,
+  testMode?: boolean
+) {
+  if (testMode || attrs.test_mode === true || attrs.status !== "paid") return null;
+  const totalUsd = attrs.total_usd;
+  if (
+    typeof attrs.total !== "number" || !Number.isSafeInteger(attrs.total) || attrs.total <= 0 ||
+    typeof totalUsd !== "number" || !Number.isSafeInteger(totalUsd) || totalUsd < 0
+  ) return null;
+
+  let tier: CheckoutPlan;
+  let lemonId: string;
+  if (event === "order_created" && orderId && isFounderVariant(orderVariantId(attrs))) {
+    tier = "founder";
+    lemonId = orderId;
+  } else if (
+    event === "subscription_payment_success" && attrs.billing_reason === "initial" &&
+    (typeof attrs.subscription_id === "number" || typeof attrs.subscription_id === "string") &&
+    /^\d+$/.test(String(attrs.subscription_id))
+  ) {
+    tier = "pro";
+    lemonId = String(attrs.subscription_id);
+  } else {
+    return null;
+  }
+
+  return {
+    tier,
+    lemonId,
+    ab: parseHeroVariant(customData?.ab),
+    analytics: {
+      transaction_id: tier === "pro" ? `lemon-subscription-${lemonId}` : `lemon-order-${lemonId}`,
+      currency: "USD",
+      value: totalUsd / 100,
+    },
+  };
+}
+
 type PurchaseClient = {
   from: (table: string) => any;
 };
+
+export async function countPaidFounderOrders(supabase: PurchaseClient): Promise<number> {
+  const variantIds = founderVariantIds();
+  const pageSize = 100;
+  let sold = 0;
+  let after: string | undefined;
+  for (;;) {
+    let query = supabase
+      .from("lemon_purchases")
+      .select("lemon_id")
+      .eq("event_name", "order_created")
+      .eq("status", "paid")
+      .in("variant_id", variantIds)
+      .order("lemon_id")
+      .limit(pageSize);
+    if (after !== undefined) query = query.gt("lemon_id", after);
+    const { data: orders, error }: { data: { lemon_id: string }[] | null; error: unknown } = await query;
+    if (error) throw error;
+    if (!orders?.length) return sold;
+
+    const ids = orders.map(order => order.lemon_id);
+    const { count: refunded, error: refundError } = await supabase
+      .from("lemon_purchases")
+      .select("lemon_id", { count: "exact", head: true })
+      .eq("event_name", "order_refunded")
+      .in("lemon_id", ids);
+    if (refundError) throw refundError;
+
+    sold += ids.length - (refunded ?? 0);
+    if (ids.length < pageSize) return sold;
+    after = ids[ids.length - 1];
+  }
+}
 
 export async function recordLemonPurchase(
   supabase: PurchaseClient,

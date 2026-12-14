@@ -1,26 +1,40 @@
+import { waitUntil } from "@vercel/functions";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { buildLemonCheckoutUrl } from "@/lib/lemon-checkout-url";
+import { buildLemonCheckoutUrl, withCheckoutSuccess } from "@/lib/lemon-checkout-url";
 import { attributionFromSearchParams } from "@/lib/checkout-attribution";
+import { checkoutLoginPath, parseCheckoutPlan, parseHeroVariant } from "@/lib/checkout-intent";
+import { resolveFounderCheckoutUrl } from "@/lib/founder-offer";
+import { trackFunnelEvent } from "@/lib/funnel-analytics";
+import { HERO_VARIANT_KEY } from "@/lib/track";
 
 export const dynamic = "force-dynamic";
 
-// Redirige al checkout actual de Pro ($9/mes) con la identidad del comprador
-// (checkout[custom][user_id] + checkout[email]) para que el webhook mapee el
-// pago de forma determinística. Antes este route creaba un checkout vía API
-// contra el variant viejo de $5 — quedaba inconsistente con el resto del sitio.
 async function handler(req: NextRequest) {
+  const params = req.nextUrl.searchParams;
+  const plan = parseCheckoutPlan(params.get("plan") ?? "pro");
+  if (!plan) return NextResponse.redirect(new URL("/precios", req.url), 303);
+  const redirect = (url: string | URL) => NextResponse.redirect(url, {
+    status: 303,
+    headers: plan === "founder" ? { "Cache-Control": "no-store" } : undefined,
+  });
+
+  const attribution = attributionFromSearchParams(params);
+  const ab = parseHeroVariant(params.get("ab")) ?? parseHeroVariant(req.cookies.get(HERO_VARIANT_KEY)?.value);
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    return NextResponse.redirect(new URL("/login", req.url));
+    return redirect(new URL(checkoutLoginPath(plan, attribution, ab), req.url));
   }
 
-  const attribution = attributionFromSearchParams(req.nextUrl.searchParams);
-  return NextResponse.redirect(buildLemonCheckoutUrl(user.id, user.email, undefined, attribution), {
-    status: 302,
-  });
+  const url = plan === "founder"
+    ? resolveFounderCheckoutUrl(user, attribution, ab)
+    : withCheckoutSuccess(buildLemonCheckoutUrl(user.id, user.email, undefined, attribution, ab), plan, 9);
+  if (!url) return redirect(new URL("/precios", req.url));
+
+  waitUntil(trackFunnelEvent("checkout_start", plan, ab));
+  return redirect(url);
 }
 
 export { handler as GET, handler as POST };

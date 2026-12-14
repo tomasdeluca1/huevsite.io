@@ -5,8 +5,7 @@ import { X, Twitter, Sparkles, Loader2, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { buildLemonCheckoutUrl } from "@/lib/lemon-checkout-url";
-import { supabase } from "@/lib/supabase";
+import { openProCheckout } from "@/lib/checkout-browser";
 
 interface Props {
   isOpen: boolean;
@@ -23,11 +22,6 @@ export function ShareModal({ isOpen, onClose, accentColor, username, onUnlocked 
   const [step, setStep] = useState<Step>("prompt");
   const [isCapturing, setIsCapturing] = useState(false);
   const [tweetUrlInput, setTweetUrlInput] = useState("");
-
-  const handleUpgrade = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    window.location.href = buildLemonCheckoutUrl(user?.id, user?.email);
-  };
 
   // 5 rotating share templates so shares feel organic across the network
   // (each user posts a different message instead of the same canned one).
@@ -122,7 +116,7 @@ export function ShareModal({ isOpen, onClose, accentColor, username, onUnlocked 
                 setTweetUrlInput={setTweetUrlInput}
                 onTweet={handleTweet}
                 onConfirm={handleConfirmTweet}
-                onUpgrade={handleUpgrade}
+                onUpgrade={openProCheckout}
               />
             )}
           </div>

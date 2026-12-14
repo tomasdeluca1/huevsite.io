@@ -59,31 +59,43 @@ you can skip root `npm ci` for live-only runs. Verify harness math with
 
 | Target | Page | Performance /100 | LCP ms | TBT ms | CLS | JS gzip KB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Local (configured Supabase) | `/` | 81 (60–85) | 3,944 (3,657–7,077) | 270 (212–351) | 0.000 (0.000–0.000) | 448.6 (448.6–448.6) |
+| Local (configured Supabase) | `/tomidelu` | 61 (57–66) | 13,114 (11,427–13,224) | 373 (339–487) | 0.000 (0.000–0.000) | 493.1 (493.1–493.1) |
 | Live | `/` | 70 (69–71) | 7,010 (5,237–7,204) | 204 (166–228) | 0.000 (0.000–0.000) | 449.1 (449.1–449.2) |
 | Live | `/tomidelu` | 43 (42–45) | 7,953 (7,625–11,141) | 196 (141–237) | 1.029 (1.000–1.029) | 493.6 (493.6–493.7) |
 | Local (placeholder smoke test) | `/` | 87 (85–88) | 3,616 (3,349–3,846) | 186 (178–198) | 0.000 (0.000–0.000) | 448.6 (448.6–448.6) |
 | Local (placeholder smoke test) | `/tomidelu` | — | — | — | — | — |
 
+The [full configured local measurement](baseline-local.json) took **136.1 s**,
+including a **40.3 s** production build with a populated Next build cache.
+Use this configured run as the local reference, not the placeholder smoke test.
 The [full live measurement](baseline-live.json) took **144.4 s**.
-The [partial local measurement](baseline-local-placeholder.json) took
+The [earlier partial local measurement](baseline-local-placeholder.json) took
 **68.6 s**, including a **31.5 s** build with a populated Next build cache.
-The local profile warmup returned HTTP 404, so the harness did not audit an
-error page. A full two-page local baseline and its duration remain unmeasured.
+That profile warmup returned HTTP 404, so the harness did not audit an error
+page.
 
-## Local environment blockers
+## Local environment requirements
 
-No site configuration was present in the measurement environment. A build
-with no values failed during Next's page-data collection at the Resend
-constructor. Once that was supplied, the next blockers were constructors for
-Twitter and OpenAI. The production build worked with placeholders for:
+The configured local run used real `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` (bound from
+`NEXT_PUBLIC_SUPABASE_ANON_KEY`) plus the server-only
+`SUPABASE_SERVICE_ROLE_KEY`. The public profile's metadata and page both call
+`profileService.getProfile()`, which reads via the service-role client:
+some columns selected for rendering are not readable with the public key.
+Localhost page views skip the profile analytics write path.
+
+A build with no values failed during Next's page-data collection at the
+Resend constructor; Twitter and OpenAI constructors were the next blockers.
+The configured measurement still used placeholders for these unrelated
+integrations:
 
 - `RESEND_API_KEY` and `OPENAI_API_KEY`
 - `TWITTER_API_KEY`, `TWITTER_API_SECRET`, `TWITTER_ACCESS_TOKEN` and
   `TWITTER_ACCESS_SECRET`
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY`
-  and `SUPABASE_SERVICE_ROLE_KEY`
 
-The placeholder Supabase URL points to an unreachable loopback endpoint.
+The earlier smoke test also used placeholders for all three Supabase
+variables, with the URL pointing to an unreachable loopback endpoint.
 Anything measured against it is a smoke test only: the local home falls back
 to empty DB-backed content, and `/tomidelu` needs a real profile in Supabase.
 Do not use the placeholder environment as the reference for optimization.

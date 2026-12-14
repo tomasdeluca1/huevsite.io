@@ -64,7 +64,7 @@ export async function handleSponsorOrder(db: Db, payload: OrderPayload, variant:
     .update({ status: "paid", lemon_order_id: orderId })
     .eq("id", bookingId)
     .or(`status.eq.pending,and(status.eq.paid,lemon_order_id.eq.${orderId})`)
-    .select("id")
+    .select("id,status,lemon_order_id")
     .maybeSingle();
   if (error?.code === "23505" || (!data && !error)) {
     return { status: 409, message: "Sponsor order conflicts with booking" };

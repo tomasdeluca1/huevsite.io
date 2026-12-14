@@ -64,13 +64,16 @@ test("webhook scopes confirmation to the paid USD $50 sponsor variant and replay
                 or: (filter: string) => {
                   assert.equal(filter, `status.eq.pending,and(status.eq.paid,lemon_order_id.eq.${row.lemon_order_id})`);
                   return {
-                    select: () => ({
-                      maybeSingle: async () => {
-                        if (savedOrder && savedOrder !== row.lemon_order_id) return { data: null, error: null };
-                        savedOrder = row.lemon_order_id;
-                        return { data: { id: bookingId }, error: null };
-                      },
-                    }),
+                    select: (columns: string) => {
+                      assert.deepEqual(columns.split(","), ["id", "status", "lemon_order_id"]);
+                      return {
+                        maybeSingle: async () => {
+                          if (savedOrder && savedOrder !== row.lemon_order_id) return { data: null, error: null };
+                          savedOrder = row.lemon_order_id;
+                          return { data: { id: bookingId }, error: null };
+                        },
+                      };
+                    },
                   };
                 },
               };

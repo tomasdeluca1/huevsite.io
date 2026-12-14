@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+
+const checkoutPath = "/api/sponsor/checkout";
 
 const errors: Record<string, string> = {
   sign_in: "Volvé a iniciar sesión con una cuenta verificada.",
@@ -12,15 +14,20 @@ const errors: Record<string, string> = {
 export function SponsorForm({ weeks }: { weeks: { value: string; label: string }[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [hydrated, setHydrated] = useState(false);
   const input = "mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-white";
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (!hydrated || busy) return;
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/sponsor/checkout", {
+      const response = await fetch(checkoutPath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))),
@@ -38,7 +45,7 @@ export function SponsorForm({ weeks }: { weeks: { value: string; label: string }
   }
 
   return (
-    <form onSubmit={submit} className="mt-6 space-y-3 text-sm">
+    <form method="post" action={checkoutPath} onSubmit={submit} className="mt-6 space-y-3 text-sm">
       <label className="block">Semana<select name="week" className={input} required>
         {weeks.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
       </select></label>
@@ -47,7 +54,7 @@ export function SponsorForm({ weeks }: { weeks: { value: string; label: string }
       <label className="block">URL del logo<input name="logo_url" className={input} type="url" placeholder="https://" required maxLength={2048} /></label>
       <label className="block">Mensaje corto<input name="tagline" className={input} required maxLength={160} /></label>
       {error && <p role="alert" className="text-red-300">{error}</p>}
-      <button type="submit" disabled={busy} className="btn btn-accent w-full disabled:opacity-60">
+      <button type="submit" disabled={!hydrated || busy} className="btn btn-accent w-full disabled:opacity-60">
         {busy ? "Abriendo Lemon Squeezy…" : "Continuar al pago"}
       </button>
     </form>

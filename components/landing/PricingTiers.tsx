@@ -56,6 +56,7 @@ export function PricingTiers({
   const t = useTranslations("pricing");
   const hasPaidPro = user?.proCheckoutStatus === "subscribed" || user?.proCheckoutStatus === "lifetime";
   const canStartCheckout = !user || user.proCheckoutStatus === "eligible";
+  const canClaimFreeTrial = !user || user.canClaimFreeTrial;
   // Deslogueado: volvemos a la misma página CON los UTMs, así tras loguearse el
   // checkout ya los arrastra. Logueado: van directo a la URL de Lemon.
   const nextTarget = appendQuery(loginNext, utm);
@@ -116,10 +117,12 @@ export function PricingTiers({
               {t("proAlreadySubscribedNotice")}
             </p>
           )}
-          <Link href={hasPaidPro ? "/dashboard" : trialHref} className="btn btn-accent w-full !rounded-2xl !py-3 justify-center text-center">
-            {hasPaidPro ? t("proDashboardCta") : t("proTrialCta", { days: FREE_TRIAL_DAYS })}
+          <Link href={canClaimFreeTrial ? trialHref : "/dashboard"} className="btn btn-accent w-full !rounded-2xl !py-3 justify-center text-center">
+            {canClaimFreeTrial ? t("proTrialCta", { days: FREE_TRIAL_DAYS }) : t("proDashboardCta")}
           </Link>
-          <p className="mt-2 mb-6 text-center text-xs text-[var(--text-dim)]">{t(hasPaidPro ? "proAlreadySubscribed" : "proTrialNote")}</p>
+          {canClaimFreeTrial || hasPaidPro ? (
+            <p className="mt-2 mb-6 text-center text-xs text-[var(--text-dim)]">{t(hasPaidPro ? "proAlreadySubscribed" : "proTrialNote")}</p>
+          ) : <div className="mb-6" />}
           <ul className="space-y-3 text-left mb-8 flex-1">
             {[
               t("proFeature1"), t("proFeature2"), t("proFeature3"), t("proFeature4"),

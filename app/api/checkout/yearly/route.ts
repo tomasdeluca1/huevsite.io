@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { attributionFromSearchParams, attributionToQuery } from "@/lib/checkout-attribution";
 import { getYearlyCheckoutConfig, yearlyCheckoutBody, yearlyCheckoutRedirect } from "@/lib/lemon-yearly-checkout";
 import { yearlyCheckoutPath, yearlyOnboardingPath } from "@/lib/pro-yearly";
-import { getProCheckoutStatus } from "@/lib/pricing-user";
+import { getProCheckoutState } from "@/lib/pricing-user";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(login);
   }
 
-  const status = await getProCheckoutStatus(user.id);
+  const { status } = await getProCheckoutState(user.id);
   if (status === "unavailable") return NextResponse.json({ error: "Could not verify current plan." }, { status: 503 });
   if (status === "no-profile") return NextResponse.redirect(new URL(yearlyOnboardingPath(attribution), req.url));
   if (status === "subscribed" || status === "lifetime") {

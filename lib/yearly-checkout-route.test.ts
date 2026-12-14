@@ -82,11 +82,31 @@ test("referral Pro without a Lemon subscription is still eligible on pricing and
   const { withRequest, request, fetchMock } = loadCheckout(t, () => Response.json([
     { subscription_tier: "pro", lemon_squeezy_subscription_id: null, is_lifetime: false },
   ]), true, "pricing");
-  assert.equal((await withRequest(getPricingUser))?.proCheckoutStatus, "eligible");
+  const pricingUser = await withRequest(getPricingUser);
+  assert.equal(pricingUser?.proCheckoutStatus, "eligible");
+  assert.equal(pricingUser?.canClaimFreeTrial, false);
   const result = await withRequest(() => GET(request));
   assert.equal(result.status, 302);
   assert.equal(result.headers.get("location"), "https://huevsite.lemonsqueezy.com/checkout/buy/123");
   assert.equal(fetchMock.mock.callCount(), 5);
+});
+
+test("pricing does not offer an extra trial for time-limited Pro access or a used trial", async (t) => {
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  let access: { referral_reward_expires_at?: string; free_trial_ends_at?: string; free_trial_claimed_at?: string };
+  const { withRequest } = loadCheckout(t, () => Response.json([
+    { subscription_tier: "free", lemon_squeezy_subscription_id: null, is_lifetime: false, ...access },
+  ]), true, "pricing");
+
+  for (access of [
+    { referral_reward_expires_at: tomorrow },
+    { free_trial_ends_at: tomorrow },
+    { free_trial_claimed_at: "2026-03-27T00:00:00Z" },
+  ]) {
+    const pricingUser = await withRequest(getPricingUser);
+    assert.equal(pricingUser?.proCheckoutStatus, "eligible");
+    assert.equal(pricingUser?.canClaimFreeTrial, false);
+  }
 });
 
 test("yearly checkout redirects an existing subscriber to the pricing notice without creating a checkout", async (t) => {

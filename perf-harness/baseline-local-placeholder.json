@@ -1,0 +1,110 @@
+{
+  "target": "local",
+  "origin": "http://localhost:3000",
+  "date": "2026-12-14T15:15:58.242Z",
+  "node": "v22.24.0",
+  "runsPerPage": 5,
+  "cookies": {
+    "NEXT_LOCALE": "en",
+    "hv_hero_variant": "identity"
+  },
+  "pages": {
+    "/": {
+      "runs": [
+        {
+          "performance": 88,
+          "lcpMs": 3348.8424999999997,
+          "tbtMs": 185.5,
+          "cls": 0,
+          "jsGzipKB": 448.606,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 3053.5
+        },
+        {
+          "performance": 85,
+          "lcpMs": 3845.8157293058794,
+          "tbtMs": 197.5,
+          "cls": 0,
+          "jsGzipKB": 448.606,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 3056
+        },
+        {
+          "performance": 87,
+          "lcpMs": 3578.3140000000003,
+          "tbtMs": 182,
+          "cls": 0,
+          "jsGzipKB": 448.581,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 3042
+        },
+        {
+          "performance": 87,
+          "lcpMs": 3616.1085000000003,
+          "tbtMs": 178,
+          "cls": 0,
+          "jsGzipKB": 448.608,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 3119.5
+        },
+        {
+          "performance": 87,
+          "lcpMs": 3617.7039751400384,
+          "tbtMs": 187.5,
+          "cls": 0,
+          "jsGzipKB": 448.608,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 2821
+        }
+      ],
+      "summary": {
+        "performance": {
+          "median": 87,
+          "min": 85,
+          "max": 88
+        },
+        "lcpMs": {
+          "median": 3616.1085000000003,
+          "min": 3348.8424999999997,
+          "max": 3845.8157293058794
+        },
+        "tbtMs": {
+          "median": 185.5,
+          "min": 178,
+          "max": 197.5
+        },
+        "cls": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "jsGzipKB": {
+          "median": 448.606,
+          "min": 448.581,
+          "max": 448.608
+        }
+      }
+    },
+    "/tomidelu": {
+      "runs": [],
+      "error": "Warmup received HTTP 404"
+    }
+  },
+  "buildSeconds": 31.488928898999998,
+  "elapsedSeconds": 68.552867524
+}

@@ -44,7 +44,7 @@ interface LandingPageClientProps {
   networkPulse?: NetworkPulse;
   /** A/B: sticky hero-headline variant, assigned server-side (app/page.tsx). */
   heroAbVariant?: HeroAbVariant;
-  /** Precio y checkout Founder según el cupo vivo. */
+  /** Oferta Founder vigente. */
   founderOffer: FounderOffer;
   yearlyAvailable: boolean;
   pricingUser: PricingUser | null;

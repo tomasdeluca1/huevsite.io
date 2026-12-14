@@ -1,14 +1,16 @@
 import { attributionFromCustomData } from "@/lib/checkout-attribution";
 import { parseHeroVariant, type CheckoutPlan } from "@/lib/checkout-intent";
 
-// The $79 Founder variant the webhook already expects. An env override is
-// added on top so a renamed product still grants lifetime, and the original
-// id keeps working for refunds of orders already sold.
+// Keep both Founder variants recognized for orders and refunds.
 const FOUNDER_LAUNCH_VARIANT_ID = "1769406";
+
+const FOUNDER_NEXT_VARIANT_ID = "2326874";
+
 export const FOUNDER_REFUND_BACKFILL_STATUS = "backfilled_refund";
 
+
 export function founderVariantIds(): string[] {
-  const ids = new Set<string>([FOUNDER_LAUNCH_VARIANT_ID]);
+  const ids = new Set<string>([FOUNDER_LAUNCH_VARIANT_ID, FOUNDER_NEXT_VARIANT_ID]);
   const launch = process.env.LEMON_LIFETIME_VARIANT_ID?.trim();
   const next = process.env.LEMON_FOUNDER_129_VARIANT_ID?.trim();
   if (launch) ids.add(launch);

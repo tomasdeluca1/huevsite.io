@@ -34,7 +34,7 @@ export function PricingTiers({
   user?: PricingUser | null;
   attribution?: CheckoutAttribution | null;
   ab?: HeroVariant | null;
-  /** Precio, checkout y estado de cupo, resueltos en el server. */
+  /** Oferta Founder vigente. */
   founderOffer: FounderOffer;
   yearlyAvailable: boolean;
   testimonial?: Pick<LandingTestimonial, "name" | "quote">;
@@ -155,16 +155,9 @@ export function PricingTiers({
           <span className="text-5xl font-black text-white">{`$${founderOffer.price}`}</span>
           <span className="text-sm font-mono text-[var(--text-muted)]">{t("founderPriceUnit")}</span>
         </div>
-        {founderOffer.remaining > 0 && (
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] w-fit">
-            {t("founderSeatsLeft", { n: founderOffer.remaining })}
-          </div>
-        )}
-        {founderOffer.remaining === 0 && (
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest text-[var(--text-dim)] w-fit">
-            {t("founderCapFull")}
-          </div>
-        )}
+        <p className="mb-2 text-xs font-mono leading-relaxed text-[var(--accent)]">
+          {t(founderOffer.launchPriceActive ? "founderDeadline" : "founderDeadlinePassed")}
+        </p>
         <p className="text-xs text-[var(--text-muted)] mb-8">{t("founderSubtitle")}</p>
         <ul className="space-y-3 text-left mb-8 flex-1">
           {[t("founderFeature1"), t("founderFeature2"), t("founderFeature3"), t("founderFeature4")].map(item => (
@@ -174,12 +167,12 @@ export function PricingTiers({
             </li>
           ))}
         </ul>
-        {founderOffer.soldOut || !founderOffer.checkoutUrl ? (
+        {!founderOffer.available ? (
           <button
             disabled
             className="btn btn-ghost w-full !py-4 !rounded-2xl text-center justify-center opacity-40 cursor-not-allowed"
           >
-            {founderOffer.soldOut ? t("founderSoldOut") : t("founderCtaSoon")}
+            {t("founderCtaSoon")}
           </button>
         ) : (
           <a

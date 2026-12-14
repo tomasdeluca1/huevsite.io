@@ -17,7 +17,7 @@ function renderPricing(user: PricingUser | null, showAlreadyProNotice = false, a
       user,
       ab: "outcome",
       attribution,
-      founderOffer: { price: 79, remaining: 3, soldOut: false, checkoutUrl: null },
+      founderOffer: { price: 79, launchPriceActive: true, available: false },
       yearlyAvailable: true,
       showAlreadyProNotice,
     }),

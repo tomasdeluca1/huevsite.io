@@ -102,7 +102,7 @@ const COPY = {
       "Constructor de portfolios y link in bio para builders, hecho por Tomás Deluca (Huevsite): proyectos, stack, stats de GitHub, métricas reales y una red donde rankearse.",
     freeOffer: "Perfil público con bloques, sin tarjeta de crédito.",
     proOffer: "Dominio propio, insights, badge verificado y más visibilidad. 9 USD por mes.",
-    founderOffer: "Pago único de por vida: todo lo de Pro. El precio vigente depende del cupo.",
+    founderOffer: "Pago único de por vida: todo lo de Pro.",
   },
   en: {
     personDescription:
@@ -115,7 +115,7 @@ const COPY = {
       "Portfolio and link-in-bio builder for builders, made by Tomás Deluca (Huevsite): projects, stack, GitHub stats, real metrics and a network that ranks them.",
     freeOffer: "Public profile with blocks, no credit card.",
     proOffer: "Custom domain, insights, verified badge and more visibility. 9 USD per month.",
-    founderOffer: "One-time lifetime plan: everything in Pro. The live price depends on remaining seats.",
+    founderOffer: "One-time lifetime plan: everything in Pro.",
   },
 } as const;
 

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { PricingTiers } from "@/components/landing/PricingTiers";
-import { getFounderSeats } from "@/lib/founder-seats";
 import { resolveFounderOffer } from "@/lib/founder-offer";
 import { attributionFromSearchParams } from "@/lib/checkout-attribution";
 import { parseHeroVariant } from "@/lib/checkout-intent";
@@ -50,8 +49,8 @@ export default async function PreciosPage({
 
   const attribution = attributionFromSearchParams(searchParams);
   const ab = parseHeroVariant(cookies().get(HERO_VARIANT_KEY)?.value);
-  const [pricingUser, founderSeats] = await Promise.all([getPricingUser(), getFounderSeats()]);
-  const founderOffer = resolveFounderOffer(founderSeats);
+  const pricingUser = await getPricingUser();
+  const founderOffer = resolveFounderOffer();
   const yearlyAvailable = Boolean(getYearlyCheckoutConfig());
   const showAlreadyProNotice = searchParams?.checkout === "already-pro" &&
     (pricingUser?.proCheckoutStatus === "subscribed" || pricingUser?.proCheckoutStatus === "lifetime");
@@ -78,9 +77,9 @@ export default async function PreciosPage({
           name: "Founder",
           price: String(founderOffer.price),
           description: tPricing("schemaFounderDescription"),
-          availability: founderOffer.soldOut
-            ? "https://schema.org/OutOfStock"
-            : "https://schema.org/InStock",
+          availability: founderOffer.available
+            ? "https://schema.org/InStock"
+            : "https://schema.org/OutOfStock",
         },
       ],
     }),

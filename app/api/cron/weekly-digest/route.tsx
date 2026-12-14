@@ -12,6 +12,9 @@ import { marketingUnsubscribe } from "@/lib/email-compliance";
 import { getAllBlogPosts, getPostCategory } from "@/lib/blog-data";
 import { getWeekLaunches } from "@/lib/launch-service";
 import { currentLaunchWeek } from "@/lib/launch-week";
+import { getWeekSponsor } from "@/lib/sponsor-bookings";
+import { sponsorEmailHtml } from "@/lib/sponsor-email";
+import { sponsorPlainText } from "@/lib/sponsor";
 import { pruneAnalytics, RETENTION_DAYS } from "@/lib/analytics-retention";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +22,6 @@ export const dynamic = "force-dynamic";
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 const DAY = 24 * 60 * 60 * 1000;
-const UNSUB_MARKER = "__UNSUB_URL__";
 
 /**
  * Weekly community digest cron (Fridays).
@@ -57,6 +59,7 @@ export async function GET(request: NextRequest) {
     );
 
     const now = new Date();
+    const launchWeek = currentLaunchWeek(now);
     const isTest = !!testEmail;
     const isDryRun = preview || isTest;
 
@@ -135,7 +138,7 @@ export async function GET(request: NextRequest) {
     // -- 4b. This week's launches (ranked; Pro/featured first). ------------
     let weekLaunches: { title: string; username: string; upvoteCount: number; featured: boolean }[] = [];
     try {
-      const { launches } = await getWeekLaunches(currentLaunchWeek());
+      const { launches } = await getWeekLaunches(launchWeek);
       weekLaunches = launches.slice(0, 8).map((l) => ({
         title: l.title,
         username: l.user.username,
@@ -199,8 +202,10 @@ export async function GET(request: NextRequest) {
     const subject = `🥚 Resumen semanal de huevsite — ${weekLabel}`;
     let emailsSent = 0;
     const errors: string[] = [];
+    const sponsor = isDryRun ? await getWeekSponsor(launchWeek, supabase) : null;
 
     if (isTest) {
+      const mail = marketingUnsubscribe("test");
       const emailHtml = await render(
         React.createElement(WeeklyDigestEmail, {
           weekLabel,
@@ -208,18 +213,17 @@ export async function GET(request: NextRequest) {
           newProjectsCount: newProjectsCount || 0,
           featuredProjects,
           weekLaunches,
+          sponsor,
           news,
-          unsubscribeUrl: UNSUB_MARKER,
+          unsubscribeUrl: mail.unsubscribeUrl,
         })
       );
-      const mail = marketingUnsubscribe("test");
-      const html = emailHtml.replaceAll(UNSUB_MARKER, mail.unsubscribeUrl);
       await resend.emails.send({
         from: emailFrom(),
         replyTo: emailReplyTo(),
         to: testEmail!,
         subject,
-        html,
+        html: emailHtml,
         headers: mail.headers,
       });
       emailsSent = 1;
@@ -265,6 +269,11 @@ export async function GET(request: NextRequest) {
       analyticsPruned,
       retentionDays: RETENTION_DAYS,
       errors,
+      ...(preview ? { sponsor: sponsor ? {
+        week: launchWeek,
+        html: sponsorEmailHtml(sponsor),
+        text: sponsorPlainText(sponsor),
+      } : null } : {}),
     });
   } catch (error: any) {
     console.error("[weekly-digest] error:", error);

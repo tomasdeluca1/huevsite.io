@@ -37,8 +37,8 @@ function isoWeekToMonday(year: number, week: number): Date {
   return monday;
 }
 
-export function currentLaunchWeek(): string {
-  return format(isoWeekOf(new Date()));
+export function currentLaunchWeek(now = new Date()): string {
+  return format(isoWeekOf(now));
 }
 
 export function parseWeek(week: string): ParsedWeek | null {
@@ -48,6 +48,13 @@ export function parseWeek(week: string): ParsedWeek | null {
   const wk = Number(m[2]);
   if (wk < 1 || wk > 53) return null;
   return { year, week: wk };
+}
+
+export function launchWeekStart(week: string): string | null {
+  const parsed = parseWeek(week);
+  if (!parsed) return null;
+  const monday = isoWeekToMonday(parsed.year, parsed.week);
+  return format(isoWeekOf(monday)) === week ? monday.toISOString().slice(0, 10) : null;
 }
 
 /** Shift a week string by `delta` weeks (can be negative). Returns 'YYYY-Wxx'. */

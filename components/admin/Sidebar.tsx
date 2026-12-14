@@ -15,6 +15,7 @@ import {
   X,
   ExternalLink,
   Music,
+  Megaphone,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 
@@ -32,6 +33,7 @@ const NAV: NavItem[] = [
   { href: "/admin/feedback", label: "Feedback", icon: MessageSquare },
   { href: "/admin/showcase", label: "Showcase", icon: Trophy },
   { href: "/admin/jingles", label: "Jingles", icon: Music },
+  { href: "/admin/sponsors", label: "Sponsors", icon: Megaphone },
   { href: "/admin/twitter", label: "Twitter", icon: Share2 },
   { href: "/admin/danger", label: "Danger", icon: AlertTriangle },
 ];

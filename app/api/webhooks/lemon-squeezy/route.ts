@@ -6,6 +6,7 @@ import { postProUpgrade } from "@/lib/twitter";
 import { resolveXHandles } from "@/lib/twitter-utils";
 import { findUserIdByEmail } from "@/lib/find-user-by-email";
 import { scoreService } from "@/lib/score-service";
+import { handleSponsorOrder } from "@/lib/sponsor-bookings";
 import {
   confirmedFunnelPurchase,
   founderRefundAlreadyRecorded,
@@ -68,6 +69,14 @@ export async function POST(req: NextRequest) {
       const payload = JSON.parse(rawBody);
       const eventName = payload.meta.event_name;
       const customData = payload.meta.custom_data;
+      const sponsorOrder = await handleSponsorOrder(supabase, payload, process.env.LEMON_SPONSOR_VARIANT_ID);
+      if (sponsorOrder) {
+         if (sponsorOrder.status >= 400) {
+            console.error("[sponsor] Lemon order needs review:", payload.data?.id, sponsorOrder.message);
+         }
+         return NextResponse.json({ message: sponsorOrder.message }, { status: sponsorOrder.status });
+      }
+
       const purchase = confirmedFunnelPurchase(
          eventName,
          String(payload.data?.id ?? ""),

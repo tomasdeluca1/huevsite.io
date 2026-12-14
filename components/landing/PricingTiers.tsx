@@ -2,67 +2,39 @@
 
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { buildLemonCheckoutUrl, withCheckoutSuccess } from "@/lib/lemon-checkout-url";
 import type { CheckoutAttribution } from "@/lib/checkout-attribution";
+import { rememberCheckoutAttribution } from "@/lib/checkout-browser";
+import { checkoutLoginPath, checkoutPath, type CheckoutPlan, type HeroVariant } from "@/lib/checkout-intent";
 import type { FounderOffer } from "@/lib/founder-offer";
 import { trackEvent } from "@/lib/track";
-
-interface PricingUser {
-  id?: string | null;
-  email?: string | null;
-}
-
-// Appendea un query string (sin ? ni & inicial) a una URL, respetando si ya tiene ?.
-function appendQuery(url: string, qs?: string): string {
-  if (!qs) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}${qs}`;
-}
 
 /**
  * Los 3 tiers (Free / Pro / Founder) como bloque reusable, fuente única de verdad
  * para la landing (#precios) y la página dedicada /precios.
  *
- * Identidad en el checkout: si hay usuario, los botones de pago llevan user_id+email
- * (el webhook de Lemon Squeezy mapea la compra). Si NO hay usuario, NO mandamos a un
- * checkout anónimo (rompía el mapeo): mandamos a /login?next=<loginNext> para que,
- * al volver logueado, el botón ya cargue la identidad.
- *
  * El contenedor (grid) lo pone el padre, así la landing puede envolverlo en motion.
  */
 export function PricingTiers({
-  user,
-  loginNext = "/precios",
-  utm,
+  loggedIn,
   attribution,
+  ab,
   founderOffer,
 }: {
-  user: PricingUser | null;
-  loginNext?: string;
-  /** Query string de UTMs (sin ? inicial), p.ej. "utm_source=email&utm_campaign=somos-200". */
-  utm?: string;
-  /** Mismos UTMs (y ref) para mandarlos como custom data de Lemon, no como query suelta. */
+  loggedIn: boolean;
   attribution?: CheckoutAttribution | null;
+  ab?: HeroVariant | null;
   /** Precio, checkout y estado de cupo, resueltos en el server. */
   founderOffer: FounderOffer;
 }) {
   const t = useTranslations("pricing");
-  // Deslogueado: volvemos a la misma página CON los UTMs, así tras loguearse el
-  // checkout ya los arrastra. Logueado: van directo a la URL de Lemon.
-  const nextTarget = appendQuery(loginNext, utm);
-  const loginHref = `/login?next=${encodeURIComponent(nextTarget)}`;
-  const proHref = user
-    ? withCheckoutSuccess(buildLemonCheckoutUrl(user.id, user.email, undefined, attribution), "pro", 9)
-    : loginHref;
-  const founderHref = user && founderOffer.checkoutUrl
-    ? withCheckoutSuccess(
-        buildLemonCheckoutUrl(user.id, user.email, founderOffer.checkoutUrl, attribution),
-        "founder",
-        founderOffer.price
-      )
-    : loginHref;
+  useEffect(() => rememberCheckoutAttribution(attribution), [attribution]);
+  const paidHref = (plan: CheckoutPlan) => loggedIn
+    ? checkoutPath(plan, attribution, ab)
+    : checkoutLoginPath(plan, attribution, ab);
   const trackTier = (tier: "free" | "pro" | "founder") =>
-    trackEvent("landing_pricing_click", { tier, loggedIn: !!user?.id });
+    trackEvent("landing_pricing_click", { tier, loggedIn, ab: ab ?? "none" });
 
   return (
     <>
@@ -82,11 +54,11 @@ export function PricingTiers({
           ))}
         </ul>
         <Link
-          href={user ? "/dashboard" : "/login"}
+          href={loggedIn ? "/dashboard" : "/login"}
           onClick={() => trackTier("free")}
           className="btn btn-ghost w-full !py-4 !rounded-2xl text-center justify-center"
         >
-          {user ? t("freeCtaUser") : t("freeCtaGuest")}
+          {loggedIn ? t("freeCtaUser") : t("freeCtaGuest")}
         </Link>
       </div>
 
@@ -114,13 +86,13 @@ export function PricingTiers({
               </li>
             ))}
           </ul>
-          <Link
-            href={proHref}
+          <a
+            href={paidHref("pro")}
             onClick={() => trackTier("pro")}
             className="btn btn-accent w-full !py-4 !text-base !font-bold !rounded-2xl text-center justify-center"
           >
-            {user ? t("proCtaUser") : t("proCtaGuest")}
-          </Link>
+            {loggedIn ? t("proCtaUser") : t("proCtaGuest")}
+          </a>
           <p className="mt-4 text-[9px] font-mono text-[var(--text-muted)] uppercase tracking-widest opacity-40 text-center">{t("proCancelNote")}</p>
         </div>
       </div>
@@ -135,8 +107,6 @@ export function PricingTiers({
           <span className="text-5xl font-black text-white">{`$${founderOffer.price}`}</span>
           <span className="text-sm font-mono text-[var(--text-muted)]">{t("founderPriceUnit")}</span>
         </div>
-        {/* Founder batch: live scarcity (never renders a made-up number — the
-            count comes from profiles.is_lifetime via getFounderSeats). */}
         {founderOffer.remaining > 0 && (
           <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] w-fit">
             {t("founderSeatsLeft", { n: founderOffer.remaining })}
@@ -164,13 +134,13 @@ export function PricingTiers({
             {founderOffer.soldOut ? t("founderSoldOut") : t("founderCtaSoon")}
           </button>
         ) : (
-          <Link
-            href={founderHref}
+          <a
+            href={paidHref("founder")}
             onClick={() => trackTier("founder")}
             className="btn btn-ghost w-full !py-4 !rounded-2xl text-center justify-center"
           >
             {t("founderCta")}
-          </Link>
+          </a>
         )}
       </div>
     </>

@@ -36,12 +36,22 @@ GITHUB_TOKEN                   # app-level GitHub PAT (classic, no scopes needed
 LAUNCHY_WEBHOOK_SECRET         # shared secret for the inbound Launchy webhook (app/api/webhooks/launchy). Must match HUEVSITE_WEBHOOK_SECRET in the launchy repo. Generate with: openssl rand -base64 32
 LEMON_BOOST_VARIANT_ID         # Lemon variant id of the one-time $12 "Launch boost" product — order_created with this variant flips project_launches.featured (webhook validates ownership via custom_data)
 NEXT_PUBLIC_LEMON_BOOST_CHECKOUT_URL  # checkout URL of the boost product; the "Destacar mi lanzamiento" button in DiscoveryRail stays hidden until this is set
-FOUNDER_SEATS_CAP              # Founder batch: total $79 lifetime seats (default 20). "Quedan N" is computed live as cap - count(profiles.is_lifetime)
+FOUNDER_SEATS_CAP              # Founder batch: total $79 lifetime seats (default 20). "Quedan N" counts paid, non-refunded Founder orders in lemon_purchases
 FOUNDER_NEXT_PRICE             # price communicated after the batch sells out (default "$129") — shown in the founder-batch email
+UMAMI_WEBSITE_ID                # server-side checkout_start and verified purchase events (optional)
+GA4_MEASUREMENT_ID / GA4_API_SECRET  # server-side begin_checkout and verified purchase events (optional; both required for GA4)
 NEXT_PUBLIC_LAUNCHY_URL        # base URL of Launchy (default https://launchy.huevsite.com) — used to build the "Lanzar en Launchy" deep link
 TYPEFULLY_API_KEY              # Typefully API key (Settings → API). Used by lib/linkedin.ts (v2 API) for LinkedIn auto-announcements and by lib/typefully.ts (legacy v1) for BDLS drafts
 TYPEFULLY_SOCIAL_SET_ID        # Typefully social set with the huevsite.io LinkedIn page connected. Without both vars, LinkedIn posts are skipped with a warning (announcements still tweet)
 ```
+
+Lemon must deliver `order_created`, `order_refunded`, and `subscription_payment_success` for purchase analytics and the Founder counter. Ensure `supabase/migrations/20261101000000_lemon_purchases.sql` is applied, then reconcile historical Founder orders and refunds:
+
+```sh
+npx tsx scripts/backfill-founder-purchases.ts --output "$HOME/founder-backfill.sql"
+```
+
+Load `LEMONSQUEEZY_API_KEY` (or `LEMON_SQUEEZY_API_KEY`) in the environment and configure `LEMON_LIFETIME_VARIANT_ID` / `LEMON_FOUNDER_129_VARIANT_ID` if applicable. The dry run only reads Lemon and writes a private SQL file with unlinked historical orders; review the counts and SQL before running it. To link buyers where possible instead, add `--apply`, choose a fresh output filename, and supply `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The API does not reliably return checkout custom data, so the apply path falls back to the webhook's email lookup. Neither path changes profile entitlements, sends analytics, or backfills Pro subscriptions.
 
 ## Database: `profiles` table (key columns)
 ```sql

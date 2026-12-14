@@ -8,6 +8,7 @@ import LocaleToggle from "@/components/LocaleToggle";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { CommunityValue } from "@/components/landing/CommunityValue";
 import { CommunityWallHero } from "@/components/landing/CommunityWallHero";
+import { CommunityProof } from "@/components/landing/CommunityProof";
 import type { CommunityWall } from "@/lib/community-wall";
 import { LatamFlags } from "@/components/landing/LatamFlags";
 import { BuilderSpotlightCard } from "@/components/landing/BuilderSpotlightCard";
@@ -24,6 +25,7 @@ import { toEmbedUrl } from "@/lib/site-settings-service";
 import { trackEvent, HERO_VARIANT_KEY } from "@/lib/track";
 import type { FounderOffer } from "@/lib/founder-offer";
 import type { CheckoutAttribution } from "@/lib/checkout-attribution";
+import { rememberCheckoutAttribution } from "@/lib/checkout-browser";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 import { CrossPromoLink } from "@/components/promo/CrossPromoLink";
@@ -44,7 +46,6 @@ interface LandingPageClientProps {
   /** Precio y checkout Founder según el cupo vivo. */
   founderOffer: FounderOffer;
   /** Query string de UTMs para el login de vuelta. */
-  utm?: string;
   attribution?: CheckoutAttribution | null;
   /** El muro del hero: fotos de la comunidad, los más activos primero. */
   communityWall?: CommunityWall;
@@ -58,7 +59,7 @@ type HeroVariant = "claim" | "social" | "product";
 /** T1 experiment: identity-challenge H1 (control) vs outcome-focused H1. */
 export type HeroAbVariant = "identity" | "outcome";
 
-export default function LandingPageClient({ showcaseData, testimonials = [], faqs = [], founderVideoUrl = "", founderQuote = "", activeThisWeek = 0, networkPulse, heroAbVariant = "identity", founderOffer, utm, attribution, communityWall = { total: 0, builders: [] }, winners = [], projectCount = 0 }: LandingPageClientProps) {
+export default function LandingPageClient({ showcaseData, testimonials = [], faqs = [], founderVideoUrl = "", founderQuote = "", activeThisWeek = 0, networkPulse, heroAbVariant = "identity", founderOffer, attribution, communityWall = { total: 0, builders: [] }, winners = [], projectCount = 0 }: LandingPageClientProps) {
   const t = useTranslations("landing");
   const tNav = useTranslations("nav");
   const tFooter = useTranslations("footer");
@@ -166,6 +167,8 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
     trackLandingEvent("landing_claim_submit", { variant: heroVariant, username: normalizedClaim });
     window.location.href = claimHref;
   };
+
+  useEffect(() => rememberCheckoutAttribution(attribution), [attribution]);
 
   useEffect(() => {
     const checkUser = async () => {
@@ -332,6 +335,9 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             ? t.rich("wallTitle", { count: fmtNum(communityWall.total), accent: (chunks) => <span className="text-[var(--accent)]">{chunks}</span> })
             : t("wallTitleFallback")}
         </h1>
+        <p className="max-w-[460px] text-balance text-base leading-relaxed text-[var(--text-dim)] sm:text-lg">
+          {t("wallDescription")}
+        </p>
 
         {user && (
           <div className="flex flex-wrap items-center justify-center gap-3.5">
@@ -389,7 +395,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
                 {/* Trust microcopy at the point of max intent (the claim bar IS the
                     primary CTA) — the same reassurance was previously only visible
                     on the preview card and the final CTA. */}
-                <div className="text-[11px] font-mono text-white/35">{t("claimTrustLine")}</div>
+                <div className="text-[11px] font-mono text-[var(--text-dim)]">{t("claimTrustLine")}</div>
                 {claimStatus === "invalid" && (
                   <div className="text-[11px] font-mono text-red-300/80">{t("claimInvalid")}</div>
                 )}
@@ -422,6 +428,13 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             )}
 
       </CommunityWallHero>
+
+      <CommunityProof
+        totalBuilders={communityWall.total}
+        projectCount={projectCount}
+        activeThisWeek={activeThisWeek}
+        testimonials={testimonials}
+      />
 
       {/* POR QUÉ EXISTE HUEVSITE — el manifiesto corto + números reales de la
           comunidad (nunca inventados: cada celda se oculta si el dato es
@@ -531,10 +544,9 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
       <ProShowcase
         pricing={showPricing ? (
           <PricingTiers
-            user={user ? { id: user.id, email: user.email } : null}
-            loginNext="/"
-            utm={utm}
+            loggedIn={!!user}
             attribution={attribution}
+            ab={heroAbVariant}
             founderOffer={founderOffer}
           />
         ) : null}

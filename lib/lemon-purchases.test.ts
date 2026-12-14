@@ -28,6 +28,19 @@ test("purchase excludes trials, renewals, freebies, non-Founder orders and test 
   assert.equal(confirmedFunnelPurchase("order_created", "123", paidFounder, undefined, true), null);
 });
 
+test("the live $129 Founder variant tracks lifetime revenue, not its product ID", () => {
+  const $129Founder = {
+    ...paidFounder, first_order_item: { variant_id: 2326874 }, total: 12900, total_usd: 12900,
+  };
+  assert.deepEqual(confirmedFunnelPurchase("order_created", "456", $129Founder), {
+    tier: "founder", lemonId: "456", ab: null,
+    analytics: { transaction_id: "lemon-order-456", currency: "USD", value: 129 },
+  });
+  assert.equal(confirmedFunnelPurchase("order_created", "456", {
+    ...$129Founder, first_order_item: { variant_id: 1493527 },
+  }), null);
+});
+
 test("only the atomic first ledger insert permits the purchase event", async () => {
   const events = new Set<string>();
   const store = {
@@ -100,6 +113,13 @@ test("Founder count queries only paid orders of recognized variants, never profi
     { lemon_id: "5", event_name: "subscription_payment_success", status: "paid", variant_id: null },
   ];
   assert.equal(await countPaidFounderOrders(founderCountStore(rows)), 1);
+});
+
+test("Founder count includes both live Founder variants and excludes product IDs", async () => {
+  const rows = ["1769406", "2326874", "1493527"].map((variant_id, index) => ({
+    lemon_id: String(index), event_name: "order_created", status: "paid", variant_id,
+  }));
+  assert.equal(await countPaidFounderOrders(founderCountStore(rows)), 2);
 });
 
 test("a recorded refund excludes its late-arriving paid Founder order", async () => {

@@ -1,8 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { countPaidFounderOrders } from "@/lib/lemon-purchases";
 
-// Founder batch scarcity: the $79 lifetime tier is capped at FOUNDER_SEATS_CAP
-// seats, after which the public price moves to $129 (see resolveFounderOffer).
+// Legacy Founder campaign counter; the public offer is set by resolveFounderOffer.
 // Only paid, non-refunded Founder orders consume seats.
 export const FOUNDER_SEATS_CAP = parseInt(process.env.FOUNDER_SEATS_CAP || "20", 10);
 export const FOUNDER_NEXT_PRICE = process.env.FOUNDER_NEXT_PRICE || "$129";

@@ -12,7 +12,6 @@ import { canonical, keywordsFor } from "@/lib/seo";
 import { getLocale } from "@/lib/locale";
 import { homeSoftwareLd } from "@/lib/creator";
 import { faqPageLd, mergeFaqs } from "@/lib/aeo-faq";
-import { getFounderSeats } from "@/lib/founder-seats";
 import { getCommunityWall } from "@/lib/community-wall";
 import { resolveFounderOffer } from "@/lib/founder-offer";
 import { attributionFromSearchParams } from "@/lib/checkout-attribution";
@@ -104,14 +103,13 @@ export default async function LandingPage({
       ? "identity"
       : "outcome";
 
-  const [data, testimonials, faqs, settings, activeThisWeek, networkPulse, founderSeats, communityWall, winners, projectCount] = await Promise.all([
+  const [data, testimonials, faqs, settings, activeThisWeek, networkPulse, communityWall, winners, projectCount] = await Promise.all([
     getShowcaseData(),
     getFeaturedTestimonials(),
     getPublishedFaqs(),
     getSiteSettings(),
     getActiveBuildersThisWeek(),
     getNetworkPulse(),
-    getFounderSeats(),
     getCommunityWall(),
     getAllWinners().catch(() => []),
     getPublishedProjectCount(),
@@ -121,13 +119,13 @@ export default async function LandingPage({
   // isn't a duplicate question. The Person / Organization / WebSite graph
   // lives in the root layout so the same @id is on every route.
   const locale = await getLocale();
-  const founderOffer = resolveFounderOffer(founderSeats);
+  const founderOffer = resolveFounderOffer();
   const faqItems = mergeFaqs(
     locale,
     faqs.map((faq) => ({ question: faq.question, answer: faq.answer })),
   );
   const jsonLd = [
-    homeSoftwareLd(locale, { price: founderOffer.price, soldOut: founderOffer.soldOut }),
+    homeSoftwareLd(locale, { price: founderOffer.price, soldOut: !founderOffer.available }),
     faqPageLd(faqItems),
     speakableSchema,
   ];

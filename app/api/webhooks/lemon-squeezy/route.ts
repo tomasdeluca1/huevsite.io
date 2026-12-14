@@ -7,6 +7,7 @@ import { resolveXHandles } from "@/lib/twitter-utils";
 import { findUserIdByEmail } from "@/lib/find-user-by-email";
 import { scoreService } from "@/lib/score-service";
 import {
+  confirmedFunnelPurchase,
   founderRefundAlreadyRecorded,
   hasActiveProSubscription,
   isFounderVariant,
@@ -15,6 +16,7 @@ import {
   orderVariantId,
   recordLemonPurchase,
 } from "@/lib/lemon-purchases";
+import { trackFunnelEvent } from "@/lib/funnel-analytics";
 
 // Recompute the builder score after a tier change (pro/free affects it).
 // Non-fatal: a webhook must still 200 even if the score RPC hiccups.
@@ -66,6 +68,28 @@ export async function POST(req: NextRequest) {
       const payload = JSON.parse(rawBody);
       const eventName = payload.meta.event_name;
       const customData = payload.meta.custom_data;
+      const purchase = confirmedFunnelPurchase(
+         eventName,
+         String(payload.data?.id ?? ""),
+         payload.data?.attributes ?? {},
+         customData,
+         payload.meta.test_mode
+      );
+
+      if (eventName === "subscription_payment_success") {
+         if (purchase) {
+            const recorded = await recordLemonPurchase(supabase, {
+               userId: null,
+               eventName,
+               lemonId: purchase.lemonId,
+               status: "paid",
+               customData,
+            });
+            if (recorded === null) return NextResponse.json({ error: "Purchase record failed" }, { status: 500 });
+            if (recorded) await trackFunnelEvent("purchase", purchase.tier, purchase.ab, purchase.analytics);
+         }
+         return NextResponse.json({ message: "Subscription payment processed" });
+      }
 
       // Handle Subscription Created/Updated
       if (eventName === "subscription_created" || eventName === "subscription_updated") {
@@ -364,9 +388,15 @@ export async function POST(req: NextRequest) {
             eventName,
             lemonId: orderId,
             variantId: orderVariant,
-            status: "paid",
+            status: purchase ? "paid" : null,
             customData,
          });
+         if (purchase && firstDelivery === null) {
+            return NextResponse.json({ error: "Purchase record failed" }, { status: 500 });
+         }
+         if (purchase && firstDelivery) {
+            await trackFunnelEvent("purchase", purchase.tier, purchase.ab, purchase.analytics);
+         }
 
          if (firstDelivery !== false) {
             try {

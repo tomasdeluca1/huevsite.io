@@ -3,6 +3,7 @@ import { safeHref } from "@/lib/safe-url";
 
 export const SPONSOR_PRICE_USD = 50;
 export const SPONSOR_CHECKOUT_MINUTES = 30;
+export const SPONSOR_LOGO_MAX_MB = 4;
 
 export interface Sponsor {
   company_name: string;

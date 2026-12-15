@@ -9,6 +9,8 @@
 
 ## Publicación
 
+En el formulario de reserva, la empresa puede pegar una URL HTTPS o subir un PNG de hasta 4 MB. Los PNG se validan y se redimensionan a hasta 512 px por lado en el servidor, y se guardan como activos públicos en `assets/sponsor/`. No hace falta crear otro bucket ni cambiar sus políticas.
+
 Cada intervalo usa la semana ISO de Builders Hunt (lunes a domingo UTC). El feed solo muestra reservas pagas de la semana que se está viendo. En `/admin/sponsors`, elegí la semana ISO, previsualizá y copiá el HTML o el texto a la edición de [Beehiiv](https://app.beehiiv.com/) de esa semana. La publicación es **manual**. El cron semanal no vuelve a enviar mails masivos; su modo `preview=1` también devuelve el bloque de esa semana y `test_email=` sigue restringido a un solo destinatario.
 
 ## Reservas pendientes y reembolsos

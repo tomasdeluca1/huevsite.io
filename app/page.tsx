@@ -150,7 +150,28 @@ export default async function LandingPage({
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <LandingPageClient
-        showcaseData={data}
+        spotlightBuilders={(data.randoms?.length ? data.randoms : data.winners.map(({ user }) => user))
+          .filter(Boolean)
+          .map(({ username, name, image, tagline, builder_score, blocks }) => ({
+            username,
+            name,
+            image,
+            tagline,
+            builder_score,
+            blocks: (blocks ?? []).flatMap(({ type, visible, data: blockData }: { type: string; visible: boolean; data?: Record<string, unknown> }) => {
+              if (visible === false) return [];
+              switch (type) {
+                case "building":
+                  return [{ type, project: blockData?.project, title: blockData?.title, stack: blockData?.stack }];
+                case "project":
+                  return [{ type, title: blockData?.title, stack: blockData?.stack }];
+                case "stack":
+                  return [{ type, items: blockData?.items }];
+                default:
+                  return [];
+              }
+            }),
+          }))}
         testimonials={testimonials}
         faqs={faqs}
         founderVideoUrl={settings.founder_video_url || ""}

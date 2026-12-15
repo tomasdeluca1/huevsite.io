@@ -5,17 +5,16 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 
-interface Builder {
+export interface SpotlightBuilder {
   username: string;
   name?: string | null;
   image?: string | null;
   tagline?: string | null;
-  accent_color?: string | null;
   builder_score?: number | null;
   blocks?: any[];
 }
 
-function deriveCard(p: Builder, t: (key: string) => string) {
+function deriveCard(p: SpotlightBuilder, t: (key: string) => string) {
   const name = p.name || p.username;
   const tagline = (p.tagline || t("spotlightDefaultTagline")).trim();
   const blocks = (p.blocks || []).filter((b) => b && b.visible !== false);
@@ -40,10 +39,10 @@ function deriveCard(p: Builder, t: (key: string) => string) {
   const stackTags = (Array.isArray(stackSource) ? stackSource : []).filter(Boolean).slice(0, 3);
   const score = typeof p.builder_score === "number" ? p.builder_score : null;
 
-  return { name, tagline, img: p.image, username: p.username, accent: p.accent_color || undefined, projectLabel, projectTitle, projectStack, stackTags, score };
+  return { name, tagline, img: p.image, username: p.username, projectLabel, projectTitle, projectStack, stackTags, score };
 }
 
-export function BuilderSpotlightCard({ builders }: { builders: Builder[] }) {
+export function BuilderSpotlightCard({ builders }: { builders: SpotlightBuilder[] }) {
   const t = useTranslations("landing");
   const list = useMemo(() => (builders || []).filter((b) => b && b.username).slice(0, 6), [builders]);
   const [i, setI] = useState(0);

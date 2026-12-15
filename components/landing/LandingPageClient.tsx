@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
@@ -11,7 +11,7 @@ import { CommunityWallHero } from "@/components/landing/CommunityWallHero";
 import { CommunityProof } from "@/components/landing/CommunityProof";
 import type { CommunityWall } from "@/lib/community-wall";
 import { LatamFlags } from "@/components/landing/LatamFlags";
-import { BuilderSpotlightCard } from "@/components/landing/BuilderSpotlightCard";
+import { BuilderSpotlightCard, type SpotlightBuilder } from "@/components/landing/BuilderSpotlightCard";
 import { supabase } from "@/lib/supabase";
 import { PricingTiers } from "@/components/landing/PricingTiers";
 import { ProShowcase } from "@/components/landing/ProShowcase";
@@ -35,7 +35,7 @@ import { AEO_FAQ, mergeFaqs } from "@/lib/aeo-faq";
 import type { Locale } from "@/lib/locale";
 
 interface LandingPageClientProps {
-  showcaseData: any;
+  spotlightBuilders: SpotlightBuilder[];
   testimonials?: LandingTestimonial[];
   faqs?: Faq[];
   founderVideoUrl?: string;
@@ -61,7 +61,7 @@ type HeroVariant = "claim" | "social" | "product";
 /** T1 experiment: identity-challenge H1 (control) vs outcome-focused H1. */
 export type HeroAbVariant = "identity" | "outcome";
 
-export default function LandingPageClient({ showcaseData, testimonials = [], faqs = [], founderVideoUrl = "", founderQuote = "", activeThisWeek = 0, networkPulse, heroAbVariant = "identity", founderOffer, yearlyAvailable, pricingUser, attribution, communityWall = { total: 0, builders: [] }, winners = [], projectCount = 0 }: LandingPageClientProps) {
+export default function LandingPageClient({ spotlightBuilders: heroProfiles, testimonials = [], faqs = [], founderVideoUrl = "", founderQuote = "", activeThisWeek = 0, networkPulse, heroAbVariant = "identity", founderOffer, yearlyAvailable, pricingUser, attribution, communityWall = { total: 0, builders = [] }, winners = [], projectCount = 0 }: LandingPageClientProps) {
   const t = useTranslations("landing");
   const tNav = useTranslations("nav");
   const tFooter = useTranslations("footer");
@@ -84,30 +84,6 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
   const [claimInput, setClaimInput] = useState("");
   const [claimStatus, setClaimStatus] = useState<"idle" | "checking" | "available" | "taken" | "invalid" | "error">("idle");
   const [claimSuggestions, setClaimSuggestions] = useState<string[]>([]);
-
-  const heroProfiles = useMemo(() => {
-    if (!showcaseData) return [];
-    const transformUser = (rawUser: any) => {
-      if (!rawUser) return null;
-      const transformedBlocks = (rawUser.blocks || []).map((block: any) => {
-        const { id, type, order, col_span, row_span, visible, ...cleanData } = block.data || {};
-        return {
-          id: block.id, type: block.type, order: block.order,
-          col_span: block.col_span || col_span || 1,
-          row_span: block.row_span || row_span || 1,
-          visible: block.visible, ...cleanData,
-        };
-      });
-      return { ...rawUser, blocks: transformedBlocks };
-    };
-    if (showcaseData.randoms?.length > 0) {
-      return showcaseData.randoms.map((r: any) => transformUser(r)).filter(Boolean);
-    }
-    if (showcaseData.winners?.length > 0) {
-      return showcaseData.winners.map((w: any) => transformUser(w.user)).filter(Boolean);
-    }
-    return [];
-  }, [showcaseData]);
 
   const heroRich = {
     accent: (chunks: ReactNode) => <span className="accent">{chunks}</span>,

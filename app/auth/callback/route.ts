@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { subscribeToBeehiiv } from '@/lib/beehiiv'
+import { registerProductUser } from '@/lib/resend-contacts'
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeInternalPath } from '@/lib/safe-url'
 
@@ -19,30 +19,16 @@ export async function GET(request: NextRequest) {
     try {
       const { error } = await supabase.auth.exchangeCodeForSession(code)
       if (!error) {
-        // Sync the authed user's email to beehiiv only if they have the
-        // newsletter_subscribed flag set on their profile. New signups
-        // default to TRUE (per privacy policy mayo 2026); pre-existing
-        // users were backfilled to FALSE and must opt in from the
-        // dashboard. Beehiiv 422s repeats so this stays idempotent on
-        // re-login. Fire-and-forget: never delay the auth redirect.
+        // Todo usuario entra a la base de Resend ("Usuarios de productos").
+        // La newsletter no se toca acá: sólo el switch del dashboard la prende
+        // (consentimiento explícito). Idempotente; nunca demora el redirect.
         try {
           const { data: { user } } = await supabase.auth.getUser()
           if (user?.email) {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('newsletter_subscribed')
-              .eq('id', user.id)
-              .maybeSingle()
-            if (profile?.newsletter_subscribed) {
-              subscribeToBeehiiv({
-                email: user.email,
-                utmSource: 'huevsite-io',
-                utmCampaign: 'oauth-login',
-              }).catch((err) => console.error('// beehiiv sync:', err))
-            }
+            void registerProductUser({ email: user.email, product: 'huevsite-io', newsletter: false })
           }
         } catch (err) {
-          console.error('// beehiiv sync getUser failed:', err)
+          console.error('// resend base getUser failed:', err)
         }
 
         console.log('// Auth Exchange Success -> Redirecting to', next);

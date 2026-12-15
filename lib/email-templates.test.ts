@@ -5,6 +5,9 @@ import { render } from "@react-email/render";
 import { MonthlyDigestEmail } from "@/components/emails/MonthlyDigestEmail";
 import { WeeklyDigestEmail } from "@/components/emails/WeeklyDigestEmail";
 import { TrialLifecycleEmail } from "@/components/emails/TrialLifecycleEmail";
+import { FounderBatchEmail } from "@/components/emails/FounderBatchEmail";
+import { resolveFounderOffer } from "./founder-offer";
+import { founderEmailCopy } from "./founder-email";
 import {
   fillFounderMail1Html,
   FounderMail1Email,
@@ -76,10 +79,28 @@ test("trial emails render their stage's CTA as text, without newsletter or comme
   }
 });
 
+test("both Founder campaigns follow the Buenos Aires checkout cutoff, independent of seats", async () => {
+  for (const now of ["2027-01-01T02:59:59.999Z", "2027-01-01T03:00:00.000Z"]) {
+    const offer = resolveFounderOffer(Date.parse(now));
+    const launch = now.includes("02:59");
+    const label = launch ? "US$ 79 hasta el 31/12/2026" : "US$ 129";
+    assert.equal(founderEmailCopy(offer).priceLabel, label);
+    for (const html of [
+      await render(createElement(FounderBatchEmail, { offer, unsubscribeUrl })),
+      await render(createElement(FounderMail1Email, { offer, unsubscribeUrl, name: "" })),
+    ]) {
+      assert.doesNotMatch(html, /quedan|cupos|lugar|badge/i);
+      assert.ok(html.includes(label));
+      if (launch) assert.ok(html.includes("Desde el 01/01/2027, US$ 129."));
+      else assert.doesNotMatch(html, /US\$ 79|31\/12\/2026/);
+    }
+  }
+});
+
 test("Founder letter can still be personalized after rendering", async () => {
   const template = await render(
     createElement(FounderMail1Email, {
-      remaining: 5,
+      offer: resolveFounderOffer(Date.parse("2026-12-15T12:00:00Z")),
       name: FOUNDER_MAIL1_NAME_MARKER,
       unsubscribeUrl: FOUNDER_MAIL1_UNSUB_MARKER,
     }),

@@ -3,8 +3,8 @@ import { EmailButton, muted, panel } from "./EmailParts";
 import { BRAND } from "@/lib/brand";
 import { SITE_URL } from "@/lib/site-url";
 import { emailPostalAddress, senderIdentityLine } from "@/lib/email-from";
-
-export const FOUNDER_MAIL1_SUBJECT = "Nominados a PremiosTech.la · Founder USD 79";
+import type { FounderOffer } from "@/lib/founder-offer";
+import { founderEmailCopy } from "@/lib/founder-email";
 
 export const FOUNDER_MAIL1_CTA =
   "https://huevsite.io/precios?utm_source=email&utm_medium=email&utm_campaign=founder&utm_content=mail1";
@@ -13,13 +13,12 @@ export const FOUNDER_MAIL1_CTA =
 export const FOUNDER_MAIL1_NAME_MARKER = "%%HUEVSITE_NAME%%";
 export const FOUNDER_MAIL1_UNSUB_MARKER = "%%HUEVSITE_UNSUB%%";
 
-export function founderMail1PreviewText(remaining: number): string {
-  return `Quedamos nominados. Founder: USD 79 una vez, Pro para siempre. Quedan ${remaining}.`;
+export function founderMail1PreviewText(offer: FounderOffer): string {
+  return `Quedamos nominados. Founder: ${founderEmailCopy(offer).detail}`;
 }
 
 interface FounderMail1EmailProps {
-  /** Live seats still open. The route refuses to send when this is 0. */
-  remaining: number;
+  offer: FounderOffer;
   /** Display name, or FOUNDER_MAIL1_NAME_MARKER when the route personalizes later. */
   name: string;
   /** buildUnsubscribeUrl(userId), or FOUNDER_MAIL1_UNSUB_MARKER. */
@@ -52,7 +51,7 @@ const bodyText: React.CSSProperties = {
 // being dropped) and plus two Founder-only lines. Lime is only the // founder
 // label and the CTA. No gradient, no glow, no Founder badge. Background is
 // the brand black.
-export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({ remaining, name, unsubscribeUrl }) => (
+export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({ offer, name, unsubscribeUrl }) => (
   <div
     style={{
       backgroundColor: BRAND.color.bg,
@@ -63,7 +62,7 @@ export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({ remaining,
     }}
   >
     <div style={{ display: "none", maxHeight: 0, overflow: "hidden", opacity: 0 }}>
-      {founderMail1PreviewText(remaining)}
+      {founderMail1PreviewText(offer)}
     </div>
 
     <div style={{ maxWidth: "560px", margin: "0 auto" }}>
@@ -139,11 +138,9 @@ export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({ remaining,
         ))}
       </div>
 
-      <p style={bodyText}>Pro sale USD 9 por mes. Founder sale USD 79 una vez: en el mes 9 ya está pago.</p>
+      <p style={bodyText}>Founder sale {founderEmailCopy(offer).detail}</p>
 
-      <p style={bodyText}>{`Son 20 lugares a USD 79, después USD 129. Hoy quedan ${remaining}.`}</p>
-
-      <EmailButton href={FOUNDER_MAIL1_CTA}>Quiero mi lugar Founder</EmailButton>
+      <EmailButton href={FOUNDER_MAIL1_CTA}>Quiero ser Founder</EmailButton>
 
       <p style={bodyText}>
         huevsite es open source y lo banco yo. Cada Founder paga servidores y tiempo para seguir shippeando.

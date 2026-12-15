@@ -1,50 +1,37 @@
 import * as React from "react";
 import { EmailLayout } from "./EmailLayout";
 import { EmailButton, EmailHero, label, panel } from "./EmailParts";
+import type { FounderOffer } from "@/lib/founder-offer";
+import { founderEmailCopy } from "@/lib/founder-email";
 
 interface FounderBatchEmailProps {
-  /** Live remaining seats (cap - lifetime buyers), computed at send time. */
-  remaining: number;
-  cap: number;
-  nextPrice: string;
+  offer: FounderOffer;
   unsubscribeUrl: string;
 }
 
 const SITE = "https://huevsite.io";
 const UTM = "utm_source=email&utm_medium=email&utm_campaign=founder-batch";
 
-// One-time Founder batch announcement: $79 lifetime, capped seats, price moves
-// to nextPrice when they run out. Send via /api/admin/send-founder-batch —
-// `remaining` is based on paid, non-refunded Founder orders.
-export const FounderBatchEmail: React.FC<FounderBatchEmailProps> = ({
-  remaining,
-  cap,
-  nextPrice,
-  unsubscribeUrl,
-}) => (
-  <EmailLayout
-    category="Founder"
-    previewText={`Quedan ${remaining} lugares Founder a $79. Después pasa a ${nextPrice}.`}
-    unsubscribeUrl={unsubscribeUrl}
-  >
-    <EmailHero eyebrow="Pago único" art="city">
-      Pro para siempre por $79
-    </EmailHero>
-    <p>
-      Soy Tomás. huevsite es open source y lo banco yo: cada Founder financia que la red siga gratis para
-      todos los builders que se suman.
-    </p>
-    <div style={panel}>
-      <div style={label}>
-        {remaining === 1 ? "Queda 1 lugar" : `Quedan ${remaining} lugares`} de {cap}
-      </div>
+export function FounderBatchEmail({ offer, unsubscribeUrl }: FounderBatchEmailProps) {
+  const { current, detail } = founderEmailCopy(offer);
+  return (
+    <EmailLayout category="Founder" previewText={`Pro para siempre. ${detail}`} unsubscribeUrl={unsubscribeUrl}>
+      <EmailHero eyebrow="Pago único" art="city">
+        Pro para siempre por {current}
+      </EmailHero>
       <p>
-        Todo lo de Pro, de por vida: dominio propio, Insights, 22 bloques, sub-sitios y prioridad en el feed,
-        el showcase y el ranking.
+        Soy Tomás. huevsite es open source y lo banco yo: cada Founder financia que la red siga gratis para
+        todos los builders que se suman.
       </p>
-      <strong>$79 una sola vez.</strong> Sin mensualidad. Cuando se llenen los {cap} lugares, el precio pasa a{" "}
-      {nextPrice}.
-    </div>
-    <EmailButton href={`${SITE}/precios?${UTM}`}>Quiero mi lugar Founder</EmailButton>
-  </EmailLayout>
-);
+      <div style={panel}>
+        <div style={label}>Qué incluye Founder</div>
+        <p>
+          Todo lo de Pro, de por vida: dominio propio, Insights, 22 bloques y prioridad en el feed,
+          el showcase y el ranking.
+        </p>
+        <strong>{detail}</strong>
+      </div>
+      <EmailButton href={`${SITE}/precios?${UTM}`}>Quiero ser Founder</EmailButton>
+    </EmailLayout>
+  );
+}

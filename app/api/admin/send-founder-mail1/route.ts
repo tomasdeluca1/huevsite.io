@@ -5,7 +5,6 @@ import React from "react";
 import {
   FounderMail1Email,
   FOUNDER_MAIL1_NAME_MARKER,
-  FOUNDER_MAIL1_SUBJECT,
   FOUNDER_MAIL1_UNSUB_MARKER,
   fillFounderMail1Html,
   founderMail1PreviewText,
@@ -22,7 +21,8 @@ import {
   type FounderMail1Profile,
   type FounderMail1SkipReason,
 } from "@/lib/founder-mail1-audience";
-import { getFounderSeats } from "@/lib/founder-seats";
+import { resolveFounderOffer } from "@/lib/founder-offer";
+import { founderEmailCopy } from "@/lib/founder-email";
 import { listAllAuthUsers } from "@/lib/list-auth-users";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
@@ -45,12 +45,10 @@ function getResend(): Resend | null {
  * GET /api/admin/send-founder-mail1 — Mail 1 · Lanzamiento.
  * Manual only. There is no cron.
  *  - secret=<ADMIN_SECRET>   required
- *  - preview=1                render + recipient count + live seats, send nothing
+ *  - preview=1                render + recipient count + current price, send nothing
  *  - test_email=<addr>        send only to this address; does not set the sent flag
  *  - force=1                  retry a full send after the sent flag is set
  *  - start_page=N             catch-up: skip the first N-1 pages of 50 auth users
- * Refuses when getFounderSeats() cannot count, or when remaining is 0
- * (the price is USD 129 then, and this copy would be wrong).
  */
 export async function GET(request: NextRequest) {
   try {
@@ -65,23 +63,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const seats = await getFounderSeats();
-    if (seats.remaining < 0) {
-      return NextResponse.json(
-        { error: "Could not compute live founder seats — refusing to send a scarcity claim blind." },
-        { status: 500 }
-      );
-    }
-    if (seats.remaining === 0) {
-      return NextResponse.json(
-        { error: "0 seats remaining — Founder is USD 129 now, so this copy would be wrong. Refusing to send." },
-        { status: 400 }
-      );
+    const offer = resolveFounderOffer();
+    if (!preview && !offer.available) {
+      return NextResponse.json({ error: "Founder checkout unavailable. Refusing to send." }, { status: 503 });
     }
 
     const htmlTemplate = await render(
       React.createElement(FounderMail1Email, {
-        remaining: seats.remaining,
+        offer,
         name: FOUNDER_MAIL1_NAME_MARKER,
         unsubscribeUrl: FOUNDER_MAIL1_UNSUB_MARKER,
       })
@@ -93,7 +82,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const subject = FOUNDER_MAIL1_SUBJECT;
+    const subject = `Nominados a PremiosTech.la · Founder ${founderEmailCopy(offer).priceLabel}`;
     const from = emailFrom();
 
     if (preview) {
@@ -112,11 +101,11 @@ export async function GET(request: NextRequest) {
         preview: true,
         sends: false,
         startPage,
-        seats,
+        offer,
         subject,
         from,
         replyTo: emailReplyTo(),
-        previewText: founderMail1PreviewText(seats.remaining),
+        previewText: founderMail1PreviewText(offer),
         authUsers: audience.authUsers.length,
         eligibleRecipients: audience.eligible.length,
         excluded: audience.excluded,
@@ -160,7 +149,7 @@ export async function GET(request: NextRequest) {
         success: true,
         test: true,
         sentTo: testEmail,
-        seats,
+        offer,
         flagSet: false,
       });
     }
@@ -228,7 +217,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       emailsSent,
-      seats,
+      offer,
       startPage,
       eligibleRecipients: audience.eligible.length,
       errors,

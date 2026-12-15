@@ -231,7 +231,7 @@ function subscriptionGrantsPro(status: string, endsAt: string | null | undefined
     (status === "cancelled" && !!endsAt && Date.parse(endsAt) > Date.now());
 }
 
-export async function findAlternateProSubscription(
+export async function findPreferredProSubscription(
   customerId: string,
   subscriptionId: string,
   testMode: boolean,
@@ -242,6 +242,7 @@ export async function findAlternateProSubscription(
   const origin = "https://api.lemonsqueezy.com";
   const pathname = `/v1/customers/${customerId}/subscriptions`;
   let next: string | null = `${origin}${pathname}?page[size]=100`;
+  let alternateId: string | null = null;
   const pages = new Set<string>();
   const signal = AbortSignal.timeout(5_000);
   while (next) {
@@ -262,15 +263,16 @@ export async function findAlternateProSubscription(
       links?: { next?: string | null };
     } = await res.json();
     for (const { id, attributes: attrs } of page.data) {
-      if (id !== subscriptionId && /^\d+$/.test(id) &&
+      if (/^\d+$/.test(id) &&
           String(attrs.customer_id) === customerId && attrs.test_mode === testMode &&
           subscriptionGrantsPro(attrs.status, attrs.ends_at, true)) {
-        return id;
+        if (id === subscriptionId) return id;
+        alternateId ??= id;
       }
     }
     next = page.links?.next ?? null;
   }
-  return null;
+  return alternateId;
 }
 
 // true = subscription grants Pro, false = none, null = could not verify (retry).

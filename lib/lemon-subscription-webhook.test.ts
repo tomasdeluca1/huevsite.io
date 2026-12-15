@@ -130,7 +130,7 @@ for (const [event, status, alternateStatus] of [
   test(`a linked subscription ending via ${event} relinks to a legacy ${alternateStatus} subscription`, async (t) => {
     const { send, profile, setAlternates } = await mockWebhook(t);
     setAlternates([
-      { id: "42", attributes: { customer_id: 123, test_mode: false, status: "active" } },
+      { id: "42", attributes: { customer_id: 123, test_mode: false, status } },
       { id: "99", attributes: { customer_id: 456, test_mode: false, status: "active" } },
       { id: "77", attributes: { customer_id: 123, test_mode: true, status: "active" } },
       { id: "12", attributes: { customer_id: 123, test_mode: false, status: alternateStatus, variant_id: 5 } },
@@ -161,6 +161,22 @@ test("an inactive update for another subscription cannot overwrite the current l
   await send("subscription_updated", { status: "expired" }, "12");
   assert.deepEqual(profile, before);
   assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("a retried unpaid event keeps a linked subscription that has recovered in Lemon", async (t) => {
+  const { send, profile, setAlternates } = await mockWebhook(t);
+  const before = { ...profile };
+  const recovered = { id: "42", attributes: { customer_id: 123, test_mode: false, status: "active" } };
+  setAlternates([recovered]);
+  await send("subscription_updated", { status: "unpaid" });
+  assert.deepEqual(profile, before);
+
+  setAlternates([
+    { id: "12", attributes: { customer_id: 123, test_mode: false, status: "active" } },
+    recovered,
+  ]);
+  await send("subscription_updated", { status: "unpaid" });
+  assert.deepEqual(profile, before);
 });
 
 test("a failed Lemon subscription lookup leaves access unchanged for a retry", async (t) => {

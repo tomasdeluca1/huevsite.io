@@ -9,7 +9,7 @@ import { scoreService } from "@/lib/score-service";
 import { handleSponsorOrder } from "@/lib/sponsor-bookings";
 import {
   confirmedFunnelPurchase,
-  findAlternateProSubscription,
+  findPreferredProSubscription,
   founderRefundAlreadyRecorded,
   hasActiveProSubscription,
   isFounderVariant,
@@ -130,13 +130,13 @@ export async function POST(req: NextRequest) {
          if (linked.error) throw linked.error;
          if (linked.data.length) {
             const attrs = payload.data.attributes;
-            const alternateId = await findAlternateProSubscription(
+            const preferredId = await findPreferredProSubscription(
                String(attrs.customer_id), subscriptionId, (attrs.test_mode ?? payload.meta.test_mode) === true,
             );
             const { data: updated, error } = await supabase
                .from("profiles")
-               .update(alternateId
-                  ? { subscription_tier: "pro", lemon_squeezy_subscription_id: alternateId }
+               .update(preferredId
+                  ? { subscription_tier: "pro", lemon_squeezy_subscription_id: preferredId }
                   : freeSubscription)
                .eq("lemon_squeezy_subscription_id", subscriptionId)
                .eq("is_lifetime", false)

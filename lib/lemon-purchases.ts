@@ -225,6 +225,12 @@ export async function founderRefundAlreadyRecorded(
   }
 }
 
+function subscriptionGrantsPro(status: string, endsAt: string | null | undefined, includePastDue: boolean): boolean {
+  return status === "active" || status === "on_trial" ||
+    (includePastDue && status === "past_due") ||
+    (status === "cancelled" && !!endsAt && Date.parse(endsAt) > Date.now());
+}
+
 export async function findAlternateProSubscription(
   customerId: string,
   subscriptionId: string,
@@ -252,13 +258,13 @@ export async function findAlternateProSubscription(
     });
     if (!res.ok) throw new Error(`Lemon customer subscription lookup failed (HTTP ${res.status}).`);
     const page: {
-      data: { id: string; attributes: { customer_id: number; status: string; test_mode: boolean } }[];
+      data: { id: string; attributes: { customer_id: number; status: string; test_mode: boolean; ends_at?: string | null } }[];
       links?: { next?: string | null };
     } = await res.json();
     for (const { id, attributes: attrs } of page.data) {
       if (id !== subscriptionId && /^\d+$/.test(id) &&
           String(attrs.customer_id) === customerId && attrs.test_mode === testMode &&
-          (attrs.status === "active" || attrs.status === "on_trial" || attrs.status === "past_due")) {
+          subscriptionGrantsPro(attrs.status, attrs.ends_at, true)) {
         return id;
       }
     }
@@ -298,9 +304,7 @@ export async function hasActiveProSubscription(
     const json = await res.json();
     const { status, ends_at } = json?.data?.attributes ?? {};
     if (typeof status !== "string") return null;
-    return status === "active" || status === "on_trial" ||
-      (includePastDue && status === "past_due") ||
-      (status === "cancelled" && Date.parse(ends_at) > Date.now());
+    return subscriptionGrantsPro(status, ends_at, includePastDue);
   } catch (e) {
     console.error("[lemon] subscription lookup failed:", e);
     return null;

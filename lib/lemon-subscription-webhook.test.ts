@@ -143,6 +143,18 @@ for (const [event, status, alternateStatus] of [
   });
 }
 
+test("expiry relinks to a cancelled subscription only while its paid period remains", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-03-27T19:30:00Z") });
+  const { send, profile, setAlternates } = await mockWebhook(t);
+  setAlternates([
+    { id: "13", attributes: { customer_id: 123, test_mode: false, status: "cancelled", ends_at: "2026-03-27T19:30:00Z" } },
+    { id: "12", attributes: { customer_id: 123, test_mode: false, status: "cancelled", ends_at: "2026-04-03T19:30:00Z" } },
+  ]);
+  await send("subscription_expired", { status: "expired" });
+  assert.equal(profile.lemon_squeezy_subscription_id, "12");
+  assert.equal(hasProAccess(profile), true);
+});
+
 test("an inactive update for another subscription cannot overwrite the current link", async (t) => {
   const { send, profile, fetchMock } = await mockWebhook(t);
   const before = { ...profile };

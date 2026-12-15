@@ -1,5 +1,5 @@
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
-import { deleteUnpaidSponsorLogos } from "@/lib/sponsor-logo-storage";
+import { deleteCancelledSponsorLogos } from "@/lib/sponsor-logo-storage";
 import { vercelService } from "@/lib/vercel-service";
 
 export function getAdminClient() {
@@ -75,7 +75,7 @@ export async function deleteAccountByUserId(adminClient: SupabaseClient, userId:
     await vercelService.removeDomain(profile.custom_domain);
   }
 
-  await deleteUnpaidSponsorLogos(adminClient, userId);
+  await deleteCancelledSponsorLogos(adminClient, userId);
   await deleteUserAssets(adminClient, userId);
 
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);

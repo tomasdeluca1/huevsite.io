@@ -47,7 +47,7 @@ async function checkout(t: TestContext, logo: string | File, options: {
       logoUrl = row.logo_url;
       return Response.json({ id: bookingId });
     }
-    if (url.pathname.startsWith("/storage/v1/object/assets/sponsor/")) {
+    if (url.pathname.startsWith(`/storage/v1/object/assets/sponsor/${user.id}/`)) {
       assert.equal(logoUrl, hosted + url.pathname.split("/assets/")[1]);
       assert.equal(new Headers(init.headers).get("content-type"), "image/png");
       assert.equal((await sharp(init.body as Buffer).metadata()).width, 512);
@@ -115,10 +115,10 @@ test("a signed-in buyer reserves a week, stores a validated PNG, then gets check
   const { response, calls, logoUrl } = await checkout(t, fileOf(await png()));
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { url: "https://example.test/checkout" });
-  assert.match(logoUrl, /\/assets\/sponsor\/[0-9a-f-]+\.png$/);
-  assert.deepEqual(calls.map((call) => call.replace(/sponsor\/[0-9a-f-]+\.png$/, "sponsor/logo.png")), [
+  assert.match(logoUrl, new RegExp(`/assets/sponsor/${user.id}/[0-9a-f-]+\\.png$`));
+  assert.deepEqual(calls.map((call) => call.replace(/[0-9a-f-]+\.png$/, "logo.png")), [
     "GET /auth/v1/user", "POST /rest/v1/sponsor_bookings",
-    "POST /storage/v1/object/assets/sponsor/logo.png", "POST /v1/checkouts",
+    `POST /storage/v1/object/assets/sponsor/${user.id}/logo.png`, "POST /v1/checkouts",
   ]);
 });
 

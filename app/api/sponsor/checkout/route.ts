@@ -6,6 +6,7 @@ import { bookableSponsorWeek, parseSponsor, SPONSOR_CHECKOUT_MINUTES } from "@/l
 import { reserveSponsor } from "@/lib/sponsor-bookings";
 import { createSponsorCheckout, sponsorCheckoutConfig } from "@/lib/sponsor-checkout";
 import { prepareSponsorLogo } from "@/lib/sponsor-logo";
+import { sponsorLogoFolder } from "@/lib/sponsor-logo-storage";
 
 export async function POST(req: NextRequest) {
   const config = sponsorCheckoutConfig();
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
       const png = !fields.logo_url && file instanceof File ? await prepareSponsorLogo(file) : null;
       if (!png) return NextResponse.json({ error: "invalid_logo" }, { status: 400 });
       if (png === "logo_too_large") return NextResponse.json({ error: png }, { status: 400 });
-      const path = `sponsor/${randomUUID()}.png`;
+      const path = `${sponsorLogoFolder(user.id)}/${randomUUID()}.png`;
       upload = { path, png };
       fields.logo_url = db.storage.from("assets").getPublicUrl(path).data.publicUrl;
     }

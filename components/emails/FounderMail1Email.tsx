@@ -1,4 +1,5 @@
 import * as React from "react";
+import { EmailButton, muted, panel } from "./EmailParts";
 import { BRAND } from "@/lib/brand";
 import { SITE_URL } from "@/lib/site-url";
 import { emailPostalAddress, senderIdentityLine } from "@/lib/email-from";
@@ -51,16 +52,13 @@ const bodyText: React.CSSProperties = {
 // being dropped) and plus two Founder-only lines. Lime is only the // founder
 // label and the CTA. No gradient, no glow, no Founder badge. Background is
 // the brand black.
-export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({
-  remaining,
-  name,
-  unsubscribeUrl,
-}) => (
+export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({ remaining, name, unsubscribeUrl }) => (
   <div
     style={{
       backgroundColor: BRAND.color.bg,
       margin: 0,
-      padding: "28px 16px 40px",
+      padding: "28px 20px 40px",
+      overflowWrap: "anywhere",
       fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     }}
   >
@@ -73,9 +71,9 @@ export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({
       <img
         src={`${SITE_URL}/logo-huevsite.png`}
         alt="huevsite.io"
-        width={164}
-        height={40}
-        style={{ display: "block", width: "164px", height: "auto", border: 0, margin: "0 0 28px" }}
+        width={140}
+        height={34}
+        style={{ display: "block", width: "140px", height: "auto", border: 0, margin: "0 0 28px" }}
       />
 
       <div
@@ -85,6 +83,8 @@ export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({
           letterSpacing: "0.04em",
           color: BRAND.color.accent,
           margin: "0 0 20px",
+          borderTop: "1px solid " + BRAND.color.borderBright,
+          paddingTop: 20,
         }}
       >
         // founder
@@ -95,9 +95,9 @@ export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({
       <p style={bodyText}>Soy Tomás. Te escribo por dos cosas.</p>
 
       <p style={bodyText}>
-        La primera: huevsite.io quedó nominado a los PremiosTech.la en la categoría Comunidad. Eso no
-        es mérito de un producto, es de los más de 300 builders que armaron su perfil y shippean en
-        público. Gracias.
+        La primera: huevsite.io quedó nominado a los PremiosTech.la en la categoría Comunidad. Eso no es
+        mérito de un producto, es de los más de 300 builders que armaron su perfil y shippean en público.
+        Gracias.
       </p>
 
       <a
@@ -126,13 +126,12 @@ export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({
       </a>
 
       <p style={bodyText}>
-        La segunda: quiero que esta red siga gratis para todos los que se suman. Por eso hay un plan
-        Founder.
+        La segunda: quiero que esta red siga gratis para todos los que se suman. Por eso hay un plan Founder.
       </p>
 
       <p style={bodyText}>Founder es todo lo de Pro, para siempre, pagando una sola vez:</p>
 
-      <div style={{ margin: "0 0 16px" }}>
+      <div style={{ ...panel, backgroundColor: BRAND.color.surface }}>
         {FEATURES.map((line) => (
           <div key={line} style={{ ...bodyText, margin: "0 0 6px" }}>
             · {line}
@@ -140,57 +139,31 @@ export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({
         ))}
       </div>
 
-      <p style={bodyText}>
-        Pro sale USD 9 por mes. Founder sale USD 79 una vez: en el mes 9 ya está pago.
-      </p>
+      <p style={bodyText}>Pro sale USD 9 por mes. Founder sale USD 79 una vez: en el mes 9 ya está pago.</p>
+
+      <p style={bodyText}>{`Son 20 lugares a USD 79, después USD 129. Hoy quedan ${remaining}.`}</p>
+
+      <EmailButton href={FOUNDER_MAIL1_CTA}>Quiero mi lugar Founder</EmailButton>
 
       <p style={bodyText}>
-        {`Son 20 lugares a USD 79, después USD 129. Hoy quedan ${remaining}.`}
-      </p>
-
-      <div style={{ margin: "8px 0 24px" }}>
-        <a
-          href={FOUNDER_MAIL1_CTA}
-          style={{
-            backgroundColor: BRAND.color.accent,
-            color: "#000000",
-            padding: "16px 28px",
-            borderRadius: "12px",
-            fontWeight: 700,
-            textDecoration: "none",
-            display: "inline-block",
-            fontSize: "16px",
-            lineHeight: 1.2,
-          }}
-        >
-          Quiero mi lugar Founder
-        </a>
-      </div>
-
-      <p style={bodyText}>
-        huevsite es open source y lo banco yo. Cada Founder paga servidores y tiempo para seguir
-        shippeando.
+        huevsite es open source y lo banco yo. Cada Founder paga servidores y tiempo para seguir shippeando.
       </p>
 
       <p style={{ ...bodyText, margin: "0 0 4px" }}>Tomás</p>
       <p style={{ ...bodyText, margin: "0 0 28px" }}>Mostrá lo que shippeás. Que te encuentren.</p>
 
       <div style={{ borderTop: `1px solid ${BRAND.color.border}`, paddingTop: "20px" }}>
-        <p style={bodyText}>Recibís este mail porque tenés una cuenta en huevsite.io.</p>
-        <p style={{ ...bodyText, margin: 0 }}>
-          Si no querés recibir más mails como este, date de baja acá:{" "}
-          <a
-            href={unsubscribeUrl}
-            style={{ color: BRAND.color.text, fontSize: "16px", textDecoration: "underline", wordBreak: "break-all" }}
-          >
-            {unsubscribeUrl}
+        <p style={{ margin: 0, color: muted, fontSize: 13, lineHeight: 1.6 }}>
+          Recibís este mail porque tenés una cuenta en huevsite.io.{" "}
+          <a href={unsubscribeUrl} style={{ color: BRAND.color.text, textDecoration: "underline" }}>
+            Darme de baja de estos avisos
           </a>
         </p>
-        <p style={{ ...bodyText, margin: "16px 0 0", fontSize: "13px", color: BRAND.color.textMuted }}>
+        <p style={{ ...bodyText, margin: "16px 0 0", fontSize: "13px", color: muted }}>
           {senderIdentityLine()}
         </p>
         {emailPostalAddress() ? (
-          <p style={{ ...bodyText, margin: "4px 0 0", fontSize: "13px", color: BRAND.color.textMuted }}>
+          <p style={{ ...bodyText, margin: "4px 0 0", fontSize: "13px", color: muted }}>
             {emailPostalAddress()}
           </p>
         ) : null}
@@ -200,18 +173,11 @@ export const FounderMail1Email: React.FC<FounderMail1EmailProps> = ({
 );
 
 export function escapeMail1Html(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 /** Swap the two markers for this recipient. Refuses to return a half-filled body. */
-export function fillFounderMail1Html(
-  html: string,
-  opts: { name: string; unsubscribeUrl: string }
-): string {
+export function fillFounderMail1Html(html: string, opts: { name: string; unsubscribeUrl: string }): string {
   const name = opts.name.trim();
   const greeting = name ? `Hola ${escapeMail1Html(name)},` : "Hola,";
   const needle = `Hola ${FOUNDER_MAIL1_NAME_MARKER},`;

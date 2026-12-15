@@ -1,75 +1,127 @@
-import * as React from 'react';
-import { SITE_URL } from '@/lib/site-url';
-import { BRAND } from '@/lib/brand';
-import { CommercialEmailFooter } from './CommercialEmailFooter';
+import * as React from "react";
+import { SITE_URL } from "@/lib/site-url";
+import { BRAND } from "@/lib/brand";
+import { CommercialEmailFooter } from "./CommercialEmailFooter";
+import { label, muted } from "./EmailParts";
 
 interface EmailLayoutProps {
   children: React.ReactNode;
+  category: string;
   previewText?: string;
-  /** Marketing, digest and blast mail. Adds identity, postal address and unsubscribe. */
+  /** Only commercial mail receives an unsubscribe URL. */
   unsubscribeUrl?: string;
 }
 
-// Shared shell for every transactional/marketing email. Dark branded card on a
-// black page, lime accent bar, real lowercase wordmark, comfortable body padding
-// and a richer footer. Inline styles + simple divs for email-client safety.
-export const EmailLayout: React.FC<EmailLayoutProps> = ({ children, previewText, unsubscribeUrl }) => (
-  <div
-    style={{
-      backgroundColor: BRAND.color.bg,
-      margin: 0,
-      padding: '28px 12px',
-      fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    }}
-  >
-    {previewText && (
-      <div style={{ display: 'none', maxHeight: 0, overflow: 'hidden', opacity: 0 }}>{previewText}</div>
-    )}
+const { color } = BRAND;
+const mobile = `
+  @media only screen and (max-width: 540px) {
+    .page { padding: 0 !important; }
+    .content { padding: 22px 20px !important; }
+    .headline { font-size: 28px !important; letter-spacing: -1px !important; }
+    .art { width: 28% !important; }
+    .logo { width: 114px !important; }
+    .action { display: block !important; }
+  }
+`;
 
-    <div
-      style={{
-        maxWidth: '600px',
-        margin: '0 auto',
-        backgroundColor: BRAND.color.surface,
-        border: `1px solid ${BRAND.color.border}`,
-        borderRadius: '20px',
-        overflow: 'hidden',
-      }}
-    >
-      {/* accent bar */}
-      <div style={{ height: '4px', background: 'linear-gradient(90deg, #C8FF00, #a3e635 55%, #65a30d)' }} />
-
-      {/* header: el logo va como <img> con URL absoluta (un mail no resuelve rutas
-          relativas) y con alt, que es lo que se lee si el cliente bloquea imágenes. */}
-      <div style={{ padding: '28px 32px 4px', textAlign: 'center' }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={`${SITE_URL}/logo-huevsite.png`}
-          alt="huevsite.io"
-          width={164}
-          height={40}
-          style={{ display: 'inline-block', width: '164px', height: 'auto', border: 0 }}
-        />
-      </div>
-
-      {/* body */}
-      <div style={{ padding: '20px 32px 8px', color: '#e4e4e7', fontSize: '16px', lineHeight: 1.6 }}>
-        {children}
-      </div>
-
-      {/* footer */}
-      <div style={{ marginTop: '20px', padding: '24px 32px', borderTop: '1px solid #1a1a1e', textAlign: 'center' }}>
-        <div style={{ fontSize: '13px', color: '#71717a', marginBottom: '10px', lineHeight: 1.5 }}>
-          La red de builders. Mostrá lo que construís.
-        </div>
-        <a href="https://huevsite.io" style={{ color: '#C8FF00', fontSize: '13px', fontWeight: 700, textDecoration: 'none' }}>
-          huevsite.io
-        </a>
-        <div style={{ fontSize: '11px', color: '#3f3f46', marginTop: '14px' }}>
-          Hecho con 🥚 por el equipo de huevsite
-        </div>
-        {unsubscribeUrl ? <CommercialEmailFooter unsubscribeUrl={unsubscribeUrl} /> : null}
-      </div>
-    </div>
-  </div>
-);
+export function EmailLayout({ category, children, previewText, unsubscribeUrl }: EmailLayoutProps) {
+  return (
+    <html lang="es">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="dark" />
+        <style>{mobile}</style>
+      </head>
+      <body style={{ margin: 0, padding: 0, backgroundColor: color.bg }}>
+        {previewText && (
+          <div style={{ display: "none", maxHeight: 0, overflow: "hidden", opacity: 0 }}>{previewText}</div>
+        )}
+        <table
+          role="presentation"
+          width="100%"
+          cellPadding={0}
+          cellSpacing={0}
+          style={{ backgroundColor: color.bg }}
+        >
+          <tbody>
+            <tr>
+              <td className="page" align="center" style={{ padding: "28px 8px" }}>
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellPadding={0}
+                  cellSpacing={0}
+                  style={{
+                    maxWidth: 620,
+                    tableLayout: "fixed",
+                    backgroundColor: color.surface,
+                    border: "1px solid " + color.border,
+                    borderRadius: 18,
+                    textAlign: "left",
+                    fontFamily: "Arial, Helvetica, sans-serif",
+                    color: color.textDim,
+                    fontSize: 16,
+                    lineHeight: 1.6,
+                    overflowWrap: "anywhere",
+                    wordBreak: "break-word",
+                  }}
+                >
+                  <tbody>
+                    <tr>
+                      <td className="content" style={{ padding: "28px 36px" }}>
+                        <table
+                          role="presentation"
+                          width="100%"
+                          cellPadding={0}
+                          cellSpacing={0}
+                          style={{ borderBottom: "1px solid " + color.borderBright }}
+                        >
+                          <tbody>
+                            <tr>
+                              <td style={{ paddingBottom: 22 }}>
+                                <a href="https://huevsite.io" style={{ color: color.textStrong }}>
+                                  <img
+                                    className="logo"
+                                    src={SITE_URL + "/logo-huevsite.png"}
+                                    alt="huevsite.io"
+                                    width={140}
+                                    style={{ display: "block", width: 140, height: "auto", border: 0 }}
+                                  />
+                                </a>
+                              </td>
+                              <td align="right" style={{ ...label, color: muted, padding: "0 0 22px 10px" }}>
+                                {category}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                        {children}
+                        <div
+                          style={{
+                            borderTop: "1px solid " + color.borderBright,
+                            marginTop: 30,
+                            paddingTop: 20,
+                            fontSize: 13,
+                            color: muted,
+                          }}
+                        >
+                          {unsubscribeUrl ? (
+                            <CommercialEmailFooter unsubscribeUrl={unsubscribeUrl} />
+                          ) : (
+                            <a href="https://huevsite.io" style={{ color: muted, textDecoration: "none" }}>
+                              huevsite.io · La red de builders
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </body>
+    </html>
+  );
+}

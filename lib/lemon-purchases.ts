@@ -225,6 +225,48 @@ export async function founderRefundAlreadyRecorded(
   }
 }
 
+export async function findAlternateProSubscription(
+  customerId: string,
+  subscriptionId: string,
+  testMode: boolean,
+): Promise<string | null> {
+  const key = process.env.LEMON_SQUEEZY_API_KEY;
+  if (!key || !/^\d+$/.test(customerId)) throw new Error("Could not verify Lemon customer subscriptions.");
+
+  const origin = "https://api.lemonsqueezy.com";
+  const pathname = `/v1/customers/${customerId}/subscriptions`;
+  let next: string | null = `${origin}${pathname}?page[size]=100`;
+  const pages = new Set<string>();
+  const signal = AbortSignal.timeout(5_000);
+  while (next) {
+    const url = new URL(next, origin);
+    if (url.origin !== origin || url.pathname !== pathname || pages.has(url.href)) {
+      throw new Error("Unexpected Lemon subscription pagination link.");
+    }
+    pages.add(url.href);
+    const res = await fetch(url, {
+      headers: { Accept: "application/vnd.api+json", Authorization: `Bearer ${key}` },
+      cache: "no-store",
+      redirect: "error",
+      signal,
+    });
+    if (!res.ok) throw new Error(`Lemon customer subscription lookup failed (HTTP ${res.status}).`);
+    const page: {
+      data: { id: string; attributes: { customer_id: number; status: string; test_mode: boolean } }[];
+      links?: { next?: string | null };
+    } = await res.json();
+    for (const { id, attributes: attrs } of page.data) {
+      if (id !== subscriptionId && /^\d+$/.test(id) &&
+          String(attrs.customer_id) === customerId && attrs.test_mode === testMode &&
+          (attrs.status === "active" || attrs.status === "on_trial" || attrs.status === "past_due")) {
+        return id;
+      }
+    }
+    next = page.links?.next ?? null;
+  }
+  return null;
+}
+
 // true = subscription grants Pro, false = none, null = could not verify (retry).
 export async function hasActiveProSubscription(
   subscriptionId: string | null | undefined,

@@ -30,22 +30,27 @@ async function mockWebhook(t: TestContext, isLifetime = false) {
     is_lifetime: isLifetime,
   };
   let lemonSubscription: Record<string, unknown> = {};
+  let alternateSubscriptions: { id: string; attributes: Record<string, unknown> }[] = [];
+  let alternateStatus = 200;
   const fetchMock = t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.href === "https://api.lemonsqueezy.com/v1/subscriptions/42") {
       return Response.json({ data: { attributes: lemonSubscription } });
     }
+    if (url.origin === "https://api.lemonsqueezy.com" && url.pathname === "/v1/customers/123/subscriptions") {
+      return Response.json({ data: alternateSubscriptions }, { status: alternateStatus });
+    }
     assert.equal(url.origin, "http://supabase.test");
     switch (url.pathname) {
       case "/rest/v1/profiles": {
+        const matches = Object.entries(profile).every(([key, value]) =>
+          !url.searchParams.has(key) || url.searchParams.get(key) === `eq.${value}`,
+        );
         if (init?.method === "PATCH") {
-          const matches = Object.entries(profile).every(([key, value]) =>
-            !url.searchParams.has(key) || url.searchParams.get(key) === `eq.${value}`,
-          );
           if (matches) Object.assign(profile, JSON.parse(String(init.body)));
           return Response.json(matches ? [{ id: userId }] : []);
         }
-        return Response.json([profile]);
+        return Response.json(matches ? [profile] : []);
       }
       case "/rest/v1/rpc/recompute_builder_score":
         return Response.json(0);
@@ -56,7 +61,7 @@ async function mockWebhook(t: TestContext, isLifetime = false) {
         return assert.fail(`Unexpected request: ${url}`);
     }
   });
-  const send = async (event: string, attributes: Record<string, unknown>, id = "42") => {
+  const send = async (event: string, attributes: Record<string, unknown>, id = "42", expectedStatus = 200) => {
     const body = JSON.stringify({
       meta: { event_name: event, custom_data: { user_id: userId } },
       data: { id, attributes: { customer_id: 123, ...attributes } },
@@ -66,9 +71,14 @@ async function mockWebhook(t: TestContext, isLifetime = false) {
       body,
       headers: { "x-signature": createHmac("sha256", webhookSecret).update(body).digest("hex") },
     }));
-    assert.equal(response.status, 200, await response.text());
+    assert.equal(response.status, expectedStatus, await response.text());
   };
-  return { send, profile, fetchMock, setSubscription: (attrs: Record<string, unknown>) => { lemonSubscription = attrs; } };
+  return {
+    send, profile, fetchMock,
+    setSubscription: (attrs: Record<string, unknown>) => { lemonSubscription = attrs; },
+    setAlternates: (rows: typeof alternateSubscriptions) => { alternateSubscriptions = rows; },
+    setAlternateStatus: (status: number) => { alternateStatus = status; },
+  };
 }
 
 for (const [interval, variant_id] of [["monthly", 10], ["yearly", 20]] as const) {
@@ -110,6 +120,43 @@ test("a delayed failed renewal invoice does not revoke Pro after payment recover
   await send("subscription_updated", { status: "unpaid" });
   assert.equal(profile.subscription_tier, "free");
   assert.equal(profile.pro_since, null);
+});
+
+for (const [event, status, alternateStatus] of [
+  ["subscription_expired", "expired", "active"],
+  ["subscription_updated", "unpaid", "on_trial"],
+  ["subscription_expired", "expired", "past_due"],
+]) {
+  test(`a linked subscription ending via ${event} relinks to a legacy ${alternateStatus} subscription`, async (t) => {
+    const { send, profile, setAlternates } = await mockWebhook(t);
+    setAlternates([
+      { id: "42", attributes: { customer_id: 123, test_mode: false, status: "active" } },
+      { id: "99", attributes: { customer_id: 456, test_mode: false, status: "active" } },
+      { id: "77", attributes: { customer_id: 123, test_mode: true, status: "active" } },
+      { id: "12", attributes: { customer_id: 123, test_mode: false, status: alternateStatus, variant_id: 5 } },
+    ]);
+    const proSince = profile.pro_since;
+    await send(event, { status });
+    assert.equal(profile.lemon_squeezy_subscription_id, "12");
+    assert.equal(profile.subscription_tier, "pro");
+    assert.equal(profile.pro_since, proSince);
+  });
+}
+
+test("an inactive update for another subscription cannot overwrite the current link", async (t) => {
+  const { send, profile, fetchMock } = await mockWebhook(t);
+  const before = { ...profile };
+  await send("subscription_updated", { status: "expired" }, "12");
+  assert.deepEqual(profile, before);
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("a failed Lemon subscription lookup leaves access unchanged for a retry", async (t) => {
+  const { send, profile, setAlternateStatus } = await mockWebhook(t);
+  const before = { ...profile };
+  setAlternateStatus(503);
+  await send("subscription_expired", { status: "expired" }, "42", 500);
+  assert.deepEqual(profile, before);
 });
 
 test("expired subscription updates and events do not revoke Founder access", async (t) => {

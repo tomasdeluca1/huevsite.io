@@ -61,7 +61,8 @@ type HeroVariant = "claim" | "social" | "product";
 /** T1 experiment: identity-challenge H1 (control) vs outcome-focused H1. */
 export type HeroAbVariant = "identity" | "outcome";
 
-export default function LandingPageClient({ spotlightBuilders: heroProfiles, testimonials = [], faqs = [], founderVideoUrl = "", founderQuote = "", activeThisWeek = 0, networkPulse, heroAbVariant = "identity", founderOffer, yearlyAvailable, pricingUser, attribution, communityWall = { total: 0, builders = [] }, winners = [], projectCount = 0 }: LandingPageClientProps) {
+export default function LandingPageClient({ spotlightBuilders, testimonials = [], faqs = [], founderVideoUrl = "", founderQuote = "", activeThisWeek = 0, networkPulse, heroAbVariant = "identity", founderOffer, yearlyAvailable, pricingUser, attribution, communityWall = { total: 0, builders: [] }, winners = [], projectCount = 0 }: LandingPageClientProps) {
+  const heroProfiles = spotlightBuilders;
   const t = useTranslations("landing");
   const tNav = useTranslations("nav");
   const tFooter = useTranslations("footer");

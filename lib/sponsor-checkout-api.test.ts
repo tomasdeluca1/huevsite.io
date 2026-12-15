@@ -7,7 +7,7 @@ import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { POST } from "@/app/api/sponsor/checkout/route";
 import { prepareSponsorLogo } from "@/lib/sponsor-logo";
-import { SPONSOR_LOGO_MAX_MB, sponsorWeeks } from "@/lib/sponsor";
+import { SPONSOR_LOGO_MAX_MB, sponsorLogoExceedsPixelLimit, sponsorWeeks } from "@/lib/sponsor";
 
 const bookingId = "42ce9cae-8dcd-4aa6-9cc8-aa275f1ac5b3";
 const user = { id: "ff75e78b-a540-42cc-b2a3-4549e639fc1a", email: "buyer@example.test", email_confirmed_at: "2026-12-01T00:00:00.000Z" };
@@ -96,6 +96,19 @@ test("logo validation rejects oversized, spoofed and corrupt PNGs", async () => 
   assert.equal(await prepareSponsorLogo(fileOf(Buffer.from("<svg/>"))), null);
   assert.equal(await prepareSponsorLogo(fileOf(bytes.subarray(0, 33))), null);
   assert.equal(await prepareSponsorLogo(fileOf(new Uint8Array(SPONSOR_LOGO_MAX_MB * 1024 * 1024 + 1))), null);
+});
+
+test("a PNG under the byte limit but over the pixel limit is rejected before checkout", async (t) => {
+  const bytes = await sharp({
+    create: { width: 5000, height: 5000, channels: 3, background: "white" },
+  }).png().toBuffer();
+  const file = fileOf(bytes);
+  assert.ok(file.size < SPONSOR_LOGO_MAX_MB * 1024 * 1024);
+  assert.equal(sponsorLogoExceedsPixelLimit(new DataView(await file.slice(0, 24).arrayBuffer())), true);
+  const { response, calls } = await checkout(t, file);
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "logo_too_large" });
+  assert.deepEqual(calls, ["GET /auth/v1/user"]);
 });
 
 test("a signed-in buyer reserves a week, stores a validated PNG, then gets checkout", async (t) => {

@@ -4,6 +4,13 @@ import { safeHref } from "@/lib/safe-url";
 export const SPONSOR_PRICE_USD = 50;
 export const SPONSOR_CHECKOUT_MINUTES = 30;
 export const SPONSOR_LOGO_MAX_MB = 4;
+export const SPONSOR_LOGO_MAX_PIXELS = 4096 * 4096;
+
+export function sponsorLogoExceedsPixelLimit(header: DataView) {
+  // A PNG's first chunk (IHDR) stores width and height as big-endian integers.
+  return header.byteLength >= 24 && header.getUint32(12) === 0x49484452 &&
+    header.getUint32(16) * header.getUint32(20) > SPONSOR_LOGO_MAX_PIXELS;
+}
 
 export interface Sponsor {
   company_name: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { SPONSOR_LOGO_MAX_MB } from "@/lib/sponsor";
+import { SPONSOR_LOGO_MAX_MB, sponsorLogoExceedsPixelLimit } from "@/lib/sponsor";
 
 const checkoutPath = "/api/sponsor/checkout";
 
@@ -11,6 +11,7 @@ const errors: Record<string, string> = {
   unavailable: "La semana ya está reservada o tenés otro pago pendiente. Volvé a cargar la página o escribinos.",
   checkout_failed: "No pudimos abrir el pago. Escribinos antes de volver a intentar.",
   invalid_logo: `Elegí un PNG válido de hasta ${SPONSOR_LOGO_MAX_MB} MB o pegá la URL del logo.`,
+  logo_too_large: "El PNG tiene demasiados píxeles. Reducí sus dimensiones a 4096 × 4096 px o menos y volvé a subirlo.",
   logo_upload_failed: "No pudimos subir el logo. Probá de nuevo o usá una URL.",
 };
 
@@ -33,11 +34,16 @@ export function SponsorForm({ weeks }: { weeks: { value: string; label: string }
     try {
       const form = new FormData(event.currentTarget);
       const file = form.get("logo_file");
-      if (logoSource === "file" &&
-        (!(file instanceof File) || file.type !== "image/png" || file.size === 0 || file.size > SPONSOR_LOGO_MAX_MB * 1024 * 1024)) {
-        setError(errors.invalid_logo);
-        setBusy(false);
-        return;
+      if (logoSource === "file") {
+        const error = !(file instanceof File) || file.type !== "image/png" || file.size === 0 ||
+          file.size > SPONSOR_LOGO_MAX_MB * 1024 * 1024
+          ? "invalid_logo"
+          : sponsorLogoExceedsPixelLimit(new DataView(await file.slice(0, 24).arrayBuffer())) ? "logo_too_large" : "";
+        if (error) {
+          setError(errors[error]);
+          setBusy(false);
+          return;
+        }
       }
       const response = await fetch(checkoutPath, {
         method: "POST",

@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
       const file = fields.logo_file;
       const png = !fields.logo_url && file instanceof File ? await prepareSponsorLogo(file) : null;
       if (!png) return NextResponse.json({ error: "invalid_logo" }, { status: 400 });
+      if (png === "logo_too_large") return NextResponse.json({ error: png }, { status: 400 });
       const path = `sponsor/${randomUUID()}.png`;
       upload = { path, png };
       fields.logo_url = db.storage.from("assets").getPublicUrl(path).data.publicUrl;

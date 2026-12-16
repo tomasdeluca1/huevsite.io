@@ -7,7 +7,7 @@ import { scoreService } from '@/lib/score-service'
 import { vercelService } from '@/lib/vercel-service'
 import { hasProAccess } from '@/lib/pro-access'
 import { rateLimit, getIdentifier } from '@/lib/rate-limit'
-import { subscribeToBeehiiv, unsubscribeFromBeehiiv } from '@/lib/beehiiv'
+import { optOutNewsletter, registerProductUser } from '@/lib/resend-contacts'
 
 const profileUpdateLimiter = rateLimit({ interval: 60_000, uniqueTokenPerInterval: 500 })
 
@@ -321,19 +321,13 @@ export async function PATCH(request: NextRequest) {
       await syncMainHeroAvatar(supabase, user.id, updateData.image || null)
     }
 
-    // Sync the newsletter flag to beehiiv when it flips. Fire-and-forget:
-    // the profile patch must succeed even if beehiiv is unreachable.
+    // El switch de la newsletter del dashboard es el consentimiento: prendido
+    // suma a la newsletter en Resend, apagado la da de baja. No bloquea el patch.
     if (updateData.newsletter_subscribed !== undefined && user.email) {
       if (updateData.newsletter_subscribed) {
-        subscribeToBeehiiv({
-          email: user.email,
-          utmSource: 'huevsite-io',
-          utmCampaign: 'dashboard-opt-in',
-        }).catch((err) => console.error('// beehiiv subscribe (dashboard):', err))
+        void registerProductUser({ email: user.email, product: 'huevsite-io', newsletter: true })
       } else {
-        unsubscribeFromBeehiiv(user.email).catch((err) =>
-          console.error('// beehiiv unsubscribe (dashboard):', err)
-        )
+        void optOutNewsletter(user.email)
       }
     }
 

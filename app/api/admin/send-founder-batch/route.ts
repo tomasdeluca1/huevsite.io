@@ -8,7 +8,8 @@ import { emailFrom, emailReplyTo } from "@/lib/email-from";
 import { marketingUnsubscribe } from "@/lib/email-compliance";
 import { isEmailSuppressed, listSuppressedEmails } from "@/lib/email-suppression";
 import { listAllAuthUsers } from "@/lib/list-auth-users";
-import { getFounderSeats, FOUNDER_NEXT_PRICE } from "@/lib/founder-seats";
+import { resolveFounderOffer } from "@/lib/founder-offer";
+import { founderEmailCopy } from "@/lib/founder-email";
 
 export const dynamic = "force-dynamic";
 // Full-base send: ~240 eligible × (100ms throttle + Resend latency) ≈ 50s+,
@@ -19,13 +20,12 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const UNSUB_MARKER = "__UNSUB_URL__";
 
 /**
- * GET /api/admin/send-founder-batch — one-time Founder scarcity campaign.
+ * GET /api/admin/send-founder-batch — one-time Founder campaign.
  *  - secret=<ADMIN_SECRET>  required
- *  - preview=1              render + count recipients + live seats, send nothing
+ *  - preview=1              render + count recipients + current price, send nothing
  *  - test_email=<addr>      send only to this address
  *  - start_page=N           catch-up support (skip already-sent pages of 50)
- * "Quedan N" uses paid Founder orders at send time. Excludes users who
- * already have lifetime access and unsubscribed users.
+ * Excludes users with lifetime access and unsubscribed users.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -39,24 +39,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const seats = await getFounderSeats();
-    if (seats.remaining < 0) {
-      return NextResponse.json({ error: "Could not compute live founder seats — refusing to send a scarcity claim blind." }, { status: 500 });
-    }
-    if (seats.remaining === 0) {
-      return NextResponse.json({ error: "0 seats remaining — the batch is sold out, nothing to announce." }, { status: 400 });
+    const offer = resolveFounderOffer();
+    if (!preview && !offer.available) {
+      return NextResponse.json({ error: "Founder checkout unavailable. Refusing to send." }, { status: 503 });
     }
 
     const htmlTemplate = await render(
       React.createElement(FounderBatchEmail, {
-        remaining: seats.remaining,
-        cap: seats.cap,
-        nextPrice: FOUNDER_NEXT_PRICE,
+        offer,
         unsubscribeUrl: UNSUB_MARKER,
       })
     );
 
-    const subject = `🥚 Quedan ${seats.remaining} lugares Founder a $79 (después ${FOUNDER_NEXT_PRICE})`;
+    const subject = `Founder: Pro para siempre por ${founderEmailCopy(offer).priceLabel}`;
     const from = emailFrom();
 
     const supabase = createSupabaseClient(
@@ -88,7 +83,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         preview: true,
         startPage,
-        seats,
+        offer,
         authUsers: authUsers.length,
         eligibleRecipients: eligible.length,
         subject,
@@ -99,7 +94,7 @@ export async function GET(request: NextRequest) {
       const mail = marketingUnsubscribe("test");
       const html = htmlTemplate.replaceAll(UNSUB_MARKER, mail.unsubscribeUrl);
       await resend.emails.send({ from, replyTo: emailReplyTo(), to: testEmail, subject, html, headers: mail.headers });
-      return NextResponse.json({ success: true, test: true, sentTo: testEmail, seats });
+      return NextResponse.json({ success: true, test: true, sentTo: testEmail, offer });
     }
 
     const authUsers = await listAllAuthUsers(supabase, startPage);
@@ -119,7 +114,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, emailsSent, seats, errors });
+    return NextResponse.json({ success: true, emailsSent, offer, errors });
   } catch (error: any) {
     console.error("[send-founder-batch] error:", error);
     return NextResponse.json({ error: error?.message || "Algo salió mal." }, { status: 500 });

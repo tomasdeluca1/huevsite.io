@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement } from "react";
+import { render } from "@react-email/render";
+import { MonthlyDigestEmail } from "@/components/emails/MonthlyDigestEmail";
+import { WeeklyDigestEmail } from "@/components/emails/WeeklyDigestEmail";
+import { TrialLifecycleEmail } from "@/components/emails/TrialLifecycleEmail";
+import { FounderBatchEmail } from "@/components/emails/FounderBatchEmail";
+import { resolveFounderOffer } from "./founder-offer";
+import { founderEmailCopy } from "./founder-email";
+import {
+  fillFounderMail1Html,
+  FounderMail1Email,
+  FOUNDER_MAIL1_NAME_MARKER,
+  FOUNDER_MAIL1_UNSUB_MARKER,
+} from "@/components/emails/FounderMail1Email";
+import { FREE_TRIAL_EMAIL_COPY } from "./free-trial-campaign";
+import { senderIdentityLine } from "./email-from";
+
+const unsubscribeUrl = "__UNSUB_URL__";
+
+test("monthly recap keeps one opt-out, partial rankings, and the videos for the selected issue", async () => {
+  const html = await render(
+    createElement(MonthlyDigestEmail, {
+      monthName: "Diciembre 2026",
+      issueMonth: "2026-12",
+      topBuilders: [{ name: "Luz & Sol", username: "luz", avatarUrl: null, score: 129 }],
+      weeklyWinners: [],
+      features: [],
+      stats: { totalBuilders: 1, totalNominations: 2 },
+      unsubscribeUrl,
+    }),
+  );
+  assert.equal(html.split(unsubscribeUrl).length, 2);
+  assert.ok(html.includes(senderIdentityLine()));
+  assert.match(html, /Luz &amp; Sol/);
+  assert.match(html, /129 pts/);
+  assert.doesNotMatch(html, /src=""|display:(flex|grid)|float:right/);
+  assert.match(html, /youtube\.com\/watch\?v=v01qi9_h1hc/);
+  assert.match(html, /youtube\.com\/watch\?v=HIhbzwstPyc/);
+  assert.match(html, /utm_campaign=monthly-digest&amp;utm_content=explore/);
+});
+
+test("weekly recap without a video pick links to the channel and keeps the sponsor and campaign links", async () => {
+  const html = await render(
+    createElement(WeeklyDigestEmail, {
+      weekLabel: "8/1 al 15/1",
+      issueMonth: "2027-01",
+      movers: [],
+      newProjectsCount: 0,
+      featuredProjects: [],
+      news: null,
+      sponsor: {
+        company_name: "Studio & Co",
+        website_url: "https://example.org",
+        logo_url: "https://example.org/logo.png",
+        tagline: "Demo",
+      },
+      unsubscribeUrl,
+    }),
+  );
+  assert.equal(html.split(unsubscribeUrl).length, 2);
+  assert.match(html, /youtube\.com\/@huevsite\/videos/);
+  assert.doesNotMatch(html, /youtube\.com\/watch|Los que más subieron/);
+  assert.match(html, /Studio &amp; Co/);
+  for (const action of ["leaderboard", "testimonio", "pro", "dashboard"]) {
+    assert.ok(html.includes("utm_campaign=weekly-digest&amp;utm_content=" + action));
+  }
+});
+
+test("trial emails render their stage's CTA as text, without newsletter or commercial links", async () => {
+  for (const copy of Object.values(FREE_TRIAL_EMAIL_COPY)) {
+    const html = await render(createElement(TrialLifecycleEmail, { ...copy, previewText: copy.preview }));
+    assert.ok(html.includes(copy.title));
+    assert.ok(html.includes(copy.cta));
+    assert.ok(html.includes(`href="${copy.ctaHref}"`));
+    assert.match(html, /alt="huevsite.io"/);
+    assert.doesNotMatch(html, /Darme de baja|youtube\.com/);
+  }
+});
+
+test("both Founder campaigns follow the Buenos Aires checkout cutoff, independent of seats", async () => {
+  for (const now of ["2027-01-01T02:59:59.999Z", "2027-01-01T03:00:00.000Z"]) {
+    const offer = resolveFounderOffer(Date.parse(now));
+    const launch = now.includes("02:59");
+    const label = launch ? "US$ 79 hasta el 31/12/2026" : "US$ 129";
+    assert.equal(founderEmailCopy(offer).priceLabel, label);
+    for (const html of [
+      await render(createElement(FounderBatchEmail, { offer, unsubscribeUrl })),
+      await render(createElement(FounderMail1Email, { offer, unsubscribeUrl, name: "" })),
+    ]) {
+      assert.doesNotMatch(html, /quedan|cupos|lugar|badge/i);
+      assert.ok(html.includes(label));
+      if (launch) assert.ok(html.includes("Desde el 01/01/2027, US$ 129."));
+      else assert.doesNotMatch(html, /US\$ 79|31\/12\/2026/);
+    }
+  }
+});
+
+test("Founder letter can still be personalized after rendering", async () => {
+  const template = await render(
+    createElement(FounderMail1Email, {
+      offer: resolveFounderOffer(Date.parse("2026-12-15T12:00:00Z")),
+      name: FOUNDER_MAIL1_NAME_MARKER,
+      unsubscribeUrl: FOUNDER_MAIL1_UNSUB_MARKER,
+    }),
+  );
+  const html = fillFounderMail1Html(template, {
+    name: "A & B",
+    unsubscribeUrl: "https://example.org/unsubscribe",
+  });
+  assert.match(html, /Hola A &amp; B,/);
+  assert.match(html, /href="https:\/\/example.org\/unsubscribe"/);
+  assert.doesNotMatch(html, /%%HUEVSITE_/);
+});

@@ -208,6 +208,7 @@ export async function GET(request: NextRequest) {
       const mail = marketingUnsubscribe("test");
       const emailHtml = await render(
         React.createElement(WeeklyDigestEmail, {
+          issueMonth: now.toISOString().slice(0, 7),
           weekLabel,
           movers: movers.map((m) => ({ name: m.name, username: m.username, delta: m.delta })),
           newProjectsCount: newProjectsCount || 0,

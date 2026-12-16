@@ -150,6 +150,7 @@ export async function GET(request: NextRequest) {
         // Generate the HTML once
         const emailHtml = await render(
             React.createElement(MonthlyDigestEmail, {
+                issueMonth: monthStr,
                 monthName: displayMonth,
                 topBuilders,
                 weeklyWinners,

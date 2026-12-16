@@ -225,6 +225,56 @@ export async function founderRefundAlreadyRecorded(
   }
 }
 
+function subscriptionGrantsPro(status: string, endsAt: string | null | undefined, includePastDue: boolean): boolean {
+  return status === "active" || status === "on_trial" ||
+    (includePastDue && status === "past_due") ||
+    (status === "cancelled" && !!endsAt && Date.parse(endsAt) > Date.now());
+}
+
+export async function findPreferredProSubscription(
+  customerId: string,
+  subscriptionId: string,
+  testMode: boolean,
+): Promise<string | null> {
+  const key = process.env.LEMON_SQUEEZY_API_KEY;
+  if (!key || !/^\d+$/.test(customerId)) throw new Error("Could not verify Lemon customer subscriptions.");
+
+  const origin = "https://api.lemonsqueezy.com";
+  const pathname = `/v1/customers/${customerId}/subscriptions`;
+  let next: string | null = `${origin}${pathname}?page[size]=100`;
+  let alternateId: string | null = null;
+  const pages = new Set<string>();
+  const signal = AbortSignal.timeout(5_000);
+  while (next) {
+    const url = new URL(next, origin);
+    if (url.origin !== origin || url.pathname !== pathname || pages.has(url.href)) {
+      throw new Error("Unexpected Lemon subscription pagination link.");
+    }
+    pages.add(url.href);
+    const res = await fetch(url, {
+      headers: { Accept: "application/vnd.api+json", Authorization: `Bearer ${key}` },
+      cache: "no-store",
+      redirect: "error",
+      signal,
+    });
+    if (!res.ok) throw new Error(`Lemon customer subscription lookup failed (HTTP ${res.status}).`);
+    const page: {
+      data: { id: string; attributes: { customer_id: number; status: string; test_mode: boolean; ends_at?: string | null } }[];
+      links?: { next?: string | null };
+    } = await res.json();
+    for (const { id, attributes: attrs } of page.data) {
+      if (/^\d+$/.test(id) &&
+          String(attrs.customer_id) === customerId && attrs.test_mode === testMode &&
+          subscriptionGrantsPro(attrs.status, attrs.ends_at, true)) {
+        if (id === subscriptionId) return id;
+        alternateId ??= id;
+      }
+    }
+    next = page.links?.next ?? null;
+  }
+  return alternateId;
+}
+
 // true = subscription grants Pro, false = none, null = could not verify (retry).
 export async function hasActiveProSubscription(
   subscriptionId: string | null | undefined,
@@ -256,9 +306,7 @@ export async function hasActiveProSubscription(
     const json = await res.json();
     const { status, ends_at } = json?.data?.attributes ?? {};
     if (typeof status !== "string") return null;
-    return status === "active" || status === "on_trial" ||
-      (includePastDue && status === "past_due") ||
-      (status === "cancelled" && Date.parse(ends_at) > Date.now());
+    return subscriptionGrantsPro(status, ends_at, includePastDue);
   } catch (e) {
     console.error("[lemon] subscription lookup failed:", e);
     return null;

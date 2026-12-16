@@ -9,6 +9,7 @@ import { scoreService } from "@/lib/score-service";
 import { handleSponsorOrder } from "@/lib/sponsor-bookings";
 import {
   confirmedFunnelPurchase,
+  findPreferredProSubscription,
   founderRefundAlreadyRecorded,
   hasActiveProSubscription,
   isFounderVariant,
@@ -112,6 +113,42 @@ export async function POST(req: NextRequest) {
          return NextResponse.json({ message: "Webhook processed successfully" }, { status: 200 });
       }
 
+      const isProSubscription = subscriptionStatus === "active" || subscriptionStatus === "on_trial";
+      if (eventName === "subscription_expired" || eventName === "subscription_paused" ||
+          ((eventName === "subscription_updated" || eventName === "subscription_resumed") && !isProSubscription)) {
+         const subscriptionId = payload.data?.id?.toString();
+         if (!subscriptionId) {
+            return NextResponse.json({ error: "Missing subscription id" }, { status: 400 });
+         }
+
+         const linked = await supabase
+            .from("profiles")
+            .select("id")
+            .eq("lemon_squeezy_subscription_id", subscriptionId)
+            .eq("is_lifetime", false)
+            .limit(1);
+         if (linked.error) throw linked.error;
+         if (linked.data.length) {
+            const attrs = payload.data.attributes;
+            const preferredId = await findPreferredProSubscription(
+               String(attrs.customer_id), subscriptionId, (attrs.test_mode ?? payload.meta.test_mode) === true,
+            );
+            const { data: updated, error } = await supabase
+               .from("profiles")
+               .update(preferredId
+                  ? { subscription_tier: "pro", lemon_squeezy_subscription_id: preferredId }
+                  : freeSubscription)
+               .eq("lemon_squeezy_subscription_id", subscriptionId)
+               .eq("is_lifetime", false)
+               .select("id");
+            if (error) throw error;
+            for (const row of updated || []) {
+               await recomputeScoreSafe(row.id);
+            }
+         }
+         return NextResponse.json({ message: "Webhook processed successfully" }, { status: 200 });
+      }
+
       // Handle Subscription Created/Updated
       if (eventName === "subscription_created" || eventName === "subscription_updated") {
          let userId = customData?.user_id;
@@ -151,7 +188,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Missing user_id and subscription not found" }, { status: 400 });
          }
 
-         const isPro = status === "active" || status === "on_trial";
+         const isPro = isProSubscription;
 
          const update = supabase
             .from("profiles")
@@ -257,14 +294,12 @@ export async function POST(req: NextRequest) {
       // Handle Subscription Resumed
       else if (eventName === "subscription_resumed") {
          const subscriptionId = payload.data.id.toString();
-         const status = payload.data.attributes.status;
-         const isPro = status === "active" || status === "on_trial";
 
-         const update = supabase
+         const { data: resumed, error } = await supabase
             .from("profiles")
-            .update(isPro ? { subscription_tier: "pro" } : freeSubscription)
-            .eq("lemon_squeezy_subscription_id", subscriptionId);
-         const { data: resumed, error } = await (isPro ? update : update.eq("is_lifetime", false)).select("id");
+            .update({ subscription_tier: "pro" })
+            .eq("lemon_squeezy_subscription_id", subscriptionId)
+            .select("id");
 
          if (error) {
             console.error("Error resumiendo el perfil en Supabase:", error);
@@ -272,35 +307,6 @@ export async function POST(req: NextRequest) {
          }
 
          for (const row of resumed || []) {
-            await recomputeScoreSafe(row.id);
-         }
-      }
-      // Handle Subscription Expired/Paused
-      else if (
-         eventName === 'subscription_expired' ||
-         eventName === 'subscription_paused'
-      ) {
-         const subscriptionId = payload.data.id;
-         if (subscriptionId == null || subscriptionId === "") {
-            return NextResponse.json({ error: "Missing subscription id" }, { status: 400 });
-         }
-
-         const { data: downgraded, error } = await supabase
-            .from("profiles")
-            .update(freeSubscription)
-            .eq("lemon_squeezy_subscription_id", String(subscriptionId))
-            // Never downgrade a lifetime (Founder) buyer over a stale sub event.
-            .eq("is_lifetime", false)
-            .select("id");
-
-         if (error) {
-            console.error("Error downgradeando el perfil en Supabase:", error);
-            return NextResponse.json({ error: "Database downgrade failed" }, { status: 500 });
-         }
-
-         // Downgraded to free → recompute the builder score so it reflects the
-         // free-tier state (the block cap stays dynamic: 5 + share-unlock bonus).
-         for (const row of downgraded || []) {
             await recomputeScoreSafe(row.id);
          }
       }

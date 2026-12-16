@@ -6,6 +6,7 @@ import {
   ORG_SAME_AS,
   PERSON_ID,
   PERSON_SAME_AS,
+  TOMAS_PROJECTS,
   entityGraphLd,
   homeSoftwareLd,
 } from "./creator";
@@ -65,4 +66,24 @@ test("spanish and english FAQs answer who built it, without an em dash", () => {
   assert.match(AEO_FAQ.es.items[1].a, /huevsite\.com/);
   assert.match(AEO_FAQ.es.items[2].a, /9 USD/);
   assert.match(AEO_FAQ.es.items[3].a, /Linktree/);
+});
+
+test("the creator strip lists every project, in the order of huevsite.com/productos", () => {
+  assert.deepEqual(
+    TOMAS_PROJECTS.map((project) => project.name),
+    ["huevsite.io", "Play Pong", "Creatibro", "Launchy", "Social Reps", "Seoggestion", "Huevsite Studio"],
+  );
+  assert.deepEqual(
+    TOMAS_PROJECTS.filter((project) => project.current).map((project) => project.name),
+    ["huevsite.io"],
+  );
+  for (const project of TOMAS_PROJECTS) {
+    assert.equal(new URL(project.url).protocol, "https:");
+    assert.equal(project.blurb.es.includes(EM_DASH), false);
+    assert.equal(project.blurb.en.includes(EM_DASH), false);
+  }
+  // The shared products keep the same live domain as the schema list.
+  for (const product of HUEVSITE_PRODUCTS) {
+    assert.equal(TOMAS_PROJECTS.find((project) => project.name === product.name)?.url, product.url);
+  }
 });

@@ -12,6 +12,7 @@ export const PLACEMENTS = [
   "founder_nav",
   "founder_bio",
   "project_url",
+  "creator_strip",
 ] as const;
 
 export type CrossPromoPlacement = (typeof PLACEMENTS)[number];
@@ -56,7 +57,12 @@ export const BUILDER_SIBLINGS: readonly SiblingPromo[] = [
 ];
 
 export function crossPromoHref(target: CrossPromoTarget, placement: CrossPromoPlacement): string {
-  const url = new URL(TARGETS[target]);
+  return familyHref(TARGETS[target], placement);
+}
+
+/** Same UTM set as crossPromoHref, for a family URL outside TARGETS. */
+export function familyHref(href: string, placement: CrossPromoPlacement): string {
+  const url = new URL(href);
   url.searchParams.set("utm_source", PRODUCT_SLUG);
   url.searchParams.set("utm_medium", CROSS_PROMO_MEDIUM);
   url.searchParams.set("utm_campaign", CROSS_PROMO_CAMPAIGN);

@@ -9,6 +9,7 @@ import {
   PRODUCT_SLUG,
   TARGETS,
   crossPromoHref,
+  familyHref,
 } from "./cross-promo";
 
 const EM_DASH = "\u2014";
@@ -75,4 +76,13 @@ test("visible promo copy in both locales has no em dash", () => {
   assert.match(es.dashboard.blockEditor.project.seoNudge, /pegaste/);
   assert.equal(es.footer.familySeeAll, "Hay más");
   assert.equal(en.footer.familySeeAll, "There's more");
+});
+
+test("familyHref adds the same UTM set to any family URL", () => {
+  const url = new URL(familyHref("https://launchy.huevsite.com", "creator_strip"));
+  assert.equal(url.origin, "https://launchy.huevsite.com");
+  assert.equal(url.searchParams.get("utm_source"), PRODUCT_SLUG);
+  assert.equal(url.searchParams.get("utm_content"), "creator_strip");
+  assert.equal(Array.from(url.searchParams.keys()).length, 4);
+  assert.equal(familyHref(TARGETS.creatibro, "footer"), crossPromoHref("creatibro", "footer"));
 });

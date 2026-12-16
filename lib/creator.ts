@@ -90,6 +90,84 @@ export const HUEVSITE_PRODUCTS: readonly ProductLink[] = [
   },
 ];
 
+/** Avatar of the public profile, same file the founder card uses. */
+export const TOMAS_AVATAR_URL =
+  "https://sdijcsgsfvwwdehcllsm.supabase.co/storage/v1/object/public/assets/6e919edb-d649-412b-b5f8-0263b60ffa0e/avatars/39wv6adk9l8-1778691295879.webp";
+
+export type CreatorProject = {
+  name: string;
+  url: string;
+  blurb: Record<Locale, string>;
+  /** The visitor is already on it, so it renders without a link. */
+  current?: boolean;
+};
+
+/**
+ * Everything Tomás builds, for the creator strip at the top of the landing.
+ * Same order, domains and copy as his own list on huevsite.com/productos
+ * (checked 2026-12-16). Unlike the footer promo, it includes the consumer
+ * apps: Tomás asked for all of his projects to be visible at a glance.
+ */
+export const TOMAS_PROJECTS: readonly CreatorProject[] = [
+  {
+    name: "huevsite.io",
+    url: SITE_URL,
+    current: true,
+    blurb: {
+      es: "El link in bio del que shippea.",
+      en: "The link in bio for people who ship.",
+    },
+  },
+  {
+    name: "Play Pong",
+    url: "https://playpong.huevsite.com",
+    blurb: {
+      es: "Anotá ping pong y beer pong en una sala con amigos.",
+      en: "Keep score of ping pong and beer pong with friends.",
+    },
+  },
+  {
+    name: "Creatibro",
+    url: "https://creatibro.com",
+    blurb: {
+      es: "Carruseles para tus proyectos, con la voz de cada uno.",
+      en: "Carousels for your projects, in each one's voice.",
+    },
+  },
+  {
+    name: "Launchy",
+    url: "https://launchy.huevsite.com",
+    blurb: {
+      es: "El ayudante para lanzar tu producto en +33 directorios.",
+      en: "The helper that launches your product on 33+ directories.",
+    },
+  },
+  {
+    name: "Social Reps",
+    url: "https://socialreps.app",
+    blurb: {
+      es: "Ganate el scroll. Menos doomscroll, más ejercicio.",
+      en: "Earn your scroll. Less doomscrolling, more exercise.",
+    },
+  },
+  {
+    name: "Seoggestion",
+    url: "https://seoggestion.huevsite.com",
+    blurb: {
+      es: "Llevá tu SEO al 100% con las seoggestions.",
+      en: "Take your SEO to 100% with seoggestions.",
+    },
+  },
+  {
+    name: "Huevsite Studio",
+    url: STUDIO_URL,
+    blurb: {
+      es: "Diseño, desarrollo y SEO técnico para empresas.",
+      en: "Design, development and technical SEO for companies.",
+    },
+  },
+];
+
 const COPY = {
   es: {
     personDescription:

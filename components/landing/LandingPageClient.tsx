@@ -9,6 +9,7 @@ import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { CommunityValue } from "@/components/landing/CommunityValue";
 import { CommunityWallHero } from "@/components/landing/CommunityWallHero";
 import { CommunityProof } from "@/components/landing/CommunityProof";
+import { CreatorStrip } from "@/components/landing/CreatorStrip";
 import type { CommunityWall } from "@/lib/community-wall";
 import { LatamFlags } from "@/components/landing/LatamFlags";
 import { BuilderSpotlightCard } from "@/components/landing/BuilderSpotlightCard";
@@ -430,6 +431,10 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             )}
 
       </CommunityWallHero>
+
+      {/* QUIÉN LO HACE — nombre, apodo y todos sus proyectos apenas bajás del
+          hero: es donde cae la gente que escanea el NFC de Tomás. */}
+      <CreatorStrip />
 
       <CommunityProof
         totalBuilders={communityWall.total}

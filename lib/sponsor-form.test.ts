@@ -11,4 +11,7 @@ test("before hydration the sponsor form cannot submit details in a GET URL", () 
   assert.match(markup, /<form\b[^>]*\bmethod="post"/i);
   assert.match(markup, /<form\b[^>]*\baction="\/api\/sponsor\/checkout"/);
   assert.match(markup, /<button\b[^>]*\bdisabled(?:=""|(?=\s|>))[^>]*>Continuar al pago<\/button>/);
+  assert.match(markup, /Pegar URL/);
+  assert.match(markup, /Subir PNG/);
+  assert.match(markup, /<input\b[^>]*name="logo_file"[^>]*accept="image\/png,\.png"[^>]*disabled/);
 });

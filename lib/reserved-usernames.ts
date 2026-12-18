@@ -16,7 +16,7 @@
 const ROUTE_RESERVED = [
   'admin', 'api', 'auth', 'blog', 'builders-de-la-semana', 'checkout', 'dashboard',
   'explore', 'feed', 'lab', 'leaderboard', 'linktree', 'login', 'onboarding', 'precios',
-  'privacy', 'recruiter', 'referrals', 'showcase', 'terms', 'testimonio', 'welcome',
+  'privacy', 'recruiter', 'referrals', 'showcase', 'sugerencias', 'taste', 'terms', 'testimonio', 'welcome',
 ];
 
 // Framework / file-based routes and static assets at the app root.

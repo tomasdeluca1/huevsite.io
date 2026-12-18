@@ -87,7 +87,7 @@ export async function middleware(request: NextRequest) {
   // Solo para usuarios PRO que hayan configurado su dominio
   if (!isReserved) {
     // Si intentan entrar a rutas de sistema por un dominio custom, mandarlos al sitio principal
-    const systemPaths = ['/dashboard', '/login', '/welcome', '/onboarding', '/checkout', '/admin', '/oauth']
+    const systemPaths = ['/dashboard', '/login', '/welcome', '/onboarding', '/checkout', '/admin', '/oauth', '/taste', '/taste-master', '/sugerencias']
     if (systemPaths.some(path => url.pathname.startsWith(path))) {
       return NextResponse.redirect(new URL(url.pathname + url.search, 'https://huevsite.io'))
     }

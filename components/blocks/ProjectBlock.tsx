@@ -8,6 +8,7 @@ import { getLaunchCountdownDays } from "@/lib/project-lifecycle";
 import { withHuevsiteUtm } from "@/lib/utm";
 import { hiResFaviconUrl } from "@/lib/favicon";
 import { ExternalLink } from "lucide-react";
+import { safeHref } from "@/lib/safe-url";
 
 interface Props {
   data: ProjectBlockData;
@@ -54,13 +55,14 @@ export function ProjectBlock({ data, accentColor }: Props) {
   const stack = data.stack || [];
   const status: ProjectStatus = data.status || "idea";
   const showStatus = data.showStatus !== false;
-  const statusLabel = status === "launched" ? "LIVE" : status === "building" ? "WIP" : "IDEA";
 
-  // Formato "media": la imagen ocupa todo el bloque, como el bloque de media,
-  // con el nombre encima. Sin imagen (o si solo queda el favicon) vuelve a la tarjeta.
-  if (data.display === "media" && imageUrl && !useFavicon) {
-    const href = link !== "#" ? withHuevsiteUtm(link, "profile") : undefined;
-    const Wrapper = href ? "a" : "div";
+  // Vista media: la imagen ocupa el bloque, como Media, y el link queda visible.
+  // Sin foto igual se muestra: título + link, sin el preview de código.
+  if (data.display === "media") {
+    const href = link !== "#" ? safeHref(withHuevsiteUtm(link, "profile"), "") : "";
+    const liveHref = href && href !== "#" ? href : "";
+    const Wrapper = liveHref ? "a" : "div";
+    const host = liveHref ? linkHost(liveHref) : "";
     return (
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -70,37 +72,34 @@ export function ProjectBlock({ data, accentColor }: Props) {
         style={{ borderColor: "var(--border)" }}
       >
         <Wrapper
-          {...(href ? { href, target: "_blank", rel: "noopener noreferrer" } : {})}
+          {...(liveHref ? { href: liveHref, target: "_blank", rel: "noopener noreferrer" } : {})}
           className="absolute inset-0 block"
           aria-label={title}
         >
-          <img
-            key={imageUrl}
-            src={imageUrl}
-            alt={title}
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-            ref={(el) => {
-              if (el && el.complete && el.naturalWidth === 0) markFailed(imageUrl);
-            }}
-            onError={() => markFailed(imageUrl)}
-          />
-          <div className="absolute inset-x-0 bottom-0 flex min-h-[60%] flex-col justify-end gap-1.5 bg-gradient-to-t from-black/95 via-black/60 to-transparent p-4 md:p-6">
+          {imageUrl && !useFavicon ? (
+            <img
+              key={imageUrl}
+              src={imageUrl}
+              alt={title}
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+              ref={(el) => {
+                if (el && el.complete && el.naturalWidth === 0) markFailed(imageUrl);
+              }}
+              onError={() => markFailed(imageUrl)}
+            />
+          ) : (
+            <div className="absolute inset-0 bg-white/[0.03]" />
+          )}
+          <div className="absolute inset-x-0 bottom-0 flex min-h-[58%] flex-col justify-end gap-2 bg-gradient-to-t from-black via-black/70 to-transparent p-4 md:p-5">
             {showStatus && <ProjectStatusPill status={status} launchDate={data.launchDate} accentColor={accentColor} />}
-            <h3 className="text-base md:text-xl font-black leading-tight text-white title-tracking">{title}</h3>
-            {data.description && (
-              <p className="line-clamp-2 text-xs font-medium leading-relaxed text-white/65 md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
-                {data.description}
-              </p>
+            <h3 className="text-base font-extrabold leading-tight text-white md:text-xl">{title}</h3>
+            {host && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80">
+                <ExternalLink size={12} style={{ color: accentColor }} />
+                {host}
+              </span>
             )}
           </div>
-          {href && (
-            <span
-              className="absolute right-4 top-4 hidden h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100 md:flex"
-              style={{ color: accentColor }}
-            >
-              <ExternalLink size={15} />
-            </span>
-          )}
         </Wrapper>
       </motion.div>
     );
@@ -135,24 +134,8 @@ export function ProjectBlock({ data, accentColor }: Props) {
             onError={() => markFailed(imageUrl)}
           />
         ) : (
-          <div
-            className="project-preview-code h-full flex flex-col justify-center transition-colors bg-black/40 p-8"
-          >
-            <div className="opacity-40 font-mono text-[10px] mb-4 uppercase tracking-[0.2em]">Source Code Preview</div>
-            <div className="space-y-1">
-              <div className="text-sm"><span className="kw" style={{ color: accentColor }}>import</span> {'{ Project }'} <span className="kw" style={{ color: accentColor }}>from</span> <span className="str">&lsquo;huevsite&rsquo;</span></div>
-              <div className="text-sm"><span className="kw" style={{ color: accentColor }}>const</span> <span className="fn" style={{ color: '#4D9FFF' }}>{title.replace(/\s+/g, '')}</span> = () <span className="kw" style={{ color: accentColor }}>=&gt;</span> {'{'}</div>
-              <div className="text-sm">&nbsp; <span className="kw" style={{ color: accentColor }}>return</span> (</div>
-              <div className="text-sm">&nbsp; &nbsp; &lt;<span className="fn" style={{ color: '#4D9FFF' }}>Showcase</span> {showStatus && (<><span className="str">status</span>=<span className="str">&quot;{statusLabel}&quot;</span> </>)}/&gt;</div>
-              <div className="text-sm">&nbsp; )</div>
-              <div className="text-sm">{'}'}</div>
-            </div>
-
-            {/* Decorative Glow */}
-            <div
-              className="absolute bottom-[-20%] right-[-10%] w-32 h-32 rounded-full blur-[40px] opacity-20 pointer-events-none"
-              style={{ backgroundColor: accentColor }}
-            />
+          <div className="flex h-full items-end bg-white/[0.03] p-6">
+            <span className="text-sm font-semibold text-white/35">{title}</span>
           </div>
         )}
       </div>
@@ -268,4 +251,12 @@ function formatShort(iso: string): string {
   const d = new Date(iso + "T00:00:00");
   if (isNaN(d.getTime())) return iso;
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+function linkHost(href: string): string {
+  try {
+    return new URL(href).host.replace(/^www\./, "");
+  } catch {
+    return href.replace(/^https?:\/\//, "").slice(0, 42);
+  }
 }

@@ -110,8 +110,8 @@ export function ProfileSocialBar({
                 <span className="font-mono font-bold text-white/80">{fmt(localNominationsCount)}</span>
                 <span>{t("nominations")}</span>
               </span>
-              <button onClick={openScoreInfo} className="flex min-h-10 items-center gap-1 transition-colors hover:text-white">
-                <span className="font-mono font-bold text-[var(--accent)]">{fmt(builderScore)}</span>
+              <button onClick={openScoreInfo} className="flex min-h-10 items-center gap-1.5 transition-colors hover:text-white">
+                <span className="font-mono text-sm font-semibold text-[var(--accent)]">{fmt(builderScore)}</span>
                 <span>{t("score")}</span>
               </button>
             </div>
@@ -126,7 +126,7 @@ export function ProfileSocialBar({
               <span className="font-mono font-bold text-white text-sm sm:text-lg leading-tight group-hover:scale-110 transition-transform">
                 {localFollowersCount || 0}
               </span>
-              <span className="text-[8px] sm:text-[10px] uppercase tracking-[0.08em] sm:tracking-[0.2em] text-[var(--text-muted)] font-black">
+              <span className="text-[11px] text-white/45">
                 {t("followers")}
               </span>
             </button>
@@ -140,7 +140,7 @@ export function ProfileSocialBar({
               <span className="font-mono font-bold text-white text-sm sm:text-lg leading-tight group-hover:scale-110 transition-transform">
                 {followingCount || 0}
               </span>
-              <span className="text-[8px] sm:text-[10px] uppercase tracking-[0.08em] sm:tracking-[0.2em] text-[var(--text-muted)] font-black">
+              <span className="text-[11px] text-white/45">
                 {t("following")}
               </span>
             </button>
@@ -151,7 +151,7 @@ export function ProfileSocialBar({
               <span className="font-mono font-bold text-white text-sm sm:text-lg leading-tight">
                 {localNominationsCount || 0}
               </span>
-              <span className="text-[8px] sm:text-[10px] uppercase tracking-[0.08em] sm:tracking-[0.2em] text-[var(--text-muted)] font-black">
+              <span className="text-[11px] text-white/45">
                 {t("nominations")}
               </span>
             </div>
@@ -162,18 +162,14 @@ export function ProfileSocialBar({
 
             <button
               onClick={openScoreInfo}
-              className="flex flex-col items-center px-1 py-2 sm:px-5 sm:py-2.5 rounded-2xl bg-[var(--accent)]/5 border border-[var(--accent)]/20 sm:bg-transparent sm:border-transparent group relative shrink-0 hover:border-[var(--accent)]/30 hover:bg-[var(--accent)]/5 transition-all"
+              className="flex min-h-11 flex-col items-center justify-center px-3 py-1"
             >
-              <span className="font-mono text-[var(--accent)] text-lg sm:text-xl leading-tight group-hover:scale-110 transition-transform font-black">
+              <span className="font-mono text-lg font-semibold leading-tight text-[var(--accent)]">
                 {builderScore || 0}
               </span>
-              <span className="text-[8px] sm:text-[10px] uppercase tracking-[0.08em] sm:tracking-[0.2em] text-[var(--text-muted)] font-black">
-                {t("score")} 🔥
+              <span className="text-[11px] text-white/45">
+                {t("score")}
               </span>
-
-              <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-black border border-white/10 px-4 py-2 rounded-xl text-[10px] whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all transform translate-y-1 group-hover:translate-y-0 pointer-events-none z-50 shadow-2xl">
-                {t("whatIsThis")}
-              </div>
             </button>
           </div>
           </>

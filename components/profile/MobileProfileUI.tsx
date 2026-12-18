@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence, useScroll, useTransform, useMotionValueEvent } from "framer-motion";
-import { Flame, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { getContrastColor } from "@/lib/profile-types";
 
 interface MobileHeaderProps {
     displayName: string;
@@ -43,8 +42,8 @@ export function MobileStickyHeader({ displayName, avatarUrl, builderScore, accen
                     <div
                         className="w-8 h-8 rounded-full border border-white/10 shrink-0 flex items-center justify-center text-xs font-black"
                         style={{ 
-                            background: avatarUrl ? 'transparent' : `linear-gradient(135deg, ${accentColor}, #00FF88)`,
-                            color: avatarUrl ? 'transparent' : getContrastColor(accentColor)
+                            background: avatarUrl ? 'transparent' : 'rgba(255,255,255,0.08)',
+                            color: avatarUrl ? 'transparent' : '#fff'
                         }}
                     >
                         {avatarUrl ? (
@@ -58,8 +57,8 @@ export function MobileStickyHeader({ displayName, avatarUrl, builderScore, accen
                             <span className="text-xs font-bold text-white truncate leading-none mb-1">{displayName}</span>
                             {isWinner && <Trophy size={10} className="text-[var(--accent)] shrink-0 mb-1" style={{ color: accentColor }} />}
                         </div>
-                        <span className="text-[9px] font-mono text-[var(--accent)] flex items-center gap-1" style={{ color: accentColor }}>
-                            <Flame size={10} /> {builderScore} score
+                        <span className="font-mono text-[11px] text-[var(--accent)]" style={{ color: accentColor }}>
+                            {builderScore} score
                         </span>
                     </div>
                 </div>
@@ -68,7 +67,7 @@ export function MobileStickyHeader({ displayName, avatarUrl, builderScore, accen
                     <Link
                         href={currentUserId ? "/dashboard" : "/login"}
                         tabIndex={barVisible ? undefined : -1}
-                        className="btn !py-2 !px-4 !rounded-full !text-[10px] uppercase font-black tracking-widest"
+                        className="inline-flex min-h-9 items-center rounded-full px-3 text-[11px] font-bold"
                         style={{ backgroundColor: accentColor, color: 'black' }}
                     >
                         {/* Sin sesión: invita a crear el propio; con sesión: vuelve al panel */}

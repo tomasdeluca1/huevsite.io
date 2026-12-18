@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
+import { projectBlockPoints, PROJECT_SCORE_TIERS } from "@/lib/builder-score";
 
 interface Props {
     isOpen: boolean;
@@ -100,12 +101,8 @@ export function ScoreInfoModal({ isOpen, onClose, returnFocusRef, accentColor = 
                 `${t('scoreInfo.githubConnected')}: ${breakdown ? (breakdown.breakdown.content.details.has_github ? '+150' : '0') + ' pts' : '+150 pts'}`,
                 `${t('scoreInfo.projects')}: ${breakdown ? t('scoreInfo.loadedWithPts', {
                     count: breakdown.breakdown.content.details.project_count,
-                    pts: (
-                        Math.min(breakdown.breakdown.content.details.project_count, 3) * 75 +
-                        Math.max(0, Math.min(breakdown.breakdown.content.details.project_count - 3, 3)) * 30 +
-                        Math.max(0, breakdown.breakdown.content.details.project_count - 6) * 5
-                    )
-                }) : t('scoreInfo.upToEach', { pts: 75 })}`,
+                    pts: projectBlockPoints(breakdown.breakdown.content.details.project_count)
+                }) : t('scoreInfo.upToEach', { pts: PROJECT_SCORE_TIERS.high })}. ${t('scoreInfo.projectIsTop')}`,
                 `${t('scoreInfo.building')}: ${breakdown ? t('scoreInfo.loadedWithPts', {
                     count: breakdown.breakdown.content.details.building_count,
                     pts: (
@@ -191,7 +188,7 @@ export function ScoreInfoModal({ isOpen, onClose, returnFocusRef, accentColor = 
                         initial={{ opacity: 0, scale: 0.9, y: 30 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.9, y: 30 }}
-                        className="relative w-full max-w-lg bg-[var(--surface)] border-t md:border border-white/10 rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col z-10 max-h-[92vh] mt-auto md:mt-0"
+                        className="relative w-full max-w-lg bg-[#0c0c0c] border border-white/10 rounded-t-3xl md:rounded-3xl overflow-hidden flex flex-col z-10 max-h-[92vh] mt-auto md:mt-0"
                         style={{ "--accent": accentColor } as any}
                     >
                         {/* Mobile Drag Handle */}
@@ -207,15 +204,15 @@ export function ScoreInfoModal({ isOpen, onClose, returnFocusRef, accentColor = 
                             />
                             <div className="flex justify-between items-start mb-2 relative z-10">
                                 <div>
-                                    <h2 id={titleId} className="text-2xl md:text-3xl font-black tracking-tighter flex items-center gap-2">
-                                        Builder Score <span className="text-[var(--accent)]">🔥</span>
+                                    <h2 id={titleId} className="text-2xl font-extrabold tracking-tight text-white md:text-3xl">
+                                        Builder Score
                                         {breakdown && (
-                                            <span className="ml-2 text-white bg-white/10 px-3 py-1 rounded-2xl text-xl animate-in fade-in slide-in-from-left-4 duration-500">
-                                                {breakdown.total} <span className="text-[10px] uppercase font-mono text-[var(--accent)]">pts</span>
+                                            <span className="ml-3 text-[var(--accent)]">
+                                                {breakdown.total}
                                             </span>
                                         )}
                                     </h2>
-                                    <p className="text-[var(--text-dim)] font-mono text-[9px] md:text-[10px] uppercase tracking-widest mt-1">
+                                    <p className="mt-1 text-sm text-white/45">
                                        {t('scoreInfo.subtitle')}
                                     </p>
                                 </div>
@@ -318,7 +315,7 @@ export function ScoreInfoModal({ isOpen, onClose, returnFocusRef, accentColor = 
                             <button
                                 ref={gotItRef}
                                 onClick={onClose}
-                                className="btn btn-accent !w-full !rounded-2xl !py-4 font-black uppercase text-[10px] md:text-xs tracking-widest shadow-lg shadow-[var(--accent)]/10 transition-transform active:scale-95"
+                                className="w-full rounded-xl bg-[var(--accent)] py-3 text-sm font-extrabold text-black"
                             >
                                 {t('scoreInfo.gotIt')}
                             </button>

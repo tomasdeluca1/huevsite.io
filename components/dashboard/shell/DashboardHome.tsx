@@ -96,7 +96,7 @@ export function DashboardHome({ profile, pulse, visibleBlockCount, onEdit, onAdd
                 <span className="text-xs text-white/45">{t("homeViewsWeek")}</span>
               </button>
               <button type="button" onClick={onScoreInfo} className="min-w-0 border-l border-white/[0.08] pl-3 text-left">
-                <span className="block text-2xl font-extrabold tabular-nums text-white">{profile.builderScore || 0}</span>
+                <span className="block text-2xl font-extrabold tabular-nums text-[var(--accent)]">{profile.builderScore || 0}</span>
                 <span className="text-xs text-white/45">{t("homeScore")}</span>
               </button>
               <div className="min-w-0 border-l border-white/[0.08] pl-3 text-left">

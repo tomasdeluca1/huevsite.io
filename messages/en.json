@@ -544,7 +544,8 @@
         "displayLabel": "// display",
         "displayCard": "Card",
         "displayMedia": "Media",
-        "displayMediaHint": "Shows the image large, like the media block. Uses the site's OG image or the photo you upload below."
+        "displayMediaHint": "Looks like the media block: full-bleed image with the link in view. Without an image, the title and link stay.",
+        "scoreHint": "A visible project is worth up to {pts} pts for the first 3. It is the highest-scoring block."
       },
       "metric": {
         "labelLabel": "// label",
@@ -1341,6 +1342,12 @@
       "accountData": "Account details",
       "accountDataHint": "Username, email, GitHub and country.",
       "accountDataCta": "Edit",
+      "tasteMasterTitle": "Taste Master",
+      "tasteMasterHint": "Apply to suggest how other builders structure their huevsite.",
+      "tasteMasterCta": "Apply",
+      "suggestionsTitle": "Suggestions",
+      "suggestionsHint": "A Taste Master's proposal for your board.",
+      "suggestionsCta": "View",
       "language": "Language",
       "logout": "Log out",
       "linktreeTitle": "Rebuild the board with AI",
@@ -2464,6 +2471,7 @@
       "pointsForContent": "Points per content",
       "githubConnected": "GitHub connected",
       "projects": "Projects",
+      "projectIsTop": "This is the highest-scoring block.",
       "building": "Building (Status)",
       "writing": "Writing (Blog)",
       "loadedWithPts": "{count} added ({pts} pts)",

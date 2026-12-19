@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { BarChart3, ExternalLink, Home, LayoutGrid, Lock, Settings2, Share2 } from "lucide-react";
 import { getContrastColor } from "@/lib/profile-types";
 import { Logo } from "@/components/brand/Logo";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { useKeyboardInset } from "./useKeyboardInset";
 
 export type DashboardTab = "home" | "profile" | "stats" | "settings";
@@ -86,6 +87,7 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
 
         <div className="flex-1" />
         <SaveStatus state={saveState} />
+        <NotificationBell />
 
         <a
           href={profilePath}

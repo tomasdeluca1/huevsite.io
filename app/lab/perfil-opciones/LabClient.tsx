@@ -119,12 +119,7 @@ function Stage({
   const header = (
     <ProfileHeader
       accentColor={profile.accentColor}
-      subscriptionTier={profile.subscriptionTier}
-      borderRadius={profile.borderRadius}
-      subSites={profile.subSites}
-      blocks={profile.blocks}
       username={profile.username}
-      showEcosystem={profile.showEcosystem}
     />
   );
   const grid = (

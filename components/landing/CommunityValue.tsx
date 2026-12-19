@@ -8,13 +8,14 @@ import { ArrowBigUp, Check, Trophy } from "lucide-react";
 import type { NetworkPulse, WinnerHistoryItem } from "@/lib/showcase-service";
 import { COMMUNITY_IMAGE_EXCLUDED } from "@/lib/community-exclusions";
 import { proxiedAvatar } from "@/lib/landing-avatar";
+import { PROJECT_SCORE_TIERS } from "@/lib/builder-score";
 
 // Umbral del showcase (lib/score-service: builder_score >= 300).
 const SHOWCASE = 300;
 // Puntos reales de la fórmula (recompute_builder_score).
 const SCORE_STEPS = [
   { key: "cvScoreStepProfile", pts: 100 },
-  { key: "cvScoreStepProject", pts: 75 },
+  { key: "cvScoreStepProject", pts: PROJECT_SCORE_TIERS.high },
   { key: "cvScoreStepGithub", pts: 150 },
 ] as const;
 

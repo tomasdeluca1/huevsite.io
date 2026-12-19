@@ -11,6 +11,7 @@ import { AvatarFramer } from "@/components/dashboard/AvatarFramer";
 import { FileUpload } from "@/components/dashboard/FileUpload";
 import { SocialLinkEditor, socialLinksBlockSave } from "@/components/dashboard/SocialLinkEditor";
 import { canonicalGithubUsername, commitSocialLinks } from "@/lib/social-url";
+import { PROJECT_SCORE_TIERS } from "@/lib/builder-score";
 import { BoxStylePicker } from "@/components/dashboard/BoxStylePicker";
 import { parseBoxStyleOverride } from "@/lib/profile-layout";
 import { AIRewriteButton } from "@/components/dashboard/AIRewriteButton";
@@ -332,8 +333,9 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
                   ))}
                 </div>
                 {formData.display === "media" && (
-                  <p className="px-1 text-[11px] leading-relaxed text-white/40">{t("blockEditor.project.displayMediaHint")}</p>
+                  <p className="px-1 text-[12px] leading-relaxed text-white/50">{t("blockEditor.project.displayMediaHint")}</p>
                 )}
+                <p className="px-1 text-[12px] leading-relaxed text-[var(--accent)]">{t("blockEditor.project.scoreHint", { pts: PROJECT_SCORE_TIERS.high })}</p>
               </div>
             )}
             {block.type === "project" && (

@@ -544,7 +544,8 @@
         "displayLabel": "// cómo se ve",
         "displayCard": "Tarjeta",
         "displayMedia": "Media",
-        "displayMediaHint": "Muestra la imagen grande, como el bloque de media. Usa la OG image del sitio o la foto que subas abajo."
+        "displayMediaHint": "Se ve como el bloque de media: imagen a sangre y el link a la vista. Sin imagen, quedan el título y el link.",
+        "scoreHint": "Un proyecto visible suma hasta {pts} pts en los primeros 3. Es el bloque que más puntúa."
       },
       "metric": {
         "labelLabel": "// etiqueta",
@@ -1341,6 +1342,12 @@
       "accountData": "Datos de la cuenta",
       "accountDataHint": "Usuario, mail, GitHub y país.",
       "accountDataCta": "Editar",
+      "tasteMasterTitle": "Taste Master",
+      "tasteMasterHint": "Postulate para sugerir la estructura del huevsite de otros builders.",
+      "tasteMasterCta": "Postularme",
+      "suggestionsTitle": "Sugerencias",
+      "suggestionsHint": "Propuestas de un Taste Master sobre tu board.",
+      "suggestionsCta": "Ver",
       "language": "Idioma",
       "logout": "Salir de la cuenta",
       "linktreeTitle": "Rehacer el board con IA",
@@ -2464,6 +2471,7 @@
       "pointsForContent": "Puntos por carga",
       "githubConnected": "GitHub conectado",
       "projects": "Proyectos",
+      "projectIsTop": "Es el bloque que más puntúa.",
       "building": "Building (Status)",
       "writing": "Escritura (Blog)",
       "loadedWithPts": "{count} cargados ({pts} pts)",

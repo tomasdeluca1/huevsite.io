@@ -11,6 +11,7 @@ import { WinnerBanner } from "@/components/profile/WinnerBanner";
 import { getBdlsSlugsByUsername } from "@/lib/blog-data";
 import { MobileStickyHeader } from "@/components/profile/MobileProfileUI";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { getCurrentWeek } from "@/lib/showcase-service";
 import { ExploreNavigation } from "@/components/explore/ExploreNavigation";
 import { headers } from "next/headers";
@@ -141,6 +142,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
   // Social: verificar si el usuario actual ya sigue este perfil
   let currentUserId: string | null = null;
+  let viewerIsTasteMaster = false;
   let isFollowing = false;
   let visitorUserInfo: { user_id: string; username: string; name: string | null; avatar: string | null } | null = null;
 
@@ -173,6 +175,13 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           avatar: visitorProfile.image || null,
         };
       }
+
+      const { data: roleRow, error: roleError } = await createServiceRoleClient()
+        .from("profiles")
+        .select("community_role")
+        .eq("id", currentUserId)
+        .maybeSingle();
+      if (!roleError && roleRow?.community_role === "taste_master") viewerIsTasteMaster = true;
     }
   } catch {
     // ignorar errores de auth en perfil público
@@ -383,6 +392,13 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                 historyHref="/builders-de-la-semana"
               />
             )}
+            {viewerIsTasteMaster && !embed && (
+              <div className="mb-4 flex justify-end">
+                <Link href={`/taste/${profile.username}`} className="text-sm font-semibold text-[var(--accent)]">
+                  Sugerir estructura
+                </Link>
+              </div>
+            )}
             <LinksProfile
               blocks={profile.blocks}
               globalStyle={profile.linkBoxStyle}
@@ -421,15 +437,17 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             <ProfileHeader
               accentColor={profile.accentColor}
               currentUserId={currentUserId}
-              subscriptionTier={profile.subscriptionTier}
-              borderRadius={profile.borderRadius}
-              subSites={profile.subSites}
-              blocks={profile.blocks}
               username={profile.username}
               isCustomDomain={isCustomDomain}
               embed={embed}
-              showEcosystem={profile.showEcosystem}
             />
+            {viewerIsTasteMaster && !embed && (
+              <div className="mt-3 flex justify-end">
+                <Link href={`/taste/${profile.username}`} className="text-sm font-semibold text-[var(--accent)]">
+                  Sugerir estructura
+                </Link>
+              </div>
+            )}
           </div>
 
           <ProfileSocialBar

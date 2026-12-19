@@ -132,6 +132,12 @@ export function SettingsTab(props: Props) {
           <Row title={t("accountData")} hint={t("accountDataHint")}>
             <Btn onClick={props.onEditAccount}>{t("accountDataCta")}</Btn>
           </Row>
+          <Row title={t("tasteMasterTitle")} hint={t("tasteMasterHint")}>
+            <Link href="/taste-master" className="inline-flex min-h-11 items-center rounded-xl border border-white/10 px-4 text-[13px] font-bold text-white/80 hover:border-white/20 hover:text-white">{t("tasteMasterCta")}</Link>
+          </Row>
+          <Row title={t("suggestionsTitle")} hint={t("suggestionsHint")}>
+            <Link href="/sugerencias" className="inline-flex min-h-11 items-center rounded-xl border border-white/10 px-4 text-[13px] font-bold text-white/80 hover:border-white/20 hover:text-white">{t("suggestionsCta")}</Link>
+          </Row>
           <Row title={t("linktreeTitle")} hint={t("linktreeHint")}>
             <Btn onClick={props.onLinktree}>{t("linktreeCta")}</Btn>
           </Row>

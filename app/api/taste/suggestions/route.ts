@@ -1,0 +1,129 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { deliverTasteSuggestionEmail } from "@/lib/taste-email";
+import { isMissingSchema, parseSuggestionBlocks, parseSuggestionNote } from "@/lib/taste-master";
+
+async function sessionUser() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  return user;
+}
+
+export async function GET() {
+  const user = await sessionUser();
+  if (!user) return NextResponse.json({ error: "Tenés que entrar." }, { status: 401 });
+
+  const admin = createServiceRoleClient();
+  const { data, error } = await admin
+    .from("taste_suggestions")
+    .select("id, author_id, owner_id, note, status, created_at, board_index")
+    .or(`owner_id.eq.${user.id},author_id.eq.${user.id}`)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error && isMissingSchema(error)) return NextResponse.json({ schemaReady: false, suggestions: [] });
+  if (error) return NextResponse.json({ error: "No pudimos leer las sugerencias." }, { status: 500 });
+
+  const ids = Array.from(new Set((data || []).flatMap((row) => [row.author_id, row.owner_id])));
+  const { data: profiles } = ids.length
+    ? await admin.from("profiles").select("id, username, name").in("id", ids)
+    : { data: [] };
+  const byId = new Map((profiles || []).map((profile) => [profile.id, profile]));
+
+  return NextResponse.json({
+    schemaReady: true,
+    suggestions: (data || []).map((row) => ({
+      ...row,
+      incoming: row.owner_id === user.id,
+      author: byId.get(row.author_id) || null,
+      owner: byId.get(row.owner_id) || null,
+    })),
+  });
+}
+
+export async function POST(request: Request) {
+  const user = await sessionUser();
+  if (!user) return NextResponse.json({ error: "Tenés que entrar." }, { status: 401 });
+
+  let body: { username?: unknown; blocks?: unknown; note?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "El pedido no se pudo leer." }, { status: 400 });
+  }
+
+  const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    return NextResponse.json({ error: "Ese perfil no existe." }, { status: 400 });
+  }
+
+  const note = parseSuggestionNote(body.note);
+  if (!note.ok) return NextResponse.json({ error: note.error }, { status: 400 });
+  const blocks = parseSuggestionBlocks(body.blocks);
+  if (!blocks.ok) return NextResponse.json({ error: blocks.error }, { status: 400 });
+
+  const admin = createServiceRoleClient();
+  const { data: author, error: authorError } = await admin
+    .from("profiles")
+    .select("id, community_role, username, name")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (authorError && isMissingSchema(authorError)) {
+    return NextResponse.json({ error: "Taste Master todavía no está activo en la base." }, { status: 503 });
+  }
+  if (authorError || !author) return NextResponse.json({ error: "No pudimos leer tu perfil." }, { status: 500 });
+  if (author.community_role !== "taste_master") {
+    return NextResponse.json({ error: "Solo un Taste Master aprobado puede enviar una sugerencia." }, { status: 403 });
+  }
+
+  const { data: owner, error: ownerError } = await admin
+    .from("profiles")
+    .select("id, username, name, published_board")
+    .eq("username", username)
+    .maybeSingle();
+  if (ownerError || !owner) return NextResponse.json({ error: "No encontramos ese perfil." }, { status: 404 });
+  if (owner.id === user.id) return NextResponse.json({ error: "No podés sugerirte una estructura a vos mismo." }, { status: 400 });
+
+  const { data: suggestion, error } = await admin
+    .from("taste_suggestions")
+    .insert({
+      author_id: user.id,
+      owner_id: owner.id,
+      board_index: owner.published_board ?? 0,
+      blocks: blocks.blocks,
+      note: note.note,
+      status: "pending",
+    })
+    .select("id")
+    .single();
+
+  if (error && isMissingSchema(error)) {
+    return NextResponse.json({ error: "Taste Master todavía no está activo en la base." }, { status: 503 });
+  }
+  if (error || !suggestion) return NextResponse.json({ error: "No pudimos guardar la sugerencia." }, { status: 500 });
+
+  const authorName = author.name || author.username;
+  await admin.from("notifications").insert({
+    user_id: owner.id,
+    kind: "taste_suggestion",
+    title: "Nueva sugerencia de estructura",
+    body: note.note || `${authorName} te propuso otra forma de armar tu huevsite.`,
+    href: `/sugerencias/${suggestion.id}`,
+    payload: { suggestionId: suggestion.id, authorId: user.id },
+  });
+
+  let emailStatus: "disabled" | "sent" | "skipped" | "failed" = "disabled";
+  const { data: account } = await admin.auth.admin.getUserById(owner.id);
+  const to = account?.user?.email || "";
+  const delivery = await deliverTasteSuggestionEmail({
+    to,
+    ownerName: owner.name || owner.username,
+    authorName,
+    suggestionId: suggestion.id,
+    note: note.note,
+  });
+  emailStatus = delivery.reason;
+
+  return NextResponse.json({ id: suggestion.id, emailStatus });
+}

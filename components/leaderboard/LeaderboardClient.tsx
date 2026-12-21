@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Trophy, Crown, Loader2, ArrowRight } from "lucide-react";
+import { TasteMasterBadge } from "@/components/taste/TasteMasterBadge";
 
 interface LbProfile {
   id: string;
@@ -21,6 +22,7 @@ interface LbProfile {
   github_commits_year?: number;
   github_commits_month?: number;
   is_winner?: boolean;
+  community_role?: string | null;
 }
 
 const TABS = [
@@ -275,6 +277,7 @@ function PodiumCard({
         <h3 className="text-base font-black tracking-tight text-white group-hover:text-[var(--accent)] transition-colors truncate max-w-full">
           {profile.name || profile.username}
         </h3>
+        {profile.community_role === "taste_master" && <TasteMasterBadge size="sm" className="mt-2" />}
 
         <div className="mt-4 flex items-baseline gap-1.5">
           <span className="text-3xl font-[950] tracking-tighter" style={{ color: accent }}>{value}</span>
@@ -324,6 +327,7 @@ function LeaderboardRow({
             {profile.name || profile.username}
           </h3>
           {profile.is_winner && <Trophy size={13} className="text-[var(--accent)] shrink-0" />}
+          {profile.community_role === "taste_master" && <TasteMasterBadge size="sm" />}
           {profile.pro_since && !profile.is_winner && (
             <span className="text-[8px] font-black tracking-widest text-amber-400/70 shrink-0">PRO</span>
           )}

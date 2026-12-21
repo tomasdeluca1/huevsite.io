@@ -394,7 +394,8 @@
       "decreaseHeight": "Decrease height",
       "increaseHeight": "Increase height",
       "width": "{n} Width",
-      "height": "{n} Height"
+      "height": "{n} Height",
+      "resizeHandle": "Resize block"
     },
     "upgradeModal": {
       "eyebrow": "pro mode",
@@ -794,6 +795,7 @@
       "errorSaveVisibleOn": "We couldn't save where this block shows. Try again.",
       "visibleOnNotInMobile": "Not shown on mobile",
       "boardHint": "Drag, resize, and click each block to edit it.",
+      "undoLayout": "Undo",
       "blockCount": "{count} blocks",
       "hiddenCount": "{count} hidden",
       "addFirstBlock": "Add your first block",
@@ -1263,6 +1265,8 @@
     "shell": {
       "homeWelcome": "Hi, {name}",
       "homeIntro": "Your profile, your numbers and your next step. All in one place.",
+      "pendingSuggestion": "{name} suggested another layout",
+      "pendingSuggestionCta": "View proposal",
       "homeYourProfile": "Your huevsite",
       "homeEditProfile": "Edit my profile",
       "homeViewsWeek": "Views · 7 days",

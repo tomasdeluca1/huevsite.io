@@ -20,7 +20,6 @@ export function NotificationBell() {
   }, []);
 
   const unread = items.filter((item) => !item.read).length;
-  if (items.length === 0) return null;
 
   const mark = (id: string) => {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, read: true } : item)));
@@ -44,6 +43,7 @@ export function NotificationBell() {
       </button>
       {open && (
         <div className="absolute right-0 z-[200] mt-2 w-72 overflow-hidden rounded-2xl border border-white/10 bg-[#0c0c0c] shadow-2xl">
+          {items.length === 0 && <p className="px-3 py-3 text-sm text-white/45">No hay avisos nuevos.</p>}
           {items.slice(0, 6).map((item) => (
             <Link
               key={item.id}

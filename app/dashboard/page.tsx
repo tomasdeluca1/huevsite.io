@@ -37,6 +37,7 @@ import { SortableBlock } from "@/components/dashboard/SortableBlock";
 import { MobilePreviewFrame } from "@/components/dashboard/MobilePreviewFrame";
 import { MobileOrderList } from "@/components/dashboard/MobileOrderList";
 import { hasMobileOrder, isDesktopOnlyType, materializeMobileOrder, nextMobileOrder, showsOnMobile, sortForMobile } from "@/lib/mobile-order";
+import { applyLayoutSnapshot, snapshotLayout, type LayoutSnapshotItem } from "@/lib/board-layout";
 import { BlockSelector } from "@/components/dashboard/BlockSelector";
 import { BlockEditorModal } from "@/components/dashboard/BlockEditorModal";
 import { ColorPicker } from "@/components/dashboard/ColorPicker";
@@ -563,16 +564,32 @@ export default function DashboardPage() {
 
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     })
   );
+  const layoutHistoryRef = useRef<LayoutSnapshotItem[][]>([]);
+  const [layoutHistorySize, setLayoutHistorySize] = useState(0);
+
+  const rememberLayout = () => {
+    if (!profile) return;
+    layoutHistoryRef.current = [...layoutHistoryRef.current.slice(-19), snapshotLayout(profile.blocks)];
+    setLayoutHistorySize(layoutHistoryRef.current.length);
+  };
+
+  const undoLayout = () => {
+    const previous = layoutHistoryRef.current.pop();
+    setLayoutHistorySize(layoutHistoryRef.current.length);
+    if (!previous) return;
+    setProfile((prev) => (prev ? { ...prev, blocks: applyLayoutSnapshot(prev.blocks, previous) } : prev));
+  };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
 
     if (over && active.id !== over.id) {
+      rememberLayout();
       setProfile((prev) => {
         if (!prev) return prev;
         const oldIndex = prev.blocks.findIndex((b) => b.id === active.id);
@@ -719,6 +736,7 @@ export default function DashboardPage() {
   };
 
   const hideBlock = async (id: string) => {
+    rememberLayout();
     setProfile(prev => {
       if (!prev) return prev;
       return { ...prev, blocks: prev.blocks.map(b => b.id === id ? { ...b, visible: false } : b) };
@@ -765,6 +783,7 @@ export default function DashboardPage() {
   };
 
   const restoreBlock = async (id: string) => {
+    rememberLayout();
     setProfile(prev => {
       if (!prev) return prev;
       return { ...prev, blocks: prev.blocks.map(b => b.id === id ? { ...b, visible: true } : b) };
@@ -1914,7 +1933,19 @@ export default function DashboardPage() {
 
                 {!(isLinksLayout && !selectedSubSiteId) && (
                   <>
-                    <p className="text-[13px] leading-relaxed text-white/50 md:text-[12.5px] md:text-white/35">{viewMode === "mobile" ? t("page.mobileHint") : t("page.boardHint")}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[13px] leading-relaxed text-white/50 md:text-[12.5px] md:text-white/35">{viewMode === "mobile" ? t("page.mobileHint") : t("page.boardHint")}</p>
+                      {viewMode === "desktop" && (
+                        <button
+                          type="button"
+                          onClick={undoLayout}
+                          disabled={layoutHistorySize === 0}
+                          className="min-h-10 rounded-xl border border-white/15 px-3 text-[12px] font-bold text-white/70 disabled:opacity-35"
+                        >
+                          {t("page.undoLayout")}
+                        </button>
+                      )}
+                    </div>
 
                     {viewMode === "mobile" && (
                       <div className="flex flex-col items-start gap-6 lg:flex-row lg:gap-8">
@@ -1971,7 +2002,10 @@ export default function DashboardPage() {
                                   block={block}
                                   onRemove={(id) => setIsDeletingId(id)}
                                   onEdit={(b) => setEditingBlock(b)}
-                                  onResize={(id, colSpan, rowSpan) => updateBlock({ ...block, col_span: colSpan, row_span: rowSpan })}
+                                  onResize={(id, colSpan, rowSpan) => {
+                                    rememberLayout();
+                                    updateBlock({ ...block, col_span: colSpan, row_span: rowSpan });
+                                  }}
                                   onHide={isPro ? hideBlock : undefined}
                                 >
                                   {renderBlockContent(block)}

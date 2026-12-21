@@ -6,11 +6,10 @@ import {
   type JointCarouselBuilder,
 } from "@/lib/openrouter";
 import { createTypefullyDraft, getTypefullyDraftUrl } from "@/lib/typefully";
-import { sendRenderedEmail } from "@/lib/email";
-import { InterviewNotificationEmail } from "@/components/emails/InterviewNotificationEmail";
-import React from "react";
+import { sendBuilderReviewReadyEmail } from "@/lib/bdls-autonomous";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 function getServiceRoleClient() {
   return createClient(
@@ -46,11 +45,13 @@ export async function GET(
   }
 
   // Allow re-editing while the interview is still in `invited` (cold
-  // open) or `ready` (cron-armed draft — builder can upgrade the AI
-  // content with their own words). Block once the admin has approved
-  // and `published` it; reopening would let the builder rewrite a
-  // post that's already live.
-  if (interview.status !== "invited" && interview.status !== "ready") {
+  // open) or `ready` without a real form submit (cron-armed draft —
+  // builder can upgrade the AI content with their own words). Once the
+  // builder submitted the form, send them to review instead.
+  if (
+    interview.form_submitted_at ||
+    (interview.status !== "invited" && interview.status !== "ready")
+  ) {
     return NextResponse.json({
       error: "already_submitted",
       status: interview.status,
@@ -103,9 +104,12 @@ export async function POST(
   }
 
   // Same gate as GET — accept submits while `invited` (initial flow)
-  // or `ready` (builder upgrading the cron-armed draft). Anything past
-  // `published` stays locked.
-  if (interview.status !== "invited" && interview.status !== "ready") {
+  // or `ready` without a real form submit (builder upgrading the
+  // cron-armed draft). After the builder submitted, lock the form.
+  if (
+    interview.form_submitted_at ||
+    (interview.status !== "invited" && interview.status !== "ready")
+  ) {
     return NextResponse.json({ error: "Ya fue enviada." }, { status: 409 });
   }
 
@@ -116,11 +120,17 @@ export async function POST(
   try {
     const body = await request.json();
 
-    // Save responses and set status to generating
+    const previousStatus = interview.status;
+    const submittedAt = new Date().toISOString();
+
+    // Save responses and set status to generating.
+    // form_submitted_at is the real builder submit; submitted_at may already
+    // have been pre-filled by the Monday pipeline.
     await supabase
       .from("builder_interviews")
       .update({
-        submitted_at: new Date().toISOString(),
+        submitted_at: submittedAt,
+        form_submitted_at: submittedAt,
         status: "generating",
         intro_who_are_you: body.intro_who_are_you,
         intro_origin_story: body.intro_origin_story,
@@ -217,10 +227,16 @@ export async function POST(
     } catch (aiError: any) {
       await supabase
         .from("builder_interviews")
-        .update({ status: "submitted", generation_error: aiError.message })
+        .update({
+          status: previousStatus,
+          form_submitted_at: null,
+          generation_error: aiError.message,
+        })
         .eq("id", interview.id);
-      // Still return success — admin can regenerate later
-      return NextResponse.json({ success: true, aiError: true });
+      return NextResponse.json(
+        { error: "No pudimos generar tu nota. Probá de nuevo en un rato." },
+        { status: 502 }
+      );
     }
 
     // Save generated content
@@ -440,32 +456,26 @@ export async function POST(
       })
       .eq("id", interview.id);
 
-    // Notify admin
     try {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io";
-      await sendRenderedEmail({
-        to: process.env.NOTIFY_EMAIL || "",
-        subject: `🎙️ ${interview.builder_name} completó la entrevista Builder de la Semana`,
-        react: React.createElement(InterviewNotificationEmail, {
-          builderName: interview.builder_name,
-          builderUsername: interview.builder_username,
-          blogTitle: generated.blogTitle,
-          blogExcerpt: generated.blogExcerpt,
-          xDraftUrl,
-          linkedinDraftUrl,
-          adminUrl: `${siteUrl}/admin`,
-        }),
+      const sent = await sendBuilderReviewReadyEmail({
+        to: interview.builder_email,
+        builderName: interview.builder_name || interview.builder_username,
+        token,
       });
-
-      await supabase
-        .from("builder_interviews")
-        .update({ admin_notified_at: new Date().toISOString() })
-        .eq("id", interview.id);
+      if (sent) {
+        await supabase
+          .from("builder_interviews")
+          .update({ builder_review_sent_at: new Date().toISOString() })
+          .eq("id", interview.id);
+      }
     } catch (e) {
-      console.error("Admin notification email error:", e);
+      console.error("Builder review-ready email error:", e);
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      reviewPath: `/builder-de-la-semana/review/${token}`,
+    });
   } catch (error: any) {
     console.error("Submit interview error:", error);
     return NextResponse.json({ error: error.message || "Algo salió mal." }, { status: 500 });

@@ -13,6 +13,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { VoiceRecorder } from "./VoiceRecorder";
+import { safeInternalPath } from "@/lib/safe-url";
 
 interface InterviewFormProps {
   token: string;
@@ -101,13 +102,33 @@ export function InterviewForm({
         throw new Error(json.error || t("form.submitError"));
       }
 
-      onComplete();
+      const json = await res.json().catch(() => ({}));
+      const reviewPath =
+        typeof json.reviewPath === "string"
+          ? json.reviewPath
+          : `/builder-de-la-semana/review/${token}`;
+      window.location.assign(
+        safeInternalPath(reviewPath, `/builder-de-la-semana/review/${token}`)
+      );
     } catch (e: any) {
       setError(e.message);
-    } finally {
       setSubmitting(false);
     }
   };
+
+  if (submitting) {
+    return (
+      <div className="w-full max-w-lg mx-auto text-center py-24">
+        <Loader2 className="w-10 h-10 animate-spin text-[#C8FF00] mx-auto mb-6" />
+        <h2 className="text-2xl font-extrabold tracking-tight text-white mb-3">
+          {t("form.generatingNote")}
+        </h2>
+        <p className="text-zinc-500 text-sm leading-relaxed">
+          {t("form.generatingNoteBody")}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-2xl mx-auto">

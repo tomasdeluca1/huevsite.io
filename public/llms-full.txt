@@ -123,14 +123,24 @@ Servidor MCP remoto. La persona entra con su cuenta de huevsite y el agente solo
 
 Herramientas:
 
-- `get_my_profile`: lee headline, bio, links, stack y proyectos.
+- `get_my_profile`: lee headline, bio, links, stack, proyectos y `grid` (bloques con orden y tamaño, `grid.ascii` y `grid.issues`).
 - `update_profile`: cambia esos campos, con los mismos límites que el dashboard. No toca username, email, dominio ni newsletter.
-- `dry_run: true` en `update_profile`, `create_project`, `update_project`, `delete_project` y `post_update`: corre las mismas validaciones (cupo, dueño, formato), devuelve `preview` con cómo quedaría y `writes` con lo que se escribiría. No guarda nada ni recalcula el score.
+- `arrange_blocks`: acomoda la grilla del perfil publicado. `tidy: true` oculta duplicados, saca links vacíos, ordena y cierra estantes de 4 columnas. `preset` o `style`: `balanced` (default: hero 4x2 y proyecto estrella), `spotlight` (proyecto protagonista 4x2) o `minimal` (compacto). `keep_sizes: true` respeta los tamaños que eligió la persona. `blocks` mueve, redimensiona u oculta piezas puntuales. No borra nada.
+- `dry_run: true` en `update_profile`, `create_project`, `update_project`, `delete_project`, `post_update` y `arrange_blocks`: corre las mismas validaciones (cupo, dueño, formato), devuelve `preview` con cómo quedaría y `writes` con lo que se escribiría. No guarda nada ni recalcula el score. En `arrange_blocks`, `preview.grid.ascii` dibuja la grilla de 4 columnas (tipo, título corto y colxrow) y `preview.grid.issues` lista lo que seguiría desprolijo.
 - `list_my_projects`, `create_project`, `update_project`.
 - `delete_project`: exige `confirm: true`.
 - `post_update`: publica un avance de build in public. Cuenta para el cron de avances de builders, salvo el eco de un proyecto creado hace menos de dos horas.
 - `announce_launch`: lanza un proyecto en Builders Hunt. Free: uno por mes. Programar una semana futura es Pro. El proyecto necesita un link http(s).
 - `sync_from_github`: refresca stats de bloques de GitHub que ya están en el perfil. No crea el bloque.
+
+Reglas de oro para armar un board:
+- Jerarquía: hero siempre arriba (idealmente 4x2); un proyecto estrella grande (2x2 o 4x2); después prueba social, stack, métricas, links y contacto.
+- Tamaños: building, github y media 2x2; proyectos secundarios, stack, social, writing, achievement, custom y collab 2x1; metric, community, certification y cv 1x1; ecosystem 4x2.
+- Ritmo: combiná tamaños y tipos. Evitá filas idénticas de tarjetas 1x1 o 2x1 y no repitas el mismo tipo 4 veces seguidas.
+- Estantes de 4 columnas, sin huecos huérfanos. Anchos 1, 2 o 4.
+- 6 a 12 bloques visibles con contenido real. Menos de 4 se ve vacío; más de 14 es ruido. Cero placeholders.
+- Anti-patrones: hero al final, un 4x2 vacío, un hueco de 1 columna, un 1x1 con demasiado texto, o un board de ocho tarjetas 2x1 iguales.
+- `grid.issues` marca duplicados, huecos, poca variedad, bloques desproporcionados y boards cortos o saturados. Corregí con `arrange_blocks` y revisá el ASCII del `dry_run` antes de aplicar.
 
 Prompts: `armar_mi_perfil` (arma el perfil y no escribe hasta un sí) y `publicar_avance` (confirma el texto y publica un avance). Están copiables en https://huevsite.io/mcp#prompts
 

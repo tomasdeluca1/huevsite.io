@@ -108,10 +108,18 @@ export const arrangeBlocksInputSchema = z.object({
     .boolean()
     .optional()
     .describe("true: arma un layout prolijo. Oculta bloques duplicados (por ejemplo dos hero con la misma bio), saca links vacíos, ordena (perfil, en qué estoy, proyectos, prueba, contacto) y acomoda los tamaños para que la grilla no tenga huecos."),
+  preset: z
+    .enum(["balanced", "spotlight", "minimal"])
+    .optional()
+    .describe("Con tidy: balanced (default, hero 4x2 y proyecto estrella), spotlight (proyecto protagonista 4x2) o minimal (composición compacta)."),
+  style: z
+    .enum(["balanced", "spotlight", "minimal"])
+    .optional()
+    .describe("Alias de preset. Si vienen los dos, gana preset."),
   keep_sizes: z
     .boolean()
     .optional()
-    .describe("Con tidy: respeta el ancho y alto que eligió la persona en vez de usar el tamaño base de cada tipo."),
+    .describe("Con tidy: respeta el ancho y alto que eligió la persona en vez de usar el tamaño del preset."),
   blocks: z
     .array(
       z.object({

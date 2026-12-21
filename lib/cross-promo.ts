@@ -1,10 +1,9 @@
 import type { Locale } from "@/lib/locale";
 
-/** Slug of this product. Every cross link uses it as utm_source. */
-export const PRODUCT_SLUG = "huevsiteio";
-
-export const CROSS_PROMO_MEDIUM = "cross_promo";
-export const CROSS_PROMO_CAMPAIGN = "huevsite_family";
+/** UTM set every outbound link to a product of Tomás carries. */
+export const REFERRAL_UTM_SOURCE = "huevsite.io";
+export const REFERRAL_UTM_MEDIUM = "referral";
+export const REFERRAL_UTM_CAMPAIGN = "crosspromo";
 
 export const PLACEMENTS = [
   "attribution",
@@ -13,6 +12,7 @@ export const PLACEMENTS = [
   "founder_bio",
   "project_url",
   "creator_strip",
+  "seoggestion_ad",
 ] as const;
 
 export type CrossPromoPlacement = (typeof PLACEMENTS)[number];
@@ -56,16 +56,30 @@ export const BUILDER_SIBLINGS: readonly SiblingPromo[] = [
   },
 ];
 
-export function crossPromoHref(target: CrossPromoTarget, placement: CrossPromoPlacement): string {
-  return familyHref(TARGETS[target], placement);
+/**
+ * Adds the referral UTM set to any URL, without duplicating utm_* params
+ * that are already there and keeping every other query param untouched.
+ */
+export function referralHref(href: string): string {
+  const url = new URL(href);
+  url.searchParams.set("utm_source", REFERRAL_UTM_SOURCE);
+  url.searchParams.set("utm_medium", REFERRAL_UTM_MEDIUM);
+  url.searchParams.set("utm_campaign", REFERRAL_UTM_CAMPAIGN);
+  return url.toString();
+}
+
+export function crossPromoHref(target: CrossPromoTarget): string {
+  return referralHref(TARGETS[target]);
 }
 
 /** Same UTM set as crossPromoHref, for a family URL outside TARGETS. */
-export function familyHref(href: string, placement: CrossPromoPlacement): string {
-  const url = new URL(href);
-  url.searchParams.set("utm_source", PRODUCT_SLUG);
-  url.searchParams.set("utm_medium", CROSS_PROMO_MEDIUM);
-  url.searchParams.set("utm_campaign", CROSS_PROMO_CAMPAIGN);
-  url.searchParams.set("utm_content", placement);
-  return url.toString();
+export function familyHref(href: string): string {
+  return referralHref(href);
 }
+
+/**
+ * The Seoggestion native ad on the landing. medium=ad on purpose: it's a
+ * paid-style placement, measured apart from the organic family links above.
+ */
+export const SEOGGESTION_AD_HREF =
+  "https://seoggestion.huevsite.com/?utm_source=huevsite.io&utm_medium=ad&utm_campaign=seoggestion_crosspromo";

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import { canonical } from '@/lib/seo'
+import { referralHref, TARGETS } from '@/lib/cross-promo'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('legal')
@@ -89,7 +90,7 @@ export default async function PrivacyPage() {
             <p className="text-gray-300 leading-relaxed mb-3">
               {t.rich('privacy.section4Body1', {
                 creatibro: (chunks) => (
-                  <a href="https://creatibro.com" target="_blank" rel="noopener noreferrer" className="text-white underline underline-offset-4">{chunks}</a>
+                  <a href={referralHref(TARGETS.creatibro)} target="_blank" rel="noopener noreferrer" className="text-white underline underline-offset-4">{chunks}</a>
                 ),
               })}
             </p>

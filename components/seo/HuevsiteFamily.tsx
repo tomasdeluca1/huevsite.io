@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { CrossPromoLink } from "@/components/promo/CrossPromoLink";
-import { BUILDER_SIBLINGS, crossPromoHref } from "@/lib/cross-promo";
+import { BUILDER_SIBLINGS, crossPromoHref, referralHref } from "@/lib/cross-promo";
 import { STUDIO_URL } from "@/lib/creator";
 import type { Locale } from "@/lib/locale";
 
@@ -27,7 +27,7 @@ export function HuevsiteFamily() {
             <p className="text-sm text-[var(--text-dim)]">
               {t("familyBy")}{" "}
               <CrossPromoLink
-                href={crossPromoHref("huevsite", "attribution")}
+                href={crossPromoHref("huevsite")}
                 target="huevsite"
                 placement="attribution"
                 rel="author noopener noreferrer"
@@ -38,7 +38,7 @@ export function HuevsiteFamily() {
               {t("familyByRest")}
               {" · "}
               <a
-                href={STUDIO_URL}
+                href={referralHref(STUDIO_URL)}
                 rel="noopener noreferrer"
                 target="_blank"
                 className="underline decoration-[var(--border)] underline-offset-2 hover:text-white"
@@ -48,7 +48,7 @@ export function HuevsiteFamily() {
             </p>
           </div>
           <CrossPromoLink
-            href={crossPromoHref("productos", "footer")}
+            href={crossPromoHref("productos")}
             target="productos"
             placement="footer"
             className="text-xs font-mono text-[var(--text-muted)] underline decoration-[var(--border)] underline-offset-2 hover:text-white"
@@ -60,7 +60,7 @@ export function HuevsiteFamily() {
           {BUILDER_SIBLINGS.map((product) => (
             <li key={product.target} className="min-w-0">
               <CrossPromoLink
-                href={crossPromoHref(product.target, "footer")}
+                href={crossPromoHref(product.target)}
                 target={product.target}
                 placement="footer"
                 className="font-bold text-white hover:text-[var(--accent)]"

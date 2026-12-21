@@ -82,7 +82,7 @@ export function CreatorStrip() {
                   <div className={`${cardClass} border-[var(--accent)]/30 bg-[var(--accent)]/[0.04]`}>{body}</div>
                 ) : (
                   <CrossPromoLink
-                    href={familyHref(project.url, PLACEMENT)}
+                    href={familyHref(project.url)}
                     target={hostOf(project.url)}
                     placement={PLACEMENT}
                     className={`${cardClass} border-white/[0.07] bg-white/[0.02] hover:border-[var(--accent)]/40`}
@@ -95,7 +95,7 @@ export function CreatorStrip() {
           })}
           <li className="min-w-0">
             <CrossPromoLink
-              href={crossPromoHref("productos", PLACEMENT)}
+              href={crossPromoHref("productos")}
               target="productos"
               placement={PLACEMENT}
               className="group flex h-full min-h-[112px] flex-col items-start justify-center gap-1 rounded-2xl border border-dashed border-white/10 p-3.5 text-sm font-medium text-[var(--text-dim)] transition-colors hover:border-[var(--accent)]/40 hover:text-white"

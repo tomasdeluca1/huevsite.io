@@ -333,6 +333,25 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             : t("wallTitleFallback")}
         </h1>
 
+        {/* Insignia oficial de Premios Tech.La 2026: tal cual la mandaron (sin cambiar colores ni proporciones). */}
+        <a
+          href="https://www.premiostech.la/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block"
+          onClick={() => trackLandingEvent("landing_techla_click", {})}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/premios/techla-2026-nominado-comunidad.png"
+            alt="Nominado a Premios Tech.La 2026, categoría Comunidad"
+            width={3328}
+            height={512}
+            className="h-8 w-auto md:h-10"
+            loading="eager"
+          />
+        </a>
+
         {user && (
           <div className="flex flex-wrap items-center justify-center gap-3.5">
             <Link

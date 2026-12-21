@@ -3,6 +3,7 @@ import { getAdminClient } from "@/lib/admin-auth";
 import { postBuilderOfTheWeek } from "@/lib/twitter";
 import { postBuilderOfTheWeekLinkedIn } from "@/lib/linkedin";
 import { resolveXHandles } from "@/lib/twitter-utils";
+import { processManualShowcaseWinner } from "@/lib/bdls-content-pipeline";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,18 @@ export async function POST(request: NextRequest) {
         throw error;
       }
       console.log(`[showcase-winner] ADDED winner ${userId} for ${week}`, data);
+
+      // Entrevista + WinnerEmail, igual que el cron. Si ya había
+      // invitación activa, processWinnerForWeek la reusa.
+      let pipeline: Awaited<ReturnType<typeof processManualShowcaseWinner>> | null = null;
+      try {
+        pipeline = await processManualShowcaseWinner(supabase, { userId, week });
+        console.log(
+          `[showcase-winner] pipeline ${pipeline.username} emailSent=${pipeline.emailSent} interviewId=${pipeline.interviewId}`
+        );
+      } catch (pipelineErr) {
+        console.error("[showcase-winner] pipeline error:", pipelineErr);
+      }
 
       // Publicar en X (Twitter)
       try {
@@ -105,7 +118,12 @@ export async function POST(request: NextRequest) {
         console.error("Error publicando en X:", twitterErr);
       }
 
-      return NextResponse.json({ success: true, action: 'added', winner: data });
+      return NextResponse.json({
+        success: true,
+        action: "added",
+        winner: data,
+        pipeline,
+      });
     }
   } catch (error: any) {
     console.error("Set showcase winner error:", error);

@@ -15,13 +15,32 @@ import { canonicalGithubUsername, readSocialLinks } from "@/lib/social-url";
 // Shared content pipeline used by:
 //   - /api/admin/pick-winner (Mon 03:00 UTC cron)
 //   - /api/admin/auto-bdls-from-profile (manual fallback)
+//   - /api/admin/showcase-winner (manual winner from /admin)
 //
-// Concentrates the "generate blog draft + interview row + email + tweet
+// Concentrates the "interview row + WinnerEmail + blog draft + tweet
 // drafts" flow so all entry points produce the same shape, and so the
 // reuse-form-from-last-60d logic isn't reimplemented in two places.
+// The interview invitation and WinnerEmail go out even if OpenRouter
+// fails: the builder can still answer from the form link.
 
 const REUSE_DAYS = 60;
-const resend = new Resend(process.env.RESEND_API_KEY);
+const ACTIVE_INTERVIEW_STATUSES = ["invited", "submitted", "generating", "ready"];
+
+function getResend() {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) throw new Error("RESEND_API_KEY not configured");
+  return new Resend(key);
+}
+
+function resendFailureMessage(error: unknown): string {
+  if (!error) return "Resend send failed";
+  if (typeof error === "string") return error;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return String(error);
+}
 
 export type WinnerProfile = {
   id: string;
@@ -299,17 +318,95 @@ async function sendWinnerEmail(
         formUrl,
       })
     );
-    await resend.emails.send({
+    const sendResult = await getResend().emails.send({
       from: emailFrom(),
       replyTo: emailReplyTo(),
       to: builderEmail,
       subject: "🏆 ¡Sos el builder de la semana en Huevsite!",
       html,
     });
+    if (sendResult.error) {
+      const message = resendFailureMessage(sendResult.error);
+      console.error("WinnerEmail Resend error:", message);
+      return { sent: false, error: message };
+    }
     return { sent: true, error: null };
   } catch (e: any) {
     return { sent: false, error: e?.message || String(e) };
   }
+}
+
+function interviewFormUrl(token: string): string {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io";
+  return `${siteUrl}/builder-de-la-semana/${token}`;
+}
+
+async function findActiveInterview(
+  supabase: any,
+  username: string
+): Promise<{ id: string; token: string; status: string } | null> {
+  const { data } = await supabase
+    .from("builder_interviews")
+    .select("id, token, status, expires_at")
+    .eq("builder_username", username)
+    .in("status", ACTIVE_INTERVIEW_STATUSES)
+    .order("invited_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!data?.token) return null;
+  if (data.expires_at && new Date(data.expires_at) < new Date()) return null;
+  return { id: data.id, token: data.token, status: data.status };
+}
+
+async function ensureInterviewInvitation(
+  supabase: any,
+  profile: WinnerProfile
+): Promise<{
+  interviewId: string | null;
+  token: string | null;
+  formUrl: string | null;
+  status: string | null;
+}> {
+  const existing = await findActiveInterview(supabase, profile.username);
+  if (existing) {
+    return {
+      interviewId: existing.id,
+      token: existing.token,
+      formUrl: interviewFormUrl(existing.token),
+      status: existing.status,
+    };
+  }
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: authUser } = await supabase.auth.admin.getUserById(profile.id);
+  const builderEmail = authUser?.user?.email || null;
+
+  const { data: insertedInterview, error: interviewErr } = await supabase
+    .from("builder_interviews")
+    .insert({
+      token,
+      builder_username: profile.username,
+      builder_email: builderEmail,
+      builder_name: profile.name || profile.username,
+      expires_at: expiresAt,
+      status: "invited",
+    })
+    .select("id")
+    .single();
+
+  if (interviewErr || !insertedInterview) {
+    console.error("interview insert error (non-fatal):", interviewErr);
+    return { interviewId: null, token: null, formUrl: null, status: null };
+  }
+
+  return {
+    interviewId: insertedInterview.id,
+    token,
+    formUrl: interviewFormUrl(token),
+    status: "invited",
+  };
 }
 
 export type ProcessOpts = {
@@ -338,20 +435,23 @@ export async function processWinnerForWeek(
     .maybeSingle();
 
   // Idempotent path: same builder + same week, already armed → just
-  // confirm the email got sent and exit. No new form link issued.
+  // confirm the email got sent and exit. Reuse the existing form link
+  // when the interview row is still active.
   if (existingBlogPost && !regenerate) {
+    const existingInterview = await findActiveInterview(supabase, profile.username);
+    const formUrl = existingInterview ? interviewFormUrl(existingInterview.token) : undefined;
     let emailSent = false;
     let emailError: string | null = null;
     if (sendEmail) {
-      const r = await sendWinnerEmail(supabase, profile, week);
+      const r = await sendWinnerEmail(supabase, profile, week, formUrl);
       emailSent = r.sent;
       emailError = r.error ?? null;
     }
     return {
       username: profile.username,
       blogPostId: existingBlogPost.id,
-      interviewId: null,
-      formUrl: null,
+      interviewId: existingInterview?.id ?? null,
+      formUrl: formUrl ?? null,
       source: "existing",
       emailSent,
       emailError,
@@ -378,12 +478,51 @@ export async function processWinnerForWeek(
 
   const coWinners = await getCoWinners(supabase, week, profile.id);
 
-  const aiOut = await generateInterviewContent({
-    ...answers,
-    coWinners,
-    weekLabel: week,
-    blogUrl: `https://huevsite.io/blog/${slug}`,
-  });
+  // Invite + email BEFORE OpenRouter. If generation fails, the builder
+  // still has a form link and can answer from WinnerEmail.
+  const invitation = await ensureInterviewInvitation(supabase, profile);
+  let interviewId: string | null = invitation.interviewId;
+  const formUrl = invitation.formUrl;
+
+  let emailSent = false;
+  let emailError: string | null = null;
+  if (sendEmail) {
+    const r = await sendWinnerEmail(supabase, profile, week, formUrl || undefined);
+    emailSent = r.sent;
+    emailError = r.error ?? null;
+  }
+
+  let aiOut: Awaited<ReturnType<typeof generateInterviewContent>>;
+  try {
+    aiOut = await generateInterviewContent({
+      ...answers,
+      coWinners,
+      weekLabel: week,
+      blogUrl: `https://huevsite.io/blog/${slug}`,
+    });
+  } catch (aiError: any) {
+    const generationError = aiError?.message || String(aiError);
+    console.error("OpenRouter generation error (non-fatal):", generationError);
+    if (interviewId) {
+      const failPatch: Record<string, string> = { generation_error: generationError };
+      if (!invitation.status || invitation.status === "invited") {
+        failPatch.status = "invited";
+      }
+      await supabase
+        .from("builder_interviews")
+        .update(failPatch)
+        .eq("id", interviewId);
+    }
+    return {
+      username: profile.username,
+      blogPostId: existingBlogPost?.id ?? null,
+      interviewId,
+      formUrl,
+      source,
+      emailSent,
+      emailError,
+    };
+  }
 
   const blogTags = Array.from(new Set([...(aiOut.blogTags || []), "builder-de-la-semana"]));
   const authorAvatar = profile.image || `https://huevsite.io/api/og/${profile.username}`;
@@ -451,84 +590,76 @@ export async function processWinnerForWeek(
     console.error("Typefully LinkedIn draft error (non-fatal):", e);
   }
 
-  // Synthetic builder_interviews row in status="ready" — the admin
-  // review UI keys off this. We populate intro_/projects_/quickfire_
-  // with whatever we ended up using (reused or synthesized) so future
-  // BDLS picks for this builder can find the row via
-  // findReusableInterview.
-  const token = crypto.randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: authUser } = await supabase.auth.admin.getUserById(profile.id);
-  const builderEmail = authUser?.user?.email || null;
+  // Arm the invitation created before OpenRouter: persist the reused or
+  // synthesized answers and generated drafts so admin review can proceed
+  // even if the builder never opens the form.
+  const interviewPatch = {
+    status: "ready",
+    submitted_at: new Date().toISOString(),
+    generation_error: null,
+    intro_who_are_you: answers.introWhoAreYou,
+    intro_origin_story: answers.introOriginStory,
+    intro_build_in_public: answers.introBuildInPublic,
+    projects_main_project: answers.projectsMainProject,
+    projects_problem_solved: answers.projectsProblemSolved,
+    projects_stack: answers.projectsStack,
+    projects_biggest_challenge: answers.projectsBiggestChallenge,
+    projects_users_traction: answers.projectsUsersTraction,
+    projects_links: answers.projectsLinks,
+    quickfire_tool: answers.quickfireTool,
+    quickfire_inspiration: answers.quickfireInspiration,
+    quickfire_advice: answers.quickfireAdvice,
+    quickfire_whats_next: answers.quickfireWhatsNext,
+    quickfire_where_to_find: answers.quickfireWhereToFind,
+    generated_blog_markdown: aiOut.blogMarkdown,
+    generated_linkedin_post: aiOut.linkedinPost,
+    generated_twitter_post: aiOut.twitterPost,
+    generated_instagram_caption: aiOut.instagramCaption,
+    generated_instagram_carousel_prompt: aiOut.instagramCarouselPrompt,
+    generated_instagram_story_prompt: aiOut.instagramStoryPrompt,
+    typefully_x_draft_id: xDraftId?.toString(),
+    typefully_x_draft_url: xDraftUrl,
+    typefully_linkedin_draft_id: linkedinDraftId?.toString(),
+    typefully_linkedin_draft_url: linkedinDraftUrl,
+    blog_post_id: blogPostId,
+  };
 
-  const { data: insertedInterview, error: interviewErr } = await supabase
-    .from("builder_interviews")
-    .insert({
-      token,
-      builder_username: profile.username,
-      builder_email: builderEmail,
-      builder_name: profile.name || profile.username,
-      expires_at: expiresAt,
-      status: "ready",
-      submitted_at: new Date().toISOString(),
-      intro_who_are_you: answers.introWhoAreYou,
-      intro_origin_story: answers.introOriginStory,
-      intro_build_in_public: answers.introBuildInPublic,
-      projects_main_project: answers.projectsMainProject,
-      projects_problem_solved: answers.projectsProblemSolved,
-      projects_stack: answers.projectsStack,
-      projects_biggest_challenge: answers.projectsBiggestChallenge,
-      projects_users_traction: answers.projectsUsersTraction,
-      projects_links: answers.projectsLinks,
-      quickfire_tool: answers.quickfireTool,
-      quickfire_inspiration: answers.quickfireInspiration,
-      quickfire_advice: answers.quickfireAdvice,
-      quickfire_whats_next: answers.quickfireWhatsNext,
-      quickfire_where_to_find: answers.quickfireWhereToFind,
-      generated_blog_markdown: aiOut.blogMarkdown,
-      generated_linkedin_post: aiOut.linkedinPost,
-      generated_twitter_post: aiOut.twitterPost,
-      generated_instagram_caption: aiOut.instagramCaption,
-      generated_instagram_carousel_prompt: aiOut.instagramCarouselPrompt,
-      generated_instagram_story_prompt: aiOut.instagramStoryPrompt,
-      typefully_x_draft_id: xDraftId?.toString(),
-      typefully_x_draft_url: xDraftUrl,
-      typefully_linkedin_draft_id: linkedinDraftId?.toString(),
-      typefully_linkedin_draft_url: linkedinDraftUrl,
-      blog_post_id: blogPostId,
-    })
-    .select("id")
-    .single();
-
-  let interviewId: string | null = null;
-  if (interviewErr) {
-    console.error("interview insert error (non-fatal):", interviewErr);
-  } else if (insertedInterview) {
-    interviewId = insertedInterview.id;
-    // Backfill the reverse pointer.
-    if (blogPostId) {
-      await supabase
-        .from("blog_posts")
-        .update({ interview_id: interviewId })
-        .eq("id", blogPostId);
+  if (interviewId) {
+    const { error: interviewErr } = await supabase
+      .from("builder_interviews")
+      .update(interviewPatch)
+      .eq("id", interviewId);
+    if (interviewErr) {
+      console.error("interview update error (non-fatal):", interviewErr);
+    }
+  } else {
+    const token = crypto.randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: authUser } = await supabase.auth.admin.getUserById(profile.id);
+    const { data: insertedInterview, error: interviewErr } = await supabase
+      .from("builder_interviews")
+      .insert({
+        token,
+        builder_username: profile.username,
+        builder_email: authUser?.user?.email || null,
+        builder_name: profile.name || profile.username,
+        expires_at: expiresAt,
+        ...interviewPatch,
+      })
+      .select("id")
+      .single();
+    if (interviewErr) {
+      console.error("interview insert error (non-fatal):", interviewErr);
+    } else if (insertedInterview) {
+      interviewId = insertedInterview.id;
     }
   }
 
-  // Public URL the builder follows to upgrade the auto-armed draft
-  // with their own words. The form endpoint accepts both `invited` and
-  // `ready` rows, so this works against the synthetic interview row
-  // we just created.
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io";
-  const formUrl = `${siteUrl}/builder-de-la-semana/${token}`;
-
-  // Winner email last so any earlier failure surfaces before we tell
-  // the builder anything.
-  let emailSent = false;
-  let emailError: string | null = null;
-  if (sendEmail) {
-    const r = await sendWinnerEmail(supabase, profile, week, formUrl);
-    emailSent = r.sent;
-    emailError = r.error ?? null;
+  if (interviewId && blogPostId) {
+    await supabase
+      .from("blog_posts")
+      .update({ interview_id: interviewId })
+      .eq("id", blogPostId);
   }
 
   return {
@@ -540,6 +671,27 @@ export async function processWinnerForWeek(
     emailSent,
     emailError,
   };
+}
+
+export async function processManualShowcaseWinner(
+  supabase: any,
+  opts: { userId: string; week: string }
+): Promise<ProcessResult> {
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("id, username, name, tagline, location, github_handle, image")
+    .eq("id", opts.userId)
+    .maybeSingle();
+
+  if (error || !profile) {
+    throw new Error(error?.message || `Perfil ${opts.userId} no encontrado`);
+  }
+
+  return processWinnerForWeek(supabase, {
+    profile,
+    week: opts.week,
+    sendEmail: true,
+  });
 }
 
 // After all individual posts are generated for a multi-winner week,

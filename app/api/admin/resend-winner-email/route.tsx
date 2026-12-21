@@ -9,7 +9,9 @@ import { emailFrom, emailReplyTo } from "@/lib/email-from";
 
 export const dynamic = "force-dynamic";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+function getResend() {
+    return new Resend(process.env.RESEND_API_KEY);
+}
 
 export async function POST(request: NextRequest) {
     try {
@@ -53,6 +55,7 @@ export async function POST(request: NextRequest) {
 
         const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io";
         const emailResults: { username: string; email?: string; sent: boolean; formUrl?: string; error?: string }[] = [];
+        let resendFailed = false;
 
         for (const profile of profiles) {
             try {
@@ -105,7 +108,7 @@ export async function POST(request: NextRequest) {
                     })
                 );
 
-                await resend.emails.send({
+                const sendResult = await getResend().emails.send({
                     from: emailFrom(),
                     replyTo: emailReplyTo(),
                     to: userEmail,
@@ -113,12 +116,30 @@ export async function POST(request: NextRequest) {
                     html,
                 });
 
+                if (sendResult.error) {
+                    const detail = sendResult.error.message || "Resend send failed";
+                    console.error(`❌ Resend error enviando email a ${profile.username}:`, detail);
+                    resendFailed = true;
+                    emailResults.push({ username: profile.username, email: userEmail, sent: false, formUrl, error: detail });
+                    continue;
+                }
+
                 console.log(`✅ Email enviado a ${userEmail} (${profile.username})`);
                 emailResults.push({ username: profile.username, email: userEmail, sent: true, formUrl });
             } catch (err: any) {
                 console.error(`❌ Error enviando email a ${profile.username}:`, err);
                 emailResults.push({ username: profile.username, sent: false, error: err?.message });
             }
+        }
+
+        if (resendFailed) {
+            const resendFailure = emailResults.find((result) => !result.sent && result.error);
+            return NextResponse.json({
+                success: false,
+                error: resendFailure?.error || "Resend send failed",
+                week,
+                results: emailResults,
+            }, { status: 500 });
         }
 
         return NextResponse.json({

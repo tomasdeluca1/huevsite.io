@@ -374,9 +374,11 @@ async function run() {
       blocks.push(block({ id: id(101 + i), type: types[Math.floor(rand() * types.length)], order: i + 1, col_span: 1 + Math.floor(rand() * 4), row_span: 1 + Math.floor(rand() * 3) }));
     }
     for (const keepSizes of [false, true]) {
-      const plan = planTidy(blocks, { keepSizes });
-      const laid = blocks.map((item) => ({ ...item, ...(plan.layout.get(item.id) || {}) })).filter((item) => item.visible).sort((a, b) => a.order - b.order);
-      if (gridHoles(laid) !== 0 || gridHoles(laid, 2) !== 0) everyLayoutClean = false;
+      for (const preset of ["balanced", "spotlight", "minimal"] as const) {
+        const plan = planTidy(blocks, { keepSizes, preset });
+        const laid = blocks.map((item) => ({ ...item, ...(plan.layout.get(item.id) || {}) })).filter((item) => item.visible).sort((a, b) => a.order - b.order);
+        if (gridHoles(laid) !== 0 || gridHoles(laid, 2) !== 0) everyLayoutClean = false;
+      }
     }
   }
   ok("tidy no deja huecos con 200 perfiles al azar (4 y 2 columnas)", everyLayoutClean);
@@ -409,6 +411,12 @@ async function run() {
   ok("arrange_blocks con dry_run no guarda", dry.ok && dry.data.dry_run === true && untouched === 2);
   const dryPreview = dry.ok ? (dry.data.preview as { grid: { blocks: { type: string; visible: boolean }[] } }).grid.blocks : [];
   ok("el dry_run de arrange_blocks muestra un solo hero", dryPreview.filter((item) => item.type === "hero" && item.visible).length === 1);
+  const dryAscii = dry.ok ? String((dry.data.preview as { grid?: { ascii?: string } }).grid?.ascii || "") : "";
+  ok("el dry_run de arrange_blocks dibuja la grilla ASCII", dryAscii.includes("hero") && dryAscii.includes("4x2") && (dryAscii.includes("|") || dryAscii.includes("│")), dryAscii.slice(0, 180));
+  const spotlightStore = memory({ profile: proProfile, blocks: messy() });
+  const spotlight = await arrangeBlocks(spotlightStore, USER, { tidy: true, preset: "spotlight" });
+  const spotlightStar = (await spotlightStore.listMainBlocks(USER)).filter((item) => item.visible && item.type === "project").sort((a, b) => a.order - b.order)[0];
+  ok("arrange_blocks spotlight agranda el proyecto protagonista", spotlight.ok && spotlightStar?.col_span === 4 && spotlightStar?.row_span === 2, JSON.stringify(spotlightStar && [spotlightStar.col_span, spotlightStar.row_span]));
 
   // Encuadre de la foto.
   const focusStore = memory({ blocks: [block({ id: id(70), type: "hero", data: { avatarUrl: "https://x/a.webp" } })] });
@@ -528,6 +536,7 @@ async function run() {
   const llms = fs.readFileSync(path.join(__dirname, "../public/llms.txt"), "utf8");
   const llmsFull = fs.readFileSync(path.join(__dirname, "../public/llms-full.txt"), "utf8");
   ok("llms.txt describe el endpoint, la auth y las tools", ["https://huevsite.io/api/mcp", "https://huevsite.io/mcp", "OAuth", "get_my_profile", "armar_mi_perfil"].every((bit) => llms.includes(bit) && llmsFull.includes(bit)));
+  ok("llms.txt lista arrange_blocks, presets y dry_run", ["arrange_blocks", "balanced", "spotlight", "minimal", "dry_run", "4x2"].every((bit) => llms.includes(bit) && llmsFull.includes(bit)));
   // dry_run: misma lógica, cero escrituras.
   const tool = (name: string) => MCP_TOOLS.find((item) => item.name === name)!.handler;
   const dryId = "10000000-0000-4000-8000-0000000000d1";

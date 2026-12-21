@@ -160,6 +160,8 @@ ok("VS Code instala http sin token", vscodeInstallLink(RESOURCE).startsWith("vsc
 
 ok("el prompt de arranque pide el perfil y una confirmación", STARTER_PROMPT.includes("get_my_profile") && STARTER_PROMPT.includes("que sí") && STARTER_PROMPT.includes("post_update"));
 ok("las instrucciones del servidor dicen lo mismo", MCP_INSTRUCTIONS.includes("get_my_profile") && MCP_INSTRUCTIONS.includes("post_update") && MCP_INSTRUCTIONS.includes("armar_mi_perfil"));
+ok("las instrucciones traen criterio de board", ["4x2", "arrange_blocks", "spotlight", "grid.ascii", "Anti-patrones"].every((bit) => MCP_INSTRUCTIONS.includes(bit)));
+ok("el prompt de arranque pide criterio de board", ["grid.ascii", "preset", "4x2", "dry_run: true"].every((bit) => STARTER_PROMPT.includes(bit)));
 const docs = [esMessages.mcpDocs, enMessages.mcpDocs];
 ok("hay tutorial de los cuatro clientes en ambos idiomas", docs.every(({ cursorSteps, vscodeSteps, claudeSteps, chatgptSteps }) =>
   [cursorSteps, vscodeSteps, claudeSteps, chatgptSteps].every((steps) => steps.length >= 3)));

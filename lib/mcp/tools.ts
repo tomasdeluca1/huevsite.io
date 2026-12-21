@@ -449,7 +449,9 @@ export async function arrangeBlocks(store: McpStore, userId: string, raw: unknow
   const board = boardBlocks(await store.listMainBlocks(userId), boardIndex);
   const byId = new Map(board.map((block) => [block.id, block]));
 
-  const plan = input.tidy ? planTidy(board, { keepSizes: input.keep_sizes === true }) : { layout: new Map<string, LayoutPatch>(), data: new Map<string, Record<string, unknown>>(), notes: [] as string[] };
+  const plan = input.tidy
+    ? planTidy(board, { keepSizes: input.keep_sizes === true, preset: input.preset || input.style })
+    : { layout: new Map<string, LayoutPatch>(), data: new Map<string, Record<string, unknown>>(), notes: [] as string[] };
   for (const change of input.blocks || []) {
     if (!byId.has(change.id)) return toolError("not_found", `No encontramos el bloque ${change.id} en tu perfil publicado.`);
     const { id, ...patch } = change;
@@ -562,7 +564,7 @@ export const MCP_TOOLS: Array<{
 }> = [
   {
     name: "get_my_profile",
-    description: "Devuelve el perfil del dueño del token: headline, bio, links, stack, proyectos, profile_layout, link_box_style, el cupo de bloques y grid (todos los bloques del perfil publicado con orden y tamaño, más los problemas que encontró: bloques duplicados, huecos en la grilla, textos de ejemplo, links vacíos). No lee perfiles ajenos.",
+    description: "Devuelve el perfil del dueño del token: headline, bio, links, stack, proyectos, profile_layout, link_box_style, el cupo de bloques y grid (bloques del perfil publicado con orden y tamaño, grid.ascii con el dibujo de la grilla de 4 columnas, y grid.issues: duplicados, huecos, textos de ejemplo, links vacíos, poca variedad de tamaños, bloques desproporcionados, menos de 4 o más de 14 bloques visibles). No lee perfiles ajenos.",
     inputSchema: emptyInputSchema,
     handler: (store, userId) => getMyProfile(store, userId),
   },
@@ -610,7 +612,7 @@ export const MCP_TOOLS: Array<{
   },
   {
     name: "arrange_blocks",
-    description: "Acomoda la grilla del perfil publicado. Con tidy: true oculta bloques duplicados (por ejemplo dos hero con la misma bio), saca links vacíos del bloque de redes, ordena los bloques y ajusta tamaños para que no queden huecos. Con blocks podés mover, redimensionar (col_span 1-4, row_span 1-4) u ocultar/mostrar bloques puntuales. No borra nada: lo duplicado queda oculto. Con dry_run: true devuelve cómo quedaría sin guardar.",
+    description: "Acomoda la grilla del perfil publicado. Con tidy: true oculta bloques duplicados (por ejemplo dos hero con la misma bio), saca links vacíos del bloque de redes, ordena (hero primero, después proyecto estrella, prueba, stack, links) y ajusta tamaños para estantes de 4 columnas sin huecos. preset o style: balanced (default: hero 4x2 + proyecto estrella 4x2), spotlight (proyecto protagonista 4x2 y piezas de apoyo más chicas) o minimal (compacto, hero 2x2). keep_sizes respeta los tamaños elegidos. Evitá boards monótonos de puras tarjetas 2x1 y bloques 4x2 vacíos. Con blocks podés mover, redimensionar (col_span 1-4, row_span 1-4) u ocultar/mostrar bloques puntuales. No borra nada: lo duplicado queda oculto. Con dry_run: true devuelve grid.ascii (tipo, título corto y colxrow por fila) y grid.issues, sin guardar.",
     inputSchema: arrangeBlocksInputSchema,
     handler: withDryRun((store, userId, args) => arrangeBlocks(store, userId, args)),
   },

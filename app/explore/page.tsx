@@ -14,6 +14,7 @@ import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { HallOfFameButton } from "@/components/discovery/HallOfFameButton";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
+import { SponsoredSlot } from "@/components/sponsors/SponsoredSlot";
 
 export const revalidate = 60; // Revalidate simple cache every 60s
 
@@ -128,6 +129,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       {/* GRID (full-width, no rail) */}
       <main className="flex-1 px-6 md:px-10 pb-32 max-w-[1440px] mx-auto w-full pt-4">
         <ExploreClient initialTotal={totalRegistered} />
+        <SponsoredSlot placement="explore_feed" className="mt-16 max-md:mr-12" />
       </main>
 
       <HuevsiteFamily />

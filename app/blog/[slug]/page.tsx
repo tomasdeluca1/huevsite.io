@@ -22,6 +22,7 @@ import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, ORGANIZATION_ID } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
 import { BlogAuthorAvatar } from "@/components/blog/BlogAuthorAvatar";
+import { SponsoredSlot } from "@/components/sponsors/SponsoredSlot";
 
 // DB-backed BDLS posts are published ad-hoc — avoid serving cached shells
 // from the previous build that don't know about them yet.
@@ -227,6 +228,8 @@ export default async function BlogPostPage({
             ) : <div />}
           </div>
         </div>
+
+        <SponsoredSlot placement="blog_article" className="mt-16" />
 
         <RelatedPosts posts={relatedPosts} />
 

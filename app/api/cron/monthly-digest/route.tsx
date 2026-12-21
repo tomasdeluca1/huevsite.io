@@ -4,6 +4,7 @@ import { Resend } from "resend";
 import { render } from "@react-email/render";
 import { MonthlyDigestEmail } from "@/components/emails/MonthlyDigestEmail";
 import { BLOG_POSTS } from "@/lib/blog-data";
+import { getMonthTopLaunches } from "@/lib/launch-service";
 import { listAllAuthUsers } from "@/lib/list-auth-users";
 import { emailFrom, emailReplyTo } from "@/lib/email-from";
 import { marketingUnsubscribe } from "@/lib/email-compliance";
@@ -22,6 +23,7 @@ const UNSUB_MARKER = "__UNSUB_URL__";
  * 2. Showcase Top 3 Builders by Score.
  * 3. Showcase new features/blog posts.
  * 4. Send community stats.
+ * 5. Promote Builders Hunt top products and nominating another builder.
  */
 export async function GET(request: NextRequest) {
     try {
@@ -129,6 +131,13 @@ export async function GET(request: NextRequest) {
             totalNominations: nominations?.length || 0,
         };
 
+        let topLaunches: { title: string; username: string; upvoteCount: number }[] = [];
+        try {
+            topLaunches = await getMonthTopLaunches(startOfMonth.toISOString(), endOfMonth.toISOString());
+        } catch (launchError) {
+            console.error("[monthly-digest] top launches failed:", launchError);
+        }
+
         const { data: optedOut, error: optErr } = await supabase
             .from("profiles")
             .select("id")
@@ -154,6 +163,7 @@ export async function GET(request: NextRequest) {
                 monthName: displayMonth,
                 topBuilders,
                 weeklyWinners,
+                topLaunches,
                 features: featuredPosts.map(p => ({
                     title: p.title,
                     excerpt: p.excerpt,

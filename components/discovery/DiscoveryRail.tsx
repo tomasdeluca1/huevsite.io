@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Rocket, Trophy, Flame, Radio, Zap, Newspaper, Share2 } from "lucide-react";
-import { currentLaunchWeek, daysUntilWeekClose } from "@/lib/launch-week";
 import { buildBoostCheckoutUrl } from "@/lib/lemon-checkout-url";
 import { trackEvent } from "@/lib/track";
 
@@ -32,12 +31,9 @@ export interface RailWeekLaunch {
 export function DiscoveryRail({
   currentUserId,
   weekLaunches,
-  week,
 }: {
   currentUserId?: string | null;
   weekLaunches?: RailWeekLaunch[];
-  /** ISO week the launches belong to — used to build shareable deep links. */
-  week?: string;
 }) {
   const t = useTranslations("discovery");
   const [data, setData] = useState<SidebarData | null>(null);
@@ -62,11 +58,9 @@ export function DiscoveryRail({
   const myLaunch = myIdx >= 0 ? weekLaunches![myIdx] : null;
   const pathname = usePathname() || "";
   const onFeed = pathname === "/feed";
-  const closeDays = daysUntilWeekClose();
-
   const shareMyLaunch = async () => {
     if (!myLaunch) return;
-    const url = `${window.location.origin}/feed?launch=${myLaunch.id}&week=${week || currentLaunchWeek()}`;
+    const url = `${window.location.origin}/feed?launch=${myLaunch.id}`;
     trackEvent("launch_share_click", { launchId: myLaunch.id, source: "rail" });
     if (typeof navigator.share === "function") {
       try {
@@ -110,8 +104,8 @@ export function DiscoveryRail({
             >
               <Share2 size={13} /> {t("railShareCta")}
             </button>
-            {/* Launch boost: one-off $12 to pin the launch as featured for its
-                week. Pro launches are auto-featured, so this only shows for
+            {/* Launch boost: one-off $12 to pin the launch as featured for 7 days.
+                Pro launches are auto-featured, so this only shows for
                 non-featured ones — and only when the Lemon product is wired. */}
             {myLaunch.featured ? (
               <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-[var(--accent)]">
@@ -149,9 +143,6 @@ export function DiscoveryRail({
               {t("railCreateCta")}
             </Link>
           </>
-        )}
-        {closeDays > 0 && (
-          <div className="mt-2 text-[10px] text-white/30">{t("railWeekClose", { days: closeDays })}</div>
         )}
       </div>
 

@@ -6,10 +6,9 @@ export const dynamic = "force-dynamic";
 
 // Embeddable Builders Hunt badge for a launched project. The builder puts it on
 // their product/portfolio to rally votes (voting requires an account → acquisition).
-// Live (launch week): rocket + title + live votes + countdown. Featured (after):
-// "Lanzado en Builders Hunt" (evergreen, keeps the backlink). 404 if never launched.
+// Always live: rocket + title + vote count. 404 if never launched.
 // ?check=1 → JSON {found,state} so the dashboard card can self-gate. Read-only,
-// service-role; exposes only title/votes/week (no PII).
+// service-role; exposes only title/votes (no PII).
 function truncate(s: string, n: number) {
   return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
 }
@@ -35,7 +34,6 @@ export async function GET(req: Request, { params }: { params: { blockId: string 
     return new Response("Not launched on Builders Hunt", { status: 404 });
   }
 
-  const live = badge.state === "live";
   const ink = "#FFFFFF";
   const lime = "#C8FF00";
   const dim = "rgba(255,255,255,0.6)";
@@ -78,23 +76,17 @@ export async function GET(req: Request, { params }: { params: { blockId: string 
         }}
       >
         <div style={{ display: "flex", fontFamily: "JetBrainsMono, monospace", fontSize: 16, fontWeight: 700, letterSpacing: "0.18em", color: lime }}>
-          🚀 {live ? "EN BUILDERS HUNT" : "LANZADO EN BUILDERS HUNT"}
+          🚀 EN BUILDERS HUNT
         </div>
         <div style={{ display: "flex", fontSize: 46, fontWeight: 800, letterSpacing: "-0.02em", color: ink, marginTop: 6 }}>
           {truncate(badge.title, 26)}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: "JetBrainsMono, monospace", fontSize: 17, fontWeight: 700, color: dim, marginTop: 10 }}>
-          {live ? (
-            <>
-              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                <img src={tri} width={12} height={11} />
-                <span style={{ display: "flex", color: lime }}>{badge.upvotes}</span>
-              </div>
-              <span style={{ display: "flex" }}>· cierra en {badge.closeDays}d · votá en huevsite.io</span>
-            </>
-          ) : (
-            <span style={{ display: "flex", color: lime }}>huevsite.io</span>
-          )}
+          <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+            <img src={tri} width={12} height={11} />
+            <span style={{ display: "flex", color: lime }}>{badge.upvotes} votos en Builders Hunt</span>
+          </div>
+          <span style={{ display: "flex" }}>· votá en huevsite.io</span>
         </div>
       </div>
     ),
@@ -103,9 +95,7 @@ export async function GET(req: Request, { params }: { params: { blockId: string 
       height: H,
       ...(fonts ? { fonts } : {}),
       headers: {
-        "cache-control": live
-          ? "public, max-age=120, s-maxage=180, stale-while-revalidate=600"
-          : "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+        "cache-control": "public, max-age=120, s-maxage=180, stale-while-revalidate=600",
       },
     }
   );

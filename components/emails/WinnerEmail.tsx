@@ -1,6 +1,7 @@
 import * as React from "react";
 import { EmailLayout } from "./EmailLayout";
 import { EmailButton, EmailHeading, EmailHero, link, muted } from "./EmailParts";
+import { BuildersHuntEmailFooter } from "./BuildersHuntEmailFooter";
 import { safeHref } from "@/lib/safe-url";
 
 interface WinnerEmailProps {
@@ -52,5 +53,6 @@ export const WinnerEmail: React.FC<Readonly<WinnerEmailProps>> = ({ name, userna
         </p>
       </>
     )}
+    <BuildersHuntEmailFooter campaign="winner" />
   </EmailLayout>
 );

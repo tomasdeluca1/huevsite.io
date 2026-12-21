@@ -21,6 +21,11 @@ interface MonthlyDigestEmailProps {
     username: string;
     avatarUrl?: string | null;
   }[];
+  topLaunches?: {
+    title: string;
+    username: string;
+    upvoteCount: number;
+  }[];
   features: {
     title: string;
     excerpt: string;
@@ -38,6 +43,7 @@ export const MonthlyDigestEmail: React.FC<Readonly<MonthlyDigestEmailProps>> = (
   monthName,
   topBuilders,
   weeklyWinners,
+  topLaunches = [],
   features,
   stats,
   unsubscribeUrl,
@@ -102,6 +108,44 @@ export const MonthlyDigestEmail: React.FC<Readonly<MonthlyDigestEmailProps>> = (
         ))}
       </>
     )}
+
+    <EmailHeading>Top productos del mes en Builders Hunt</EmailHeading>
+    {topLaunches.length > 0 ? (
+      topLaunches.slice(0, 5).map((launch, i) => (
+        <DigestRow
+          key={`${launch.username}-${launch.title}`}
+          title={launch.title}
+          subtitle={`@${launch.username}`}
+          rank={i + 1}
+          value={`▲ ${launch.upvoteCount}`}
+          href="https://huevsite.io/feed?utm_source=email&utm_medium=email&utm_campaign=monthly-digest&utm_content=builders-hunt"
+        />
+      ))
+    ) : (
+      <p style={{ color: muted, fontSize: 15 }}>
+        Este mes todavía no hubo lanzamientos destacados. Subí el tuyo y pedí votos.
+      </p>
+    )}
+    <EmailButton href="https://huevsite.io/feed?utm_source=email&utm_medium=email&utm_campaign=monthly-digest&utm_content=builders-hunt">
+      Votar o subir un proyecto
+    </EmailButton>
+
+    <EmailHeading>Nominá al próximo Builder de la Semana</EmailHeading>
+    <p style={{ color: muted, fontSize: 15, margin: "0 0 12px" }}>
+      Entrá al perfil de un builder y tocá Nominar para sumarlo al Builder de la Semana.
+    </p>
+    <EmailButton href="https://huevsite.io/explore?utm_source=email&utm_medium=email&utm_campaign=monthly-digest&utm_content=nominate">
+      Explorar builders
+    </EmailButton>
+    <p style={{ margin: "0 0 20px" }}>
+      <a
+        style={link}
+        href="https://huevsite.io/leaderboard?utm_source=email&utm_medium=email&utm_campaign=monthly-digest&utm_content=leaderboard"
+      >
+        Ver el leaderboard →
+      </a>
+    </p>
+
     <EmailButton href="https://huevsite.io/explore?utm_source=email&utm_medium=email&utm_campaign=monthly-digest&utm_content=explore">
       Explorar la comunidad
     </EmailButton>

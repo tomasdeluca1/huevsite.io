@@ -5,7 +5,7 @@ import {
 } from "@/lib/og/shared";
 
 export const runtime = "edge";
-export const alt = "Builders Hunt — lo que se lanza esta semana en huevsite.io";
+export const alt = "Builders Hunt — productos de builders en huevsite.io";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
@@ -73,8 +73,8 @@ export default function Image() {
       footer={<FooterCTA cta="Ver Builders Hunt" hint="huevsite.io/feed" />}
     >
       <SplitBody
-        headline="Lo que se lanza esta semana."
-        sub="Cada semana los builders presentan lo que shippearon. Votá los mejores, descubrí proyectos y lanzá el tuyo."
+        headline="Lo que están lanzando los builders."
+        sub="Los builders presentan lo que shippearon. Votá los mejores, descubrí proyectos y lanzá el tuyo."
         right={
           <div
             style={{

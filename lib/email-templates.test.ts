@@ -3,6 +3,9 @@ import test from "node:test";
 import { createElement } from "react";
 import { render } from "@react-email/render";
 import { MonthlyDigestEmail } from "@/components/emails/MonthlyDigestEmail";
+import { WinnerEmail } from "@/components/emails/WinnerEmail";
+import { BadgeAwardEmail } from "@/components/emails/BadgeAwardEmail";
+import { TasteSuggestionEmail } from "@/components/emails/TasteSuggestionEmail";
 import { WeeklyDigestEmail } from "@/components/emails/WeeklyDigestEmail";
 import { TrialLifecycleEmail } from "@/components/emails/TrialLifecycleEmail";
 import { FounderBatchEmail } from "@/components/emails/FounderBatchEmail";
@@ -39,6 +42,53 @@ test("monthly recap keeps one opt-out, partial rankings, and the videos for the 
   assert.match(html, /youtube\.com\/watch\?v=v01qi9_h1hc/);
   assert.match(html, /youtube\.com\/watch\?v=HIhbzwstPyc/);
   assert.match(html, /utm_campaign=monthly-digest&amp;utm_content=explore/);
+});
+
+test("monthly recap promotes Builders Hunt products and nominating another builder", async () => {
+  const html = await render(
+    createElement(MonthlyDigestEmail, {
+      monthName: "Diciembre 2026",
+      issueMonth: "2026-12",
+      topBuilders: [],
+      weeklyWinners: [],
+      topLaunches: [
+        { title: "Nave & Co", username: "nave", upvoteCount: 18 },
+        { title: "Faro", username: "faro", upvoteCount: 11 },
+      ],
+      features: [],
+      stats: { totalBuilders: 1, totalNominations: 2 },
+      unsubscribeUrl,
+    }),
+  );
+  assert.match(html, /Top productos del mes en Builders Hunt/);
+  assert.match(html, /Nave &amp; Co/);
+  assert.match(html, /18/);
+  assert.match(html, /huevsite\.io\/feed\?[^"]*utm_campaign=monthly-digest/);
+  assert.match(html, /Nominá al próximo Builder de la Semana/);
+  assert.match(html, /Nominar/);
+  assert.match(html, /huevsite\.io\/explore\?[^"]*utm_campaign=monthly-digest/);
+  assert.match(html, /huevsite\.io\/leaderboard\?[^"]*utm_campaign=monthly-digest/);
+});
+
+test("high-open transactional mail invites a Builders Hunt vote or a nomination", async () => {
+  const winner = await render(createElement(WinnerEmail, { name: "Luz", username: "luz", week: "2026-W52" }));
+  const badge = await render(
+    createElement(BadgeAwardEmail, { name: "Luz", username: "luz", unsubscribeUrl }),
+  );
+  const taste = await render(
+    createElement(TasteSuggestionEmail, {
+      ownerName: "Luz",
+      authorName: "Ada",
+      note: "",
+      href: "https://huevsite.io/dashboard",
+    }),
+  );
+  for (const html of [winner, badge, taste]) {
+    assert.match(html, /Votá proyectos en Builders Hunt/);
+    assert.match(html, /nominá a otro builder/);
+    assert.match(html, /huevsite\.io\/feed\?/);
+    assert.match(html, /huevsite\.io\/explore\?/);
+  }
 });
 
 test("weekly recap without a video pick links to the channel and keeps the sponsor and campaign links", async () => {

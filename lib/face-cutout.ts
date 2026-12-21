@@ -7,7 +7,7 @@ import { safeFetch } from "@/lib/safe-fetch";
 // en storage. Corre en segundo plano después de que el builder deja su testimonio.
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const VISION_MODEL = "google/gemini-2.5-flash";
+const VISION_MODEL = "google/gemini-3.8-flash";
 const IMAGE_MODEL = "google/gemini-3-pro-image-preview";
 export const FACE_HEIGHT = 512;
 const MAX_AVATAR_BYTES = 8 * 1024 * 1024;

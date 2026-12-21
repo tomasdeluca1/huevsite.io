@@ -19,13 +19,13 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 // Lun/mié/vie 14:00 UTC = 11:00 ART. Una pieza por corrida.
-// X sale por sendTweet. LinkedIn e Instagram salen por Buffer (shareNow).
+// X, LinkedIn e Instagram salen por Buffer (shareNow). X pasa por sendTweet.
 // AVANCES_CRON_ENABLED tiene que ser "true" para publicar. preview=1, dry_run=1
 // o AVANCES_CRON_DRY_RUN=true arman la pieza y no publican.
 
 function publishers(): AvancesPublishers {
   return {
-    xConfigured: !!process.env.TWITTER_API_KEY,
+    xConfigured: bufferChannelConfigured(process.env.BUFFER_X_CHANNEL_ID),
     linkedinConfigured: bufferChannelConfigured(process.env.BUFFER_LINKEDIN_CHANNEL_ID),
     instagramConfigured: bufferChannelConfigured(process.env.BUFFER_IG_CHANNEL_ID),
     async resolveXMention(username) {

@@ -33,7 +33,10 @@ LEMON_SQUEEZY_STORE_ID        # Store ID used to create yearly Pro checkouts
 LEMON_SQUEEZY_YEARLY_VARIANT_ID # Optional override for the $79 USD yearly variant (no Lemon trial)
 NEXT_PUBLIC_FF_SOCIAL          # "true" to enable social features
 ADMIN_SECRET
-TWITTER_API_KEY / SECRET / ACCESS_TOKEN / ACCESS_SECRET
+BUFFER_API_KEY                 # Buffer API key for X, LinkedIn and Instagram posts
+BUFFER_X_CHANNEL_ID            # Buffer channel id for @huevsite_io on X
+BUFFER_LINKEDIN_CHANNEL_ID     # Buffer channel id for the LinkedIn page
+BUFFER_IG_CHANNEL_ID           # Buffer channel id for Instagram
 GITHUB_TOKEN                   # app-level GitHub PAT (classic, no scopes needed for public data) used by lib/github-service.ts. Raises the API limit to 5000/h and unlocks GraphQL (real contribution heatmap + per-month commits). Without it, the GitHub block falls back to unauthenticated REST (rate-limited, no heatmap/commits).
 LAUNCHY_WEBHOOK_SECRET         # shared secret for the inbound Launchy webhook (app/api/webhooks/launchy). Must match HUEVSITE_WEBHOOK_SECRET in the launchy repo. Generate with: openssl rand -base64 32
 LEMON_BOOST_VARIANT_ID         # Lemon variant id of the one-time $12 "Launch boost" product — order_created with this variant flips project_launches.featured (webhook validates ownership via custom_data)

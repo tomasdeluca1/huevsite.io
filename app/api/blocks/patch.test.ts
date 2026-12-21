@@ -19,10 +19,6 @@ async function patchBlock(t: TestContext, id: string, scope: string | null) {
     NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY: "mock-publishable-key",
     SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key",
-    TWITTER_API_KEY: "mock-key",
-    TWITTER_API_SECRET: "mock-secret",
-    TWITTER_ACCESS_TOKEN: "mock-token",
-    TWITTER_ACCESS_SECRET: "mock-access-secret",
   };
   t.after(() => { process.env = env; });
   const { PATCH } = await import("./[id]/route");

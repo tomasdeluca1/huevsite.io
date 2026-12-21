@@ -1095,6 +1095,25 @@ nav {
   }
 }
 
+/* El editor de Taste Master trabaja sobre la grilla real de 4 columnas,
+   también en pantallas angostas (con scroll horizontal). */
+.taste-board-grid.huevsite-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(110px, auto);
+}
+.taste-board-grid.huevsite-grid > * {
+  grid-column: auto !important;
+  grid-row: auto !important;
+}
+.taste-board-grid .col-span-1 { grid-column: span 1 !important; }
+.taste-board-grid .col-span-2 { grid-column: span 2 !important; }
+.taste-board-grid .col-span-3 { grid-column: span 3 !important; }
+.taste-board-grid .col-span-4 { grid-column: span 4 !important; }
+.taste-board-grid .row-span-1 { grid-row: span 1 !important; }
+.taste-board-grid .row-span-2 { grid-row: span 2 !important; }
+.taste-board-grid .row-span-3 { grid-row: span 3 !important; }
+.taste-board-grid .row-span-4 { grid-row: span 4 !important; }
+
 /* Winner showcase: controlled grid for the "demo" environment */
 @media (min-width: 1200px) {
   .winner-showcase-grid .huevsite-grid {

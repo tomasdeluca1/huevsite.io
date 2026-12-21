@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "El pedido no se pudo leer." }, { status: 400 });
   }
 
-  if (!body.id || (body.action !== "apply" && body.action !== "dismiss")) {
+  if (!body.id || (body.action !== "apply" && body.action !== "dismiss" && body.action !== "undo")) {
     return NextResponse.json({ error: "Falta la sugerencia o la acción." }, { status: 400 });
   }
 
@@ -33,11 +33,11 @@ export async function POST(request: Request) {
   if (error || !suggestion || suggestion.owner_id !== user.id) {
     return NextResponse.json({ error: "No encontramos esa sugerencia." }, { status: 404 });
   }
-  if (suggestion.status !== "pending") {
-    return NextResponse.json({ error: "Esa sugerencia ya fue resuelta." }, { status: 409 });
-  }
 
   if (body.action === "dismiss") {
+    if (suggestion.status !== "pending") {
+      return NextResponse.json({ error: "Esa sugerencia ya fue resuelta." }, { status: 409 });
+    }
     const { error: updateError } = await admin
       .from("taste_suggestions")
       .update({ status: "dismissed", resolved_at: new Date().toISOString() })
@@ -46,6 +46,26 @@ export async function POST(request: Request) {
       .eq("status", "pending");
     if (updateError) return NextResponse.json({ error: "No pudimos descartarla." }, { status: 500 });
     return NextResponse.json({ ok: true, status: "dismissed" });
+  }
+
+  if (body.action === "undo") {
+    if (suggestion.status !== "applied") {
+      return NextResponse.json({ error: "Solo se puede deshacer una sugerencia aplicada." }, { status: 409 });
+    }
+    const { error: undoError } = await admin.rpc("undo_taste_suggestion", {
+      p_suggestion_id: suggestion.id,
+      p_owner_id: user.id,
+    });
+    if (undoError && isMissingSchema(undoError)) {
+      return NextResponse.json({ error: "Deshacer necesita la migración en la base." }, { status: 503 });
+    }
+    if (undoError) return NextResponse.json({ error: "No pudimos deshacer la sugerencia." }, { status: 500 });
+    await scoreService.recomputeScore(user.id);
+    return NextResponse.json({ ok: true, status: "pending" });
+  }
+
+  if (suggestion.status !== "pending") {
+    return NextResponse.json({ error: "Esa sugerencia ya fue resuelta." }, { status: 409 });
   }
 
   const { error: applyError } = await admin.rpc("apply_taste_suggestion", {

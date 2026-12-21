@@ -9,6 +9,7 @@ import { getContrastColor, type BlockType, type ProfileData } from "@/lib/profil
 import { getBadgeProgress, summarizeQuests, type QuestAction } from "@/lib/badge-progress";
 import type { ProfilePulse } from "@/app/api/profile/pulse/route";
 import { DashboardSponsor } from "./DashboardSponsor";
+import { PendingSuggestionBanner } from "@/components/dashboard/PendingSuggestionBanner";
 
 interface Props {
   profile: ProfileData;
@@ -74,6 +75,8 @@ export function DashboardHome({ profile, pulse, visibleBlockCount, onEdit, onAdd
         <h1 className="text-3xl font-extrabold tracking-tight text-white md:text-4xl">{t("homeWelcome", { name: profile.displayName || profile.username })}</h1>
         <p className="mt-2 text-sm leading-relaxed text-white/50">{t("homeIntro")}</p>
       </header>
+
+      <PendingSuggestionBanner />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-5">

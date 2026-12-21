@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { deliverTasteSuggestionEmail } from "@/lib/taste-email";
 import { isMissingSchema, parseSuggestionBlocks, parseSuggestionNote } from "@/lib/taste-master";
+import { boardFingerprint } from "@/lib/board-layout";
 
 async function sessionUser() {
   const supabase = createClient();
@@ -26,9 +27,16 @@ export async function GET() {
   if (error) return NextResponse.json({ error: "No pudimos leer las sugerencias." }, { status: 500 });
 
   const ids = Array.from(new Set((data || []).flatMap((row) => [row.author_id, row.owner_id])));
-  const { data: profiles } = ids.length
-    ? await admin.from("profiles").select("id, username, name").in("id", ids)
-    : { data: [] };
+  let profiles: Array<{ id: string; username: string; name: string | null; image?: string | null; community_role?: string | null }> = [];
+  if (ids.length) {
+    const rich = await admin.from("profiles").select("id, username, name, image, community_role").in("id", ids);
+    if (rich.error) {
+      const legacy = await admin.from("profiles").select("id, username, name, image").in("id", ids);
+      profiles = legacy.data || [];
+    } else {
+      profiles = rich.data || [];
+    }
+  }
   const byId = new Map((profiles || []).map((profile) => [profile.id, profile]));
 
   return NextResponse.json({
@@ -85,18 +93,40 @@ export async function POST(request: Request) {
   if (ownerError || !owner) return NextResponse.json({ error: "No encontramos ese perfil." }, { status: 404 });
   if (owner.id === user.id) return NextResponse.json({ error: "No podés sugerirte una estructura a vos mismo." }, { status: 400 });
 
-  const { data: suggestion, error } = await admin
-    .from("taste_suggestions")
-    .insert({
-      author_id: user.id,
-      owner_id: owner.id,
-      board_index: owner.published_board ?? 0,
-      blocks: blocks.blocks,
-      note: note.note,
-      status: "pending",
-    })
-    .select("id")
-    .single();
+  const boardIndex = owner.published_board ?? 0;
+  const { data: ownerBlocks } = await admin
+    .from("blocks")
+    .select("id, type, order, col_span, row_span, visible, data")
+    .eq("user_id", owner.id)
+    .is("sub_site_id", null)
+    .eq("board_index", boardIndex);
+  const sourceFingerprint = boardFingerprint(
+    (ownerBlocks || []).map((block) => ({
+      id: block.id,
+      type: block.type,
+      order: block.order,
+      col_span: block.col_span,
+      row_span: block.row_span,
+      visible: block.visible,
+      data: block.data,
+    }))
+  );
+
+  const insertRow = {
+    author_id: user.id,
+    owner_id: owner.id,
+    board_index: boardIndex,
+    blocks: blocks.blocks,
+    note: note.note,
+    status: "pending" as const,
+    source_fingerprint: sourceFingerprint,
+  };
+
+  let { data: suggestion, error } = await admin.from("taste_suggestions").insert(insertRow).select("id").single();
+  if (error && isMissingSchema(error)) {
+    const { source_fingerprint: _fp, ...legacy } = insertRow;
+    ({ data: suggestion, error } = await admin.from("taste_suggestions").insert(legacy).select("id").single());
+  }
 
   if (error && isMissingSchema(error)) {
     return NextResponse.json({ error: "Taste Master todavía no está activo en la base." }, { status: 503 });

@@ -2,16 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { currentLaunchWeek, compareWeeks } from "@/lib/launch-week";
-import { getWeekLaunches, createLaunch } from "@/lib/launch-service";
+import { getLaunches, createLaunch, parseLaunchSort } from "@/lib/launch-service";
 import { getWeekSponsor } from "@/lib/sponsor-bookings";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/launches?week=YYYY-Wxx — ranked launches for a week (never future).
+// GET /api/launches?sort=trending|top|new — evergreen Builders Hunt feed.
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  let week = searchParams.get("week") || currentLaunchWeek();
-  if (compareWeeks(week, currentLaunchWeek()) > 0) week = currentLaunchWeek();
+  const sort = parseLaunchSort(searchParams.get("sort"));
+  const week = currentLaunchWeek();
 
   try {
     const supabase = await createClient();
@@ -19,20 +19,20 @@ export async function GET(req: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser();
     const [{ launches, votedIds }, sponsor] = await Promise.all([
-      getWeekLaunches(week, user?.id || null),
+      getLaunches(sort, user?.id || null),
       getWeekSponsor(week).catch((error) => {
         console.error("[launches] sponsor lookup failed:", error);
         return null;
       }),
     ]);
-    return NextResponse.json({ week, launches, votedIds, ...(sponsor ? { sponsor } : {}) });
+    return NextResponse.json({ sort, week, launches, votedIds, ...(sponsor ? { sponsor } : {}) });
   } catch (e) {
     console.error("[launches] feed error:", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 }
 
-// POST /api/launches  { blockId, week? } — launch a project into a week.
+// POST /api/launches  { blockId, week? } — launch a project into Builders Hunt.
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const {

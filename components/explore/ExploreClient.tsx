@@ -10,6 +10,7 @@ import { motion } from "framer-motion";
 import { ScoreInfoModal } from "@/components/social/ScoreInfoModal";
 import { CONTINENTS, CONTINENT_LABELS, countriesByContinent, countryName, flagEmoji, type Continent } from "@/lib/countries";
 import { getInitialExploreSearch, getUpdatedExploreSearchUrl } from "@/lib/explore-search";
+import { TasteMasterBadge } from "@/components/taste/TasteMasterBadge";
 
 const VALID_EXPLORE_SORTS = new Set([
   "score",
@@ -34,6 +35,7 @@ interface ExploreProfile {
   builder_score?: number;
   is_winner?: boolean;
   country?: string | null;
+  community_role?: string | null;
 }
 
 export function ExploreClient({ initialTotal }: { initialTotal: number }) {
@@ -554,6 +556,7 @@ function ProfileCard({ profile, index, isMobile }: { profile: ExploreProfile; in
                     {profile.country && (
                       <span className="text-base leading-none shrink-0" title={profile.country}>{flagEmoji(profile.country)}</span>
                     )}
+                    {profile.community_role === "taste_master" && <TasteMasterBadge size="sm" />}
                     {showWinnerBadge && (
                       <motion.div
                         animate={{ rotate: [0, 10, -10, 0] }}

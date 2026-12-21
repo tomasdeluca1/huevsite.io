@@ -1,6 +1,7 @@
 import * as React from "react";
 import { EmailLayout } from "./EmailLayout";
 import { EmailButton, EmailHero, muted, panel } from "./EmailParts";
+import { BuildersHuntEmailFooter } from "./BuildersHuntEmailFooter";
 
 interface BadgeAwardEmailProps {
   name: string;
@@ -37,6 +38,7 @@ export const BadgeAwardEmail: React.FC<Readonly<BadgeAwardEmailProps>> = ({
       <EmailButton href="https://huevsite.io/dashboard">Copiar mi badge</EmailButton>
       <p style={{ color: muted, fontSize: 14 }}>¿Lo preferís a mano? Pegá este HTML en tu sitio:</p>
       <code style={{ ...panel, display: "block", fontSize: 13, wordBreak: "break-all" }}>{html}</code>
+      <BuildersHuntEmailFooter campaign="badge-award" />
     </EmailLayout>
   );
 };

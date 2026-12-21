@@ -28,7 +28,6 @@ Disallow: /api/
 # La server card es metadata pública del MCP (SEP-2127). El resto de /api/
 # sigue cerrado. Allow más específico que Disallow, para que gane el match.
 Allow: /api/mcp/server-card
-Disallow: /_next/
 Disallow: /dashboard
 Disallow: /onboarding
 Disallow: /admin

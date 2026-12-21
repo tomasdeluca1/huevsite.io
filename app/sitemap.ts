@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next'
 import { createClient } from '@supabase/supabase-js'
 import { BLOG_POSTS } from '@/lib/blog-data'
+import { buildSubSiteRoutes } from '@/lib/sitemap-sub-sites'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://huevsite.io'
@@ -97,24 +98,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Sub-sites (/[username]/[slug]): páginas públicas reales que hasta ahora
   // no estaban en el sitemap, o sea que solo se descubrían por link interno.
+  //
+  // Se excluyen los sub-sites cuyo dueño perdió Pro: esas URLs devuelven un
+  // 307 hacia /<username> (app/[username]/[slug]/page.tsx, ownerLostPro), y
+  // un sitemap con redirects es "Página con redirección" en Search Console.
+  // buildSubSiteRoutes aplica el mismo criterio que la página: hasProAccess.
   let subSiteRoutes: MetadataRoute.Sitemap = []
   try {
     const { data: subSites } = await supabase
       .from('sub_sites')
-      .select('slug, created_at, updated_at, profiles!inner(username)')
+      .select('slug, created_at, updated_at, profiles!inner(username, subscription_tier, pro_since, referral_reward_expires_at, free_trial_ends_at)')
 
-    subSiteRoutes = (subSites || [])
-      .map((subSite: any) => {
-        const username = subSite.profiles?.username
-        if (!username || !subSite.slug) return null
-        return {
-          url: `${SITE_URL}/${username}/${subSite.slug}`,
-          lastModified: new Date(subSite.updated_at || subSite.created_at || now),
-          changeFrequency: 'weekly' as const,
-          priority: 0.6,
-        }
-      })
-      .filter(Boolean) as MetadataRoute.Sitemap
+    subSiteRoutes = buildSubSiteRoutes((subSites || []) as any, SITE_URL, now)
   } catch {
     // Si la relación/tabla no está disponible, el sitemap sigue siendo válido
     // sin los sub-sites — nunca romper el sitemap entero por esto.

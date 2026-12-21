@@ -9,10 +9,8 @@ import {
 } from "@/lib/openrouter";
 import { createTypefullyDraft, getTypefullyDraftUrl } from "@/lib/typefully";
 import { WinnerEmail } from "@/components/emails/WinnerEmail";
-import { sendRenderedEmail } from "@/lib/email";
 import { emailFrom, emailReplyTo } from "@/lib/email-from";
 import { canonicalGithubUsername, readSocialLinks } from "@/lib/social-url";
-import { InterviewNotificationEmail } from "@/components/emails/InterviewNotificationEmail";
 
 // Shared content pipeline used by:
 //   - /api/admin/pick-winner (Mon 03:00 UTC cron)
@@ -514,33 +512,6 @@ export async function processWinnerForWeek(
         .update({ interview_id: interviewId })
         .eq("id", blogPostId);
     }
-  }
-
-  // One-shot admin notification per pick. Same email the form-submit
-  // flow sends, just triggered from the cron path now.
-  try {
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io";
-    await sendRenderedEmail({
-      to: process.env.NOTIFY_EMAIL || "",
-      subject: `🎙️ ${profile.name || profile.username} es Builder de la Semana (auto-armado)`,
-      react: React.createElement(InterviewNotificationEmail, {
-        builderName: profile.name || profile.username,
-        builderUsername: profile.username,
-        blogTitle: aiOut.blogTitle,
-        blogExcerpt: aiOut.blogExcerpt,
-        xDraftUrl,
-        linkedinDraftUrl,
-        adminUrl: `${siteUrl}/admin`,
-      }),
-    });
-    if (interviewId) {
-      await supabase
-        .from("builder_interviews")
-        .update({ admin_notified_at: new Date().toISOString() })
-        .eq("id", interviewId);
-    }
-  } catch (e) {
-    console.error("Admin notification email error (non-fatal):", e);
   }
 
   // Public URL the builder follows to upgrade the auto-armed draft

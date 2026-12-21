@@ -26,6 +26,13 @@ interface InterviewData {
   // Canonical URL of this interview's blog post. Passed in so the model uses
   // the REAL link in the LinkedIn/Twitter CTAs instead of hallucinating one.
   blogUrl?: string;
+  // Optional builder review round: apply this feedback on top of the previous
+  // generated note instead of writing from scratch.
+  revisionFeedback?: string;
+  previousBlogMarkdown?: string;
+  previousTwitterPost?: string;
+  previousLinkedinPost?: string;
+  previousInstagramCaption?: string;
 }
 
 // Subset of InterviewData carried per-builder for the joint carousel prompt.
@@ -165,7 +172,28 @@ Herramienta que no podrías dejar de usar: ${data.quickfireTool}
 Builder/creador que te inspire: ${data.quickfireInspiration}
 Un consejo para builders: ${data.quickfireAdvice}
 ¿Qué viene después?: ${data.quickfireWhatsNext}
-¿Dónde te encuentran?: ${data.quickfireWhereToFind}`;
+¿Dónde te encuentran?: ${data.quickfireWhereToFind}${
+    data.revisionFeedback
+      ? `
+
+--- REVISIÓN DEL BUILDER ---
+El builder pidió cambios sobre la nota ya generada. Aplicá este feedback sin inventar hechos nuevos ni cambiar datos que no mencionó.
+Feedback:
+${data.revisionFeedback}
+
+Nota anterior (blog):
+${data.previousBlogMarkdown || "(sin nota previa)"}
+
+Tweet anterior:
+${data.previousTwitterPost || "(sin tweet previo)"}
+
+LinkedIn anterior:
+${data.previousLinkedinPost || "(sin post previo)"}
+
+Caption de Instagram anterior:
+${data.previousInstagramCaption || "(sin caption previa)"}`
+      : ""
+  }`;
 }
 
 function formatJointBuildersForAI(

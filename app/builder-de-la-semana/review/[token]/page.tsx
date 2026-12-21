@@ -38,6 +38,8 @@ interface ReviewData {
   status: string;
   approvedAt: string | null;
   previousFeedback: string | null;
+  revisionCount: number;
+  blogUrl: string | null;
   content: {
     blogMarkdown: string | null;
     twitterPost: string | null;
@@ -78,8 +80,9 @@ export default function BuilderReviewPage() {
   const [feedback, setFeedback] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<
-    | { type: "approved" }
-    | { type: "feedback_sent" }
+    | { type: "approved"; blogUrl: string | null }
+    | { type: "regenerated" }
+    | { type: "revision_limit" }
     | { type: "error"; message: string }
     | null
   >(null);
@@ -253,6 +256,9 @@ export default function BuilderReviewPage() {
         }
         setState({ type: "ready", data: json });
         if (json.previousFeedback) setFeedback(json.previousFeedback);
+        if (json.approvedAt || json.status === "published") {
+          setResult({ type: "approved", blogUrl: json.blogUrl ?? null });
+        }
       } catch {
         setState({ type: "error", message: t("review.connectionError") });
       }
@@ -293,7 +299,34 @@ export default function BuilderReviewPage() {
         });
         return;
       }
-      setResult({ type: approved ? "approved" : "feedback_sent" });
+      if (approved) {
+        setResult({ type: "approved", blogUrl: json.blogUrl ?? null });
+        await refreshInterview();
+        return;
+      }
+      if (json.revisionLimitReached) {
+        setResult({ type: "revision_limit" });
+        return;
+      }
+      if (json.regenerated && json.content && state.type === "ready") {
+        setState({
+          type: "ready",
+          data: {
+            ...state.data,
+            previousFeedback: feedback.trim() || state.data.previousFeedback,
+            revisionCount: json.revisionCount ?? state.data.revisionCount,
+            content: {
+              ...state.data.content,
+              ...json.content,
+            },
+          },
+        });
+        setFeedback("");
+        setResult({ type: "regenerated" });
+        return;
+      }
+      await refreshInterview();
+      setResult({ type: "regenerated" });
     } catch {
       setResult({ type: "error", message: t("review.connectionError") });
     } finally {
@@ -616,17 +649,45 @@ export default function BuilderReviewPage() {
                   <p className="text-sm text-green-300/80">
                     {t("review.actions.approvedBody")}
                   </p>
+                  {result.blogUrl && (
+                    <a
+                      href={result.blogUrl}
+                      className="inline-flex mt-4 text-sm font-bold text-[#C8FF00] underline underline-offset-4"
+                    >
+                      {t("review.actions.viewPublishedPost")}
+                    </a>
+                  )}
+                  {!result.blogUrl && state.data.blogUrl && (
+                    <a
+                      href={state.data.blogUrl}
+                      className="inline-flex mt-4 text-sm font-bold text-[#C8FF00] underline underline-offset-4"
+                    >
+                      {t("review.actions.viewPublishedPost")}
+                    </a>
+                  )}
                 </div>
               )}
 
-              {result?.type === "feedback_sent" && (
+              {result?.type === "regenerated" && (
                 <div className="p-6 rounded-2xl bg-[#C8FF00]/10 border border-[#C8FF00]/30 text-[#C8FF00] mb-8">
                   <div className="flex items-center gap-2 font-bold mb-1">
                     <MessageSquare size={18} />
-                    {t("review.actions.feedbackSentTitle")}
+                    {t("review.actions.regeneratedTitle")}
                   </div>
                   <p className="text-sm opacity-80">
-                    {t("review.actions.feedbackSentBody")}
+                    {t("review.actions.regeneratedBody")}
+                  </p>
+                </div>
+              )}
+
+              {result?.type === "revision_limit" && (
+                <div className="p-6 rounded-2xl bg-[#C8FF00]/10 border border-[#C8FF00]/30 text-[#C8FF00] mb-8">
+                  <div className="flex items-center gap-2 font-bold mb-1">
+                    <MessageSquare size={18} />
+                    {t("review.actions.revisionLimitTitle")}
+                  </div>
+                  <p className="text-sm opacity-80">
+                    {t("review.actions.revisionLimitBody")}
                   </p>
                 </div>
               )}
@@ -641,7 +702,16 @@ export default function BuilderReviewPage() {
                 </div>
               )}
 
-              {!result && (
+              {submitting && !result && (
+                <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10 mb-8 text-center">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#C8FF00] mx-auto mb-3" />
+                  <p className="text-sm text-zinc-300">
+                    {t("review.actions.working")}
+                  </p>
+                </div>
+              )}
+
+              {(!result || result.type === "regenerated") && !submitting && (
                 <>
                   <label className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-3">
                     {t("review.actions.feedbackLabel")}

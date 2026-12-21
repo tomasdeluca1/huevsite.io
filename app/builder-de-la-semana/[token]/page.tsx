@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import LocaleToggle from "@/components/LocaleToggle";
 import { Logo } from "@/components/brand/Logo";
+import { safeInternalPath } from "@/lib/safe-url";
 
 type PageState =
   | { type: "loading" }
@@ -37,6 +38,21 @@ export default function BuilderInterviewPage() {
         } else if (res.status === 410) {
           setState({ type: "expired" });
         } else if (res.status === 409) {
+          const data = await res.json().catch(() => ({}));
+          if (
+            data.status === "ready" ||
+            data.status === "generating" ||
+            data.status === "published" ||
+            data.status === "submitted"
+          ) {
+            window.location.replace(
+              safeInternalPath(
+                `/builder-de-la-semana/review/${token}`,
+                "/builder-de-la-semana/guia"
+              )
+            );
+            return;
+          }
           setState({ type: "already_submitted" });
         } else {
           const data = await res.json();

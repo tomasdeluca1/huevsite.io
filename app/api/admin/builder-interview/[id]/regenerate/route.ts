@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/admin-auth";
 import { generateInterviewContent } from "@/lib/openrouter";
 import { createTypefullyDraft, getTypefullyDraftUrl } from "@/lib/typefully";
+import { sendBuilderReviewReadyEmail } from "@/lib/bdls-autonomous";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 // Re-runs AI content generation for an interview that ALREADY has the
 // builder's submitted answers. Recovers rows parked at `status: "submitted"`
@@ -224,6 +226,22 @@ export async function POST(
       typefully_linkedin_draft_url: liDraftUrl,
     })
     .eq("id", iv.id);
+
+  try {
+    const sent = await sendBuilderReviewReadyEmail({
+      to: iv.builder_email,
+      builderName: iv.builder_name || iv.builder_username,
+      token: iv.token,
+    });
+    if (sent) {
+      await supabase
+        .from("builder_interviews")
+        .update({ builder_review_sent_at: new Date().toISOString() })
+        .eq("id", iv.id);
+    }
+  } catch (e) {
+    console.error("Builder review-ready email error:", e);
+  }
 
   return NextResponse.json({
     success: true,

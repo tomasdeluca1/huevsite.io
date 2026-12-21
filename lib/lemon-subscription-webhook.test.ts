@@ -15,10 +15,6 @@ async function mockWebhook(t: TestContext, isLifetime = false) {
     SUPABASE_SERVICE_ROLE_KEY: "test-service-role",
     LEMON_SQUEEZY_WEBHOOK_SECRET: webhookSecret,
     LEMON_SQUEEZY_API_KEY: "test-lemon-key",
-    TWITTER_API_KEY: "test",
-    TWITTER_API_SECRET: "test",
-    TWITTER_ACCESS_TOKEN: "test",
-    TWITTER_ACCESS_SECRET: "test",
   };
   t.after(() => { process.env = env; });
   const { POST } = await import("../app/api/webhooks/lemon-squeezy/route");

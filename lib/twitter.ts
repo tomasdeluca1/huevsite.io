@@ -1,32 +1,30 @@
-import { TwitterApi } from 'twitter-api-v2';
+import { bufferChannelConfigured, createBufferPost } from './buffer-post';
 import { postCommunityMilestoneLinkedIn } from './linkedin';
 
-const client = new TwitterApi({
-  appKey: process.env.TWITTER_API_KEY || '',
-  appSecret: process.env.TWITTER_API_SECRET || '',
-  accessToken: process.env.TWITTER_ACCESS_TOKEN || '',
-  accessSecret: process.env.TWITTER_ACCESS_SECRET || '',
-});
-
-const rwClient = client.readWrite;
-
 /**
- * Posts a simple tweet to X
+ * Posts a simple tweet to X through Buffer (shareNow).
+ * Returns `{ data: { id } }` with the Buffer post id so existing callers
+ * that read `tweet?.data?.id` keep working.
  */
 export async function sendTweet(text: string) {
-  if (!process.env.TWITTER_API_KEY) {
-    console.warn("TWITTER_API_KEY is not set. Skipping tweet.");
+  const channelId = process.env.BUFFER_X_CHANNEL_ID;
+  if (!bufferChannelConfigured(channelId)) {
+    console.warn("BUFFER_API_KEY or BUFFER_X_CHANNEL_ID is not set. Skipping tweet.");
     return null;
   }
 
-  try {
-    const tweet = await rwClient.v2.tweet(text);
-    console.log("Tweet posted successfully:", tweet.data.id);
-    return tweet;
-  } catch (error) {
-    console.error("Error posting tweet:", error);
-    throw error;
+  const result = await createBufferPost({ channelId, text });
+  if (result.status === "posted") {
+    console.log("Tweet posted successfully:", result.id);
+    return { data: { id: result.id } };
   }
+  if (result.status === "skipped_no_config") {
+    console.warn("BUFFER_API_KEY or BUFFER_X_CHANNEL_ID is not set. Skipping tweet.");
+    return null;
+  }
+
+  console.error("Error posting tweet:", result.message);
+  throw new Error(result.message);
 }
 
 /**

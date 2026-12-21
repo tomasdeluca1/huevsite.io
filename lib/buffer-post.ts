@@ -1,6 +1,6 @@
-// Buffer GraphQL createPost. Used by the avances cron for Instagram and
-// LinkedIn. shareNow publishes immediately and does not take a queue slot.
-// Missing API key or channel id skips the channel.
+// Buffer GraphQL createPost. Used by sendTweet (X) and by the avances cron
+// for Instagram and LinkedIn. shareNow publishes immediately and does not
+// take a queue slot. Missing API key or channel id skips the channel.
 
 import { redactForLog, type ChannelAttempt } from "@/lib/avances-builders";
 

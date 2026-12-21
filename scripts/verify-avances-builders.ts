@@ -29,7 +29,9 @@ import {
   type PublicBlock,
   type PublicProfile,
 } from "../lib/avances-builders";
-import { parseBufferCreateBody } from "../lib/buffer-post";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { bufferChannelConfigured, parseBufferCreateBody } from "../lib/buffer-post";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail?: string) {
@@ -349,6 +351,22 @@ const bAna = block({ id: "block-ana", user_id: ana.id, data: { title: "Nave", de
   check("buffer MutationError no se toma como publicado", !mutationError.ok);
   const gql = parseBufferCreateBody({ errors: [{ message: "nope" }] });
   check("buffer graphql error no se toma como publicado", !gql.ok);
+
+  const savedKey = process.env.BUFFER_API_KEY;
+  process.env.BUFFER_API_KEY = "verify-buffer-key";
+  check("canal de Buffer configurado con key e id", bufferChannelConfigured("x-channel"));
+  check("canal de Buffer sin id no esta configurado", !bufferChannelConfigured(undefined) && !bufferChannelConfigured(""));
+  delete process.env.BUFFER_API_KEY;
+  check("canal de Buffer sin API key no esta configurado", !bufferChannelConfigured("x-channel"));
+  if (savedKey === undefined) delete process.env.BUFFER_API_KEY;
+  else process.env.BUFFER_API_KEY = savedKey;
+
+  const cronRoute = readFileSync(path.join(process.cwd(), "app/api/cron/avances-builders/route.ts"), "utf8");
+  check(
+    "el cron de avances configura X con el canal de Buffer",
+    cronRoute.includes("bufferChannelConfigured(process.env.BUFFER_X_CHANNEL_ID)") &&
+      !cronRoute.includes("TWITTER_API_KEY")
+  );
 }
 
 // --- corrida con store y publishers falsos ---

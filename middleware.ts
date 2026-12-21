@@ -23,6 +23,14 @@ export async function middleware(request: NextRequest) {
 
   const hostname = request.headers.get('host') || ''
 
+  // www.huevsite.io sirve el mismo contenido que huevsite.io en 200 (Vercel
+  // no lo redirige solo), y es contenido duplicado para Google aunque el
+  // canonical apunte al apex. Se resuelve acá, antes que nada más, para no
+  // gastar una consulta a Supabase en una request que termina en redirect.
+  if (hostname === 'www.huevsite.io') {
+    return NextResponse.redirect(new URL(url.pathname + url.search, 'https://huevsite.io'), 308)
+  }
+
   // ?lang=en fija la cookie y se saca de la URL. Es la URL que linkeamos desde
   // Product Hunt: garantiza inglés sin depender del Accept-Language del
   // visitante y sin agregar rutas con prefijo de locale (el modo cookie de

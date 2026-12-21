@@ -1,6 +1,6 @@
 import { FreeTrialState } from "@/lib/profile-types";
 
-type AccessProfile = {
+export type AccessProfile = {
   subscription_tier?: string | null;
   pro_since?: string | null;
   referral_reward_expires_at?: string | null;

@@ -415,7 +415,7 @@ export type TopBuilder = {
   accent_color: string | null;
 };
 
-function restCreds() {
+export function restCreds() {
   const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!baseUrl || !key) return null;

@@ -9,9 +9,9 @@ import { createClient } from "@/lib/supabase/client";
 import messages from "@/messages/en.json";
 import FeedPageClient from "@/app/feed/FeedPageClient";
 
-test("Builders Hunt retries the selected week and only shows empty after success", async (t) => {
-  const week = "2026-W01";
-  const { window } = new JSDOM("<main></main>", { url: `http://localhost/feed?week=${week}` });
+test("Builders Hunt retries the selected sort and only shows empty after success", async (t) => {
+  const sort = "top";
+  const { window } = new JSDOM("<main></main>", { url: `http://localhost/feed?sort=${sort}` });
   const { feed, discovery, nav } = messages;
   const globals = {
     window,
@@ -46,7 +46,7 @@ test("Builders Hunt retries the selected week and only shows empty after success
     process.env = env;
   });
 
-  const requestedWeeks: (string | null)[] = [];
+  const requestedSorts: (string | null)[] = [];
   let started!: () => void;
   const requestStarted = new Promise<void>((resolve) => { started = resolve; });
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
@@ -60,11 +60,11 @@ test("Builders Hunt retries the selected week and only shows empty after success
       latestPosts: [],
     });
     assert.equal(url.pathname, "/api/launches");
-    requestedWeeks.push(url.searchParams.get("week"));
+    requestedSorts.push(url.searchParams.get("sort"));
     started();
-    return requestedWeeks.length === 1
+    return requestedSorts.length === 1
       ? Response.json({ error: "server_error" }, { status: 500 })
-      : Response.json({ week, launches: [], votedIds: [] });
+      : Response.json({ sort, launches: [], votedIds: [] });
   });
 
   const feedPage = createElement(PathnameContext.Provider, { value: "/feed" },
@@ -85,7 +85,11 @@ test("Builders Hunt retries the selected week and only shows empty after success
   assert.ok(retry, "Expected a Retry button");
   await act(async () => retry.click());
 
-  assert.deepEqual(requestedWeeks, [week, week]);
+  assert.deepEqual(requestedSorts, [sort, sort]);
   assert.equal(alert(), null);
   assert.equal(empty(), true);
+  assert.equal(container.textContent?.includes("Previous week"), false);
+  assert.ok(container.textContent?.includes("Trending"));
+  assert.ok(container.textContent?.includes("Top voted"));
+  assert.ok(container.textContent?.includes("Recent"));
 });

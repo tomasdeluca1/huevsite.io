@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { X, Rocket, Loader2 } from "lucide-react";
-import { currentLaunchWeek, addWeeks, weekLabel } from "@/lib/launch-week";
 
 export function LaunchOnHuevsiteModal({
   open,
@@ -24,19 +23,12 @@ export function LaunchOnHuevsiteModal({
   onLaunched?: (week: string) => void;
 }) {
   const t = useTranslations("dashboard.projects");
-  const cur = currentLaunchWeek();
-  const [week, setWeek] = useState(cur);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<"already" | "monthly" | "generic" | null>(null);
 
   if (!open || !blockId) return null;
 
-  const weeks = isPro
-    ? [cur, addWeeks(cur, 1), addWeeks(cur, 2), addWeeks(cur, 3), addWeeks(cur, 4)]
-    : [cur];
-
   const reset = () => {
-    setWeek(cur);
     setError(null);
     setLoading(false);
     onClose();
@@ -49,7 +41,7 @@ export function LaunchOnHuevsiteModal({
       const res = await fetch("/api/launches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ blockId, week }),
+        body: JSON.stringify({ blockId }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409) {
@@ -62,7 +54,7 @@ export function LaunchOnHuevsiteModal({
         setLoading(false);
         return;
       }
-      onLaunched?.(data.week || week);
+      onLaunched?.(data.week || "");
       reset();
     } catch {
       setError("generic");
@@ -90,27 +82,10 @@ export function LaunchOnHuevsiteModal({
         <p className="text-xs text-white/40 mb-5">{t("launchHint", { title })}</p>
 
         <div className="space-y-3">
-          {isPro ? (
-            <div className="space-y-1.5">
-              <div className="section-label !text-[9px] px-1">{t("launchWeekLabel")}</div>
-              <select
-                value={week}
-                onChange={(e) => setWeek(e.target.value)}
-                className="w-full p-3 rounded-xl bg-[var(--surface2)] border border-[var(--border)] text-sm text-white"
-              >
-                {weeks.map((w, i) => (
-                  <option key={w} value={w}>
-                    {weekLabel(w)}
-                    {i === 0 ? ` · ${t("launchThisWeek")}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
+          {!isPro && (
             <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-sm text-white/70">
-              {t("launchThisWeek")}: <span className="text-white font-semibold">{weekLabel(cur)}</span>
+              {t("launchHuntNote")}
               <div className="text-[10px] text-white/30 mt-1">{t("launchFreeMonthlyNote")}</div>
-              <div className="text-[10px] text-white/30 mt-0.5">{t("launchProSchedule")}</div>
             </div>
           )}
 

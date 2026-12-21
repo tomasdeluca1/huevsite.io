@@ -1,6 +1,10 @@
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
-import { currentLaunchWeek, compareWeeks, daysUntilWeekClose } from "@/lib/launch-week";
+import { currentLaunchWeek, compareWeeks } from "@/lib/launch-week";
 import { hiResFaviconUrl } from "@/lib/favicon";
+import { parseLaunchSort, sortLaunches, type LaunchSort } from "@/lib/launch-sort";
+
+export type { LaunchSort };
+export { parseLaunchSort };
 
 export interface LaunchFeedItem {
   id: string;
@@ -29,21 +33,22 @@ function isMissingTable(err: any): boolean {
   return !!err && (err.code === "42P01" || /relation .* does not exist/i.test(err.message || ""));
 }
 
-/** All launches for a given week, ranked, plus which the viewer has upvoted. */
-export async function getWeekLaunches(
-  week: string,
-  viewerId?: string | null
+type LaunchRow = {
+  id: string;
+  block_id: string;
+  user_id: string;
+  upvote_count: number | null;
+  featured: boolean | null;
+  launched_at: string;
+};
+
+async function hydrateLaunches(
+  rows: LaunchRow[],
+  viewerId?: string | null,
 ): Promise<{ launches: LaunchFeedItem[]; votedIds: string[] }> {
+  if (!rows.length) return { launches: [], votedIds: [] };
+
   const db = createServiceRoleClient();
-
-  const { data: rows, error } = await db
-    .from("project_launches")
-    .select("id, block_id, user_id, upvote_count, featured, launched_at")
-    .eq("launch_week", week);
-
-  if (error) throw error;
-  if (!rows || rows.length === 0) return { launches: [], votedIds: [] };
-
   const blockIds = rows.map((r) => r.block_id);
   const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
 
@@ -105,7 +110,44 @@ export async function getWeekLaunches(
     })
     .filter((x): x is LaunchFeedItem => x !== null);
 
-  items.sort(
+  return { launches: items, votedIds };
+}
+
+/** All launches, ranked, plus which the viewer has upvoted. */
+export async function getLaunches(
+  sort: LaunchSort = "trending",
+  viewerId?: string | null,
+): Promise<{ launches: LaunchFeedItem[]; votedIds: string[] }> {
+  const db = createServiceRoleClient();
+
+  const { data: rows, error } = await db
+    .from("project_launches")
+    .select("id, block_id, user_id, upvote_count, featured, launched_at");
+
+  if (error) throw error;
+  if (!rows || rows.length === 0) return { launches: [], votedIds: [] };
+
+  const hydrated = await hydrateLaunches(rows as LaunchRow[], viewerId);
+  return { launches: sortLaunches(hydrated.launches, sort), votedIds: hydrated.votedIds };
+}
+
+/** All launches for a given week, ranked, plus which the viewer has upvoted. */
+export async function getWeekLaunches(
+  week: string,
+  viewerId?: string | null
+): Promise<{ launches: LaunchFeedItem[]; votedIds: string[] }> {
+  const db = createServiceRoleClient();
+
+  const { data: rows, error } = await db
+    .from("project_launches")
+    .select("id, block_id, user_id, upvote_count, featured, launched_at")
+    .eq("launch_week", week);
+
+  if (error) throw error;
+  if (!rows || rows.length === 0) return { launches: [], votedIds: [] };
+
+  const hydrated = await hydrateLaunches(rows as LaunchRow[], viewerId);
+  hydrated.launches.sort(
     (a, b) =>
       Number(b.featured) - Number(a.featured) ||
       b.upvoteCount - a.upvoteCount ||
@@ -113,8 +155,38 @@ export async function getWeekLaunches(
       b.user.builderScore - a.user.builderScore ||
       (b.launchedAt > a.launchedAt ? 1 : -1)
   );
+  return hydrated;
+}
 
-  return { launches: items, votedIds };
+export interface MonthLaunchHighlight {
+  title: string;
+  username: string;
+  upvoteCount: number;
+}
+
+/** Top launched products in a calendar month, for the monthly digest. */
+export async function getMonthTopLaunches(
+  startIso: string,
+  endIso: string,
+  limit = 5,
+): Promise<MonthLaunchHighlight[]> {
+  const db = createServiceRoleClient();
+  const { data: rows, error } = await db
+    .from("project_launches")
+    .select("id, block_id, user_id, upvote_count, featured, launched_at")
+    .gte("launched_at", startIso)
+    .lte("launched_at", endIso);
+  if (error) throw error;
+  if (!rows || rows.length === 0) return [];
+
+  const hydrated = await hydrateLaunches(rows as LaunchRow[]);
+  return sortLaunches(hydrated.launches, "top")
+    .slice(0, limit)
+    .map((item) => ({
+      title: item.title,
+      username: item.user.username,
+      upvoteCount: item.upvoteCount,
+    }));
 }
 
 export type CreateLaunchResult =
@@ -124,7 +196,7 @@ export type CreateLaunchResult =
       error: "not_owner" | "no_link" | "already_launched" | "monthly_limit" | "missing_table";
     };
 
-/** Create a launch row for a project block in a given week. */
+/** Create a launch row for a project block. Week stays on the row for sponsors/history. */
 export async function createLaunch(
   blockId: string,
   userId: string,
@@ -143,6 +215,14 @@ export async function createLaunch(
 
   const link = (block.data?.link || "").trim();
   if (!/^https?:\/\//i.test(link)) return { ok: false, error: "no_link" };
+
+  const { data: existing, error: existingError } = await db
+    .from("project_launches")
+    .select("id")
+    .eq("block_id", blockId)
+    .limit(1);
+  if (existingError && !isMissingTable(existingError)) throw existingError;
+  if (existing && existing.length > 0) return { ok: false, error: "already_launched" };
 
   // Free tier: 1 launch per calendar month (any project). Pro is unlimited.
   if (!isPro) {
@@ -180,8 +260,7 @@ export interface LaunchBadge {
   closeDays: number;
 }
 
-/** Badge data for a launched project block (live this week, or featured/evergreen).
- *  Returns null if the block was never launched on Builders Hunt. */
+/** Badge data for a launched project block. Always live on the evergreen hunt. */
 export async function getLaunchBadge(blockId: string): Promise<LaunchBadge | null> {
   const db = createServiceRoleClient();
 
@@ -189,21 +268,19 @@ export async function getLaunchBadge(blockId: string): Promise<LaunchBadge | nul
     .from("project_launches")
     .select("launch_week, upvote_count")
     .eq("block_id", blockId)
-    .order("launch_week", { ascending: false })
+    .order("launched_at", { ascending: false })
     .limit(1);
   if (error || !rows || rows.length === 0) return null;
 
   const r = rows[0];
   const { data: block } = await db.from("blocks").select("data").eq("id", blockId).maybeSingle();
   const title = ((block?.data as any)?.title as string) || "Proyecto";
-  // current or future (scheduled) week = live; a past week = featured/evergreen.
-  const live = compareWeeks(r.launch_week, currentLaunchWeek()) >= 0;
 
   return {
-    state: live ? "live" : "featured",
+    state: "live",
     title,
     upvotes: r.upvote_count || 0,
     week: r.launch_week,
-    closeDays: live ? daysUntilWeekClose() : 0,
+    closeDays: 0,
   };
 }

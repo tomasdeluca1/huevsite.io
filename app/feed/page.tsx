@@ -7,9 +7,9 @@ import { canonical, keywordsFor } from "@/lib/seo";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io";
 
-const BASE_TITLE = "Builders Hunt: lanzamientos de la semana | huevsite.io";
+const BASE_TITLE = "Builders Hunt: productos de builders | huevsite.io";
 const BASE_DESCRIPTION =
-  "Lo que los builders lanzan cada semana en huevsite.io, la red de Tomás Deluca (Huevsite): productos nuevos, side projects y startups.";
+  "Lo que los builders lanzan en huevsite.io, la red de Tomás Deluca (Huevsite): productos nuevos, side projects y startups. Votá y descubrí proyectos en Builders Hunt.";
 
 // Shared-launch deep links (/feed?launch=<id>) get their own OG: the launched
 // product's info with an upvote CTA, rendered by /api/og/launch/[id]. Without
@@ -50,13 +50,12 @@ export async function generateMetadata({
 
   const title = `${og.title} — Builders Hunt`;
   const description = `▲ Votalo en Builders Hunt · ${
-    og.description ? truncate(og.description, 120) : `lanzado por @${og.username} esta semana en huevsite.`
+    og.description ? truncate(og.description, 120) : `lanzado por @${og.username} en Builders Hunt.`
   }`;
   // ?v=<upvotes> busts social caches as the count moves, so shares stay fresh.
   const image = `${SITE}/api/og/launch/${launchId}?v=${og.upvotes}`;
-  // Canonical clean deep link: tells crawlers that mangled variants resolve
-  // here (og.week is the launch's true week, not whatever the URL carried).
-  const canonicalUrl = `${SITE}/feed?launch=${launchId}&week=${og.week}`;
+  // Canonical clean deep link: tells crawlers that mangled variants resolve here.
+  const canonicalUrl = `${SITE}/feed?launch=${launchId}`;
 
   return {
     title,

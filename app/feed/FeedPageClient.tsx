@@ -7,9 +7,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import LocaleToggle from "@/components/LocaleToggle";
-import { BadgeCheck, Loader2, Activity as ActivityIcon, ArrowUpRight, Users, UserPlus, ChevronUp, ChevronLeft, ChevronRight, AlertCircle, Rocket, Share2 } from "lucide-react";
-import { currentLaunchWeek, addWeeks, weekLabel, compareWeeks, daysUntilWeekClose } from "@/lib/launch-week";
+import { BadgeCheck, Loader2, Activity as ActivityIcon, ArrowUpRight, Users, UserPlus, ChevronUp, AlertCircle, Rocket, Share2 } from "lucide-react";
 import { parseLaunchShareParams } from "@/lib/launch-share";
+import { parseLaunchSort, type LaunchSort } from "@/lib/launch-sort";
 import { trackEvent } from "@/lib/track";
 import { withHuevsiteUtm } from "@/lib/utm";
 import { trackClick } from "@/components/analytics/AnalyticsTracker";
@@ -185,16 +185,13 @@ function FeedContent() {
   const [launches, setLaunches] = useState<any[]>([]);
   const searchParams = useSearchParams();
   const fromDashboard = searchParams.get("from") === "dashboard";
-  // Shared launch deep-link: /feed?launch=<id>&week=<YYYY-Wxx> scrolls to the
-  // card and lights it up so shared links land on the product itself.
-  // Lenient parse: some apps percent-encode the `&`, gluing week into launch.
-  const { launchId: sharedLaunchId, week: sharedWeek } = parseLaunchShareParams(
+  // Shared launch deep-link: /feed?launch=<id> scrolls to the card and lights
+  // it up so shared links land on the product itself. Old ?week= links still parse.
+  const { launchId: sharedLaunchId } = parseLaunchShareParams(
     searchParams.get("launch"),
     searchParams.get("week")
   );
-  const [requestedLaunchWeek, setRequestedLaunchWeek] = useState(sharedWeek);
-  const [loadedLaunchWeek, setLoadedLaunchWeek] = useState<string | null>(null);
-  const launchWeek = loadedLaunchWeek ?? requestedLaunchWeek ?? currentLaunchWeek();
+  const [launchSort, setLaunchSort] = useState<LaunchSort>(parseLaunchSort(searchParams.get("sort")));
   const [launchLoadError, setLaunchLoadError] = useState(false);
   const [launchRetry, setLaunchRetry] = useState(0);
   const [votedIds, setVotedIds] = useState<string[]>([]);
@@ -223,7 +220,6 @@ function FeedContent() {
       else setLoadingMore(true);
       if (tab === "launches") {
         setLaunchLoadError(false);
-        setLoadedLaunchWeek(null);
         setSponsor(null);
       }
 
@@ -233,8 +229,7 @@ function FeedContent() {
         setCurrentUserId(authData.user?.id || null);
 
         if (tab === "launches") {
-          const query = requestedLaunchWeek ? `?week=${requestedLaunchWeek}` : "";
-          const response = await fetch(`/api/launches${query}`, { signal });
+          const response = await fetch(`/api/launches?sort=${launchSort}`, { signal });
           if (!response.ok) throw new Error(`Launches request failed: ${response.status}`);
           const data = await response.json();
           if (signal.aborted) return;
@@ -242,7 +237,6 @@ function FeedContent() {
           setLaunches(data.launches);
           setVotedIds(data.votedIds ?? []);
           setSponsor(data.sponsor ?? null);
-          setLoadedLaunchWeek(data.week ?? null);
           setTotalPages(1);
         } else {
           const typeParam = filterType !== "all" ? `&type=${filterType}` : "";
@@ -279,7 +273,7 @@ function FeedContent() {
     }
     loadData();
     return () => controller.abort();
-  }, [tab, page, filterType, audienceFilter, supabase, requestedLaunchWeek, launchRetry]);
+  }, [tab, page, filterType, audienceFilter, supabase, launchSort, launchRetry]);
 
   // Infinite scroll observer
   useEffect(() => {
@@ -362,7 +356,7 @@ function FeedContent() {
   }, [sharedLaunchId, loading, tab, launches]);
 
   const shareLaunch = async (launch: any) => {
-    const url = `${window.location.origin}/feed?launch=${launch.id}&week=${launchWeek}`;
+    const url = `${window.location.origin}/feed?launch=${launch.id}`;
     trackEvent("launch_share_click", { launchId: launch.id });
     if (typeof navigator.share === "function") {
       try {
@@ -380,9 +374,6 @@ function FeedContent() {
       /* clipboard unavailable */
     }
   };
-
-  const isCurrentWeek = compareWeeks(launchWeek, currentLaunchWeek()) >= 0;
-  const closeDays = daysUntilWeekClose();
 
   const stackChips = useMemo(() => {
     const freq = new Map<string, number>();
@@ -497,25 +488,27 @@ function FeedContent() {
         </motion.div>
       ) : tab === "launches" ? (
         <div className="space-y-5">
-          {/* Week navigation */}
-          <div className="flex items-center justify-between gap-2">
-            <button
-              onClick={() => setRequestedLaunchWeek(addWeeks(launchWeek, -1))}
-              className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-[var(--text-muted)] hover:text-white transition-colors"
-            >
-              <ChevronLeft size={14} /> {t("prevWeek")}
-            </button>
-            <div className="text-center">
-              <div className="text-[9px] uppercase tracking-widest font-mono text-[var(--text-muted)]">{t("launchesOfWeek")}</div>
-              <div className="text-sm font-black text-white">{weekLabel(launchWeek)}</div>
-            </div>
-            <button
-              onClick={() => setRequestedLaunchWeek(addWeeks(launchWeek, 1))}
-              disabled={isCurrentWeek}
-              className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-[var(--text-muted)] hover:text-white transition-colors disabled:opacity-30"
-            >
-              {t("nextWeek")} <ChevronRight size={14} />
-            </button>
+          <div className="flex flex-wrap gap-2">
+            {([
+              { id: "trending", label: t("filterTrending") },
+              { id: "top", label: t("filterTop") },
+              { id: "new", label: t("filterNew") },
+            ] as const).map((option) => {
+              const active = launchSort === option.id;
+              return (
+                <button
+                  key={option.id}
+                  onClick={() => setLaunchSort(option.id)}
+                  className={`rounded-full border px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-all ${
+                    active
+                      ? "border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]"
+                      : "border-white/10 bg-white/[0.03] text-[var(--text-muted)] hover:border-white/20 hover:text-white"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
           </div>
 
           {sponsor && sponsorUrl(sponsor.website_url) && (
@@ -587,11 +580,6 @@ function FeedContent() {
               <p className="text-sm text-[var(--text-dim)] font-mono leading-relaxed mb-4 max-w-xs mx-auto">
                 {t("launchesEmptyBody")}
               </p>
-              {isCurrentWeek && closeDays > 0 && (
-                <p className="text-xs font-black uppercase tracking-widest text-[var(--accent)] mb-6">
-                  {t("emptyUrgency", { days: closeDays })}
-                </p>
-              )}
               <Link href="/dashboard" className="btn btn-accent inline-flex !rounded-2xl shadow-lg shadow-[var(--accent)]/20">
                 {t("addProject")}
               </Link>
@@ -614,7 +602,7 @@ function FeedContent() {
                   >
                     <div className="flex flex-col items-center justify-center w-6 sm:w-7 shrink-0">
                       <span className="text-sm font-black text-[var(--text-muted)]">
-                        {!isCurrentWeek && rank === 1 ? "🏆" : rank}
+                        {rank}
                       </span>
                     </div>
 
@@ -758,7 +746,6 @@ function FeedContent() {
       <DiscoveryRail
         currentUserId={currentUserId}
         weekLaunches={launches.map((l: any) => ({ id: l.id, userId: l.userId, title: l.title, upvoteCount: l.upvoteCount, featured: !!l.featured }))}
-        week={launchWeek}
       />
       </div>
       {shareToast && (

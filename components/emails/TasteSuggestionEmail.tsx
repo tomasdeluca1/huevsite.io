@@ -1,6 +1,7 @@
 import * as React from "react";
 import { EmailLayout } from "./EmailLayout";
 import { EmailButton, EmailHero } from "./EmailParts";
+import { BuildersHuntEmailFooter } from "./BuildersHuntEmailFooter";
 
 interface Props {
   ownerName: string;
@@ -19,6 +20,7 @@ export function TasteSuggestionEmail({ ownerName, authorName, note, href }: Prop
       </p>
       {note ? <p>{note}</p> : null}
       <EmailButton href={href}>Ver la sugerencia</EmailButton>
+      <BuildersHuntEmailFooter campaign="taste-suggestion" />
     </EmailLayout>
   );
 }

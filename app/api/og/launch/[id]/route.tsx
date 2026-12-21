@@ -157,7 +157,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
                   @{og.username}
                 </span>
                 <span style={{ fontSize: 15, color: TEXT_MUTED, display: "flex", fontWeight: 700 }}>
-                  · lanzado esta semana
+                  · en Builders Hunt
                 </span>
               </div>
             </div>

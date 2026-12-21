@@ -14,7 +14,7 @@ export function ProjectSeoNudge() {
         {t("blockEditor.project.seoNudge")}
       </p>
       <CrossPromoLink
-        href={crossPromoHref("seoggestion", "project_url")}
+        href={crossPromoHref("seoggestion")}
         target="seoggestion"
         placement="project_url"
         className="mt-1.5 inline-flex text-[11px] font-mono font-bold uppercase tracking-wide text-[var(--accent)] hover:underline"

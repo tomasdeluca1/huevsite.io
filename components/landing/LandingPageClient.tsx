@@ -30,8 +30,10 @@ import type { CheckoutAttribution } from "@/lib/checkout-attribution";
 import { rememberCheckoutAttribution } from "@/lib/checkout-browser";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
+import { SeoggestionAd } from "@/components/seo/SeoggestionAd";
 import { CrossPromoLink } from "@/components/promo/CrossPromoLink";
-import { crossPromoHref } from "@/lib/cross-promo";
+import { crossPromoHref, referralHref } from "@/lib/cross-promo";
+import { STUDIO_URL } from "@/lib/creator";
 import { AEO_FAQ, mergeFaqs } from "@/lib/aeo-faq";
 import type { Locale } from "@/lib/locale";
 
@@ -463,7 +465,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             <Link href="/linktree" className="hover:text-white">{t("linkLinktree")}</Link>
             <Link href="/precios" className="hover:text-white">{t("linkPricing")}</Link>
             <Link href="/feed" className="hover:text-white">{t("linkHunt")}</Link>
-            <CrossPromoLink href={crossPromoHref("huevsite", "founder_nav")} target="huevsite" placement="founder_nav" rel="author noopener noreferrer" className="hover:text-white">{t("linkFounder")}</CrossPromoLink>
+            <CrossPromoLink href={crossPromoHref("huevsite")} target="huevsite" placement="founder_nav" rel="author noopener noreferrer" className="hover:text-white">{t("linkFounder")}</CrossPromoLink>
           </nav>
         </div>
 
@@ -669,13 +671,13 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
           <p className="mx-auto mt-6 max-w-[640px] text-center text-sm leading-relaxed text-[var(--text-dim)]">
             {t.rich("founderBio", {
               site: (chunks) => (
-                <CrossPromoLink href={crossPromoHref("huevsite", "founder_bio")} target="huevsite" placement="founder_bio" rel="author noopener noreferrer" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</CrossPromoLink>
+                <CrossPromoLink href={crossPromoHref("huevsite")} target="huevsite" placement="founder_bio" rel="author noopener noreferrer" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</CrossPromoLink>
               ),
               profile: (chunks) => (
                 <Link href="/tomidelu" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</Link>
               ),
               studio: (chunks) => (
-                <a href="https://huevsite.studio" rel="noopener noreferrer" target="_blank" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</a>
+                <a href={referralHref(STUDIO_URL)} rel="noopener noreferrer" target="_blank" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</a>
               ),
             })}
           </p>
@@ -726,6 +728,8 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
 
       <HuevsiteFamily />
 
+      <SeoggestionAd />
+
       {/* FOOTER */}
       <footer>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -733,7 +737,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
           <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
             {tFooter("tagline")}{' '}
             <a
-              href="https://huevsite.studio"
+              href={referralHref(STUDIO_URL)}
               target="_blank"
               rel="noopener noreferrer"
               style={{ color: 'var(--text-muted)', textDecoration: 'underline', textDecorationColor: 'var(--border)', textUnderlineOffset: '2px' }}

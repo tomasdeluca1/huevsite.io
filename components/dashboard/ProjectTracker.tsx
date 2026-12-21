@@ -10,6 +10,7 @@ import {
   isLaunchOverdue,
 } from "@/lib/project-lifecycle";
 import { buildLaunchyNewProductUrl } from "@/lib/launchy";
+import { referralHref } from "@/lib/cross-promo";
 import { LaunchBadgeCard } from "@/components/dashboard/LaunchBadgeCard";
 import { AddProjectModal } from "@/components/dashboard/AddProjectModal";
 import { LaunchOnHuevsiteModal } from "@/components/dashboard/LaunchOnHuevsiteModal";
@@ -154,7 +155,7 @@ export function ProjectTracker({ blocks, onUpdateBlock, onEdit, onAddProject, on
                     )}
                     {!alreadyLaunched && launchyUrl && (
                       <a
-                        href={launchyUrl}
+                        href={referralHref(launchyUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="shrink-0 rounded-lg bg-[var(--accent)]/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--accent)]"

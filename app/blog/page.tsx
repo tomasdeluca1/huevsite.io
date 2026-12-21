@@ -17,6 +17,7 @@ import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, ORGANIZATION_ID, WEBSITE_ID } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
+import { SponsoredSlot } from "@/components/sponsors/SponsoredSlot";
 import { BlogAuthorAvatar } from "@/components/blog/BlogAuthorAvatar";
 
 // Always render fresh: the listing combines static MDX + DB rows (new Builder
@@ -273,6 +274,7 @@ export default async function BlogIndexPage({
           </div>
         </nav>
       )}
+      <SponsoredSlot placement="blog_index" className="mt-16" />
       <HuevsiteFamily />
     </main>
   );

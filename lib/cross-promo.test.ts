@@ -68,18 +68,10 @@ test("visible promo copy in both locales has no em dash", () => {
     es.footer.familySeeAll,
     es.dashboard.blockEditor.project.seoNudge,
     es.dashboard.blockEditor.project.seoNudgeCta,
-    es.landing.seoggestionAdLabel,
-    es.landing.seoggestionAdTitle,
-    es.landing.seoggestionAdBody,
-    es.landing.seoggestionAdCta,
     en.footer.familyLabel,
     en.footer.familyByRest,
     en.dashboard.blockEditor.project.seoNudge,
     en.dashboard.blockEditor.project.seoNudgeCta,
-    en.landing.seoggestionAdLabel,
-    en.landing.seoggestionAdTitle,
-    en.landing.seoggestionAdBody,
-    en.landing.seoggestionAdCta,
     ...BUILDER_SIBLINGS.flatMap((sibling) => [sibling.blurb.es, sibling.blurb.en]),
   ].join("\n");
   assert.equal(promo.includes(EM_DASH), false);

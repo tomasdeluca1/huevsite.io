@@ -39,7 +39,6 @@ import { MobileOrderList } from "@/components/dashboard/MobileOrderList";
 import { hasMobileOrder, isDesktopOnlyType, materializeMobileOrder, nextMobileOrder, showsOnMobile, sortForMobile } from "@/lib/mobile-order";
 import { BlockSelector } from "@/components/dashboard/BlockSelector";
 import { BlockEditorModal } from "@/components/dashboard/BlockEditorModal";
-import { ProjectTracker } from "@/components/dashboard/ProjectTracker";
 import { ColorPicker } from "@/components/dashboard/ColorPicker";
 import { FeedbackModal } from "@/components/dashboard/FeedbackModal";
 import { McpAccessModal } from "@/components/dashboard/McpAccessModal";
@@ -50,6 +49,7 @@ import { saveDashboard } from "@/lib/dashboard-save";
 import { ScoreInfoModal } from "@/components/social/ScoreInfoModal";
 import { TestimonialNudgeToast } from "@/components/dashboard/TestimonialNudgeToast";
 import { UpgradeModal } from "@/components/dashboard/UpgradeModal";
+import { SponsoredSlot } from "@/components/sponsors/SponsoredSlot";
 import { DashboardBar, MobileTabBar, type DashboardTab, type SaveState } from "@/components/dashboard/shell/DashboardBar";
 import { DashboardHome } from "@/components/dashboard/shell/DashboardHome";
 import { ProLine } from "@/components/dashboard/shell/ProLine";
@@ -152,7 +152,6 @@ export default function DashboardPage() {
   // refetches posteriores respetamos el board que el usuario está editando.
   const boardInitRef = useRef(false);
   const [tab, setTab] = useState<DashboardTab>("home");
-  const [profileView, setProfileView] = useState<"grid" | "projects">("grid");
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const [isDesignOpen, setIsDesignOpen] = useState(false);
   const [studioSave, setStudioSave] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -487,7 +486,8 @@ export default function DashboardPage() {
     if (params.get("scrollTo") === "referrals") { setTab("settings"); setSettingsSection("referrals"); return; }
     if (legacy === "home") { setTab("home"); return; }
     if (legacy === "insights" || legacy === "stats") { setTab("stats"); return; }
-    if (legacy === "projects") { setTab("profile"); setProfileView("projects"); return; }
+    // La vista Proyectos se sacó: el link viejo cae en la grilla.
+    if (legacy === "projects") { setTab("profile"); return; }
     if (legacy === "more" || legacy === "settings") { setTab("settings"); return; }
     if (legacy === "domain") { setTab("settings"); setSettingsSection("domain"); return; }
     if (legacy === "subsites") { setTab("settings"); setSettingsSection("subsites"); return; }
@@ -1726,7 +1726,7 @@ export default function DashboardPage() {
     autoSaveState === "error" || studioSave === "error" ? "error" :
     autoSaveState === "saved" || lastSaved || studioSave === "saved" ? "saved" : "idle";
   const openSubsite = (id: string) => {
-    void changeScope(() => selectSubSite(id)).then((ok) => { if (ok) { setProfileView("grid"); setTab("profile"); } });
+    void changeScope(() => selectSubSite(id)).then((ok) => { if (ok) { setTab("profile"); } });
   };
   const designPanel = (
     <DesignPanel
@@ -1741,7 +1741,7 @@ export default function DashboardPage() {
     />
   );
 
-  const showDeviceToggle = profileView === "grid" && !(isLinksLayout && !selectedSubSiteId);
+  const showDeviceToggle = !(isLinksLayout && !selectedSubSiteId);
 
   return (
     <div className="dashboard-touch flex h-screen flex-col overflow-hidden bg-[var(--bg)] font-display">
@@ -1799,20 +1799,7 @@ export default function DashboardPage() {
                     onCreate={() => setIsCreateSubSiteOpen(true)}
                     onUpgrade={() => setIsUpgradeModalOpen(true)}
                   />
-                  <div className={`grid gap-2 md:contents ${showDeviceToggle ? "grid-cols-2" : "grid-cols-1"}`}>
-                    <div className="flex min-h-11 rounded-xl border border-white/10 bg-white/[0.03] p-1 md:min-h-0" role="group" aria-label={t("shell.viewLabel")}>
-                      {(["grid", "projects"] as const).map((view) => (
-                        <button
-                          key={view}
-                          type="button"
-                          aria-pressed={profileView === view}
-                          onClick={() => setProfileView(view)}
-                          className={`min-h-11 flex-1 rounded-lg px-3 text-[13px] font-bold transition-colors md:min-h-8 md:flex-none md:text-[12.5px] ${profileView === view ? "bg-white/[0.08] text-white" : "text-white/45 hover:text-white"}`}
-                        >
-                          {view === "projects" ? t("shell.viewProjects") : isLinksLayout && !selectedSubSiteId ? t("shell.viewList") : t("shell.viewGrid")}
-                        </button>
-                      ))}
-                    </div>
+                  <div className="grid grid-cols-1 gap-2 md:contents">
                     {showDeviceToggle && (
                       <div className="flex min-h-11 rounded-xl border border-white/10 bg-white/[0.03] p-1 md:min-h-0" role="group" aria-label={t("page.viewToggleLabel")}>
                         {(["desktop", "mobile"] as const).map((mode) => (
@@ -1853,7 +1840,7 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Boards (Pro): hasta 3 versiones del perfil, una publicada */}
-                {isPro && profileView === "grid" && !selectedSubSiteId && (
+                {isPro && !selectedSubSiteId && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="mr-1 font-mono text-[10.5px] uppercase tracking-[0.18em] text-white/35">{t("shell.boardsLabel")}</span>
                     {[0, 1, 2].map((i) => {
@@ -1893,21 +1880,7 @@ export default function DashboardPage() {
                   if (socialBlock) setEditingBlock(socialBlock); else addBlock('social');
                 }} />
 
-                {profileView === "projects" && (
-                  <div className="mx-auto w-full max-w-3xl">
-                    <ProjectTracker
-                      blocks={boardBlocks}
-                      onUpdateBlock={updateBlock}
-                      onEdit={(b) => setEditingBlock(b)}
-                      onAddProject={(prefill) => addBlock("project", prefill)}
-                      onDeleteProject={(id) => setIsDeletingId(id)}
-                      accentColor={profile.accentColor}
-                      subscriptionTier={profile.subscriptionTier}
-                    />
-                  </div>
-                )}
-
-                {profileView === "grid" && isLinksLayout && !selectedSubSiteId && (
+                {isLinksLayout && !selectedSubSiteId && (
                   <ProfileStudio
                     embedded
                     profile={profile}
@@ -1930,7 +1903,7 @@ export default function DashboardPage() {
                     }}
                     onShare={openShare}
                     onCopy={handleCopyUrl}
-                    onOpenGrid={() => setProfileView("grid")}
+                    onOpenGrid={() => {}}
                     onOpenStats={() => goTab("stats")}
                     statsLocked={!profile.hasProAccess}
                     onBackToMain={() => { void changeScope(() => selectSubSite(null)); }}
@@ -1939,7 +1912,7 @@ export default function DashboardPage() {
                   />
                 )}
 
-                {profileView === "grid" && !(isLinksLayout && !selectedSubSiteId) && (
+                {!(isLinksLayout && !selectedSubSiteId) && (
                   <>
                     <p className="text-[13px] leading-relaxed text-white/50 md:text-[12.5px] md:text-white/35">{viewMode === "mobile" ? t("page.mobileHint") : t("page.boardHint")}</p>
 
@@ -2034,6 +2007,8 @@ export default function DashboardPage() {
                     )}
                   </>
                 )}
+
+                <SponsoredSlot placement="dashboard_footer" variant="banner" className="mb-24 mt-4" />
               </div>
 
             </div>

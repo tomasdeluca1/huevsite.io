@@ -4,6 +4,7 @@ import { fetchLaunchOg, truncate } from "@/lib/og/shared";
 import { parseLaunchShareParams } from "@/lib/launch-share";
 import { getLocale } from "@/lib/locale";
 import { canonical, keywordsFor } from "@/lib/seo";
+import { isEnabled } from "@/lib/feature-flags";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io";
 
@@ -80,5 +81,5 @@ export async function generateMetadata({
 }
 
 export default function FeedPage() {
-  return <FeedPageClient />;
+  return <FeedPageClient showBuildOfTheWeek={isEnabled("buildOfTheWeek")} />;
 }

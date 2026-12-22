@@ -15,6 +15,7 @@ import { withHuevsiteUtm } from "@/lib/utm";
 import { trackClick } from "@/components/analytics/AnalyticsTracker";
 import { DiscoveryRail } from "@/components/discovery/DiscoveryRail";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
+import { BuildOfTheWeek } from "@/components/discovery/BuildOfTheWeek";
 import { sponsorUrl, type Sponsor } from "@/lib/sponsor";
 
 type FeedT = ReturnType<typeof useTranslations>;
@@ -172,7 +173,7 @@ function ActivityGroup({ group, index }: { group: Activity[]; index: number }) {
   );
 }
 
-function FeedContent() {
+function FeedContent({ showBuildOfTheWeek }: { showBuildOfTheWeek: boolean }) {
   const t = useTranslations("feed");
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -412,6 +413,8 @@ function FeedContent() {
         ))}
       </div>
 
+        {tab === "launches" && <BuildOfTheWeek enabled={showBuildOfTheWeek} />}
+
         {tab === "activity" && (
         <div className="mt-4 mb-6 flex gap-2">
           {[
@@ -529,9 +532,11 @@ function FeedContent() {
               <ArrowUpRight size={18} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
             </a>
           )}
-          <Link href="/feed/sponsor" className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white">
-            Sponsoreá Builders Hunt <ArrowUpRight size={13} aria-hidden="true" />
-          </Link>
+          {!showBuildOfTheWeek && (
+            <Link href="/feed/sponsor" className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white">
+              Sponsoreá Builders Hunt <ArrowUpRight size={13} aria-hidden="true" />
+            </Link>
+          )}
 
           {stackChips.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -808,10 +813,10 @@ function FeedSkeleton() {
   );
 }
 
-export default function FeedPageClient() {
+export default function FeedPageClient({ showBuildOfTheWeek }: { showBuildOfTheWeek: boolean }) {
   return (
     <Suspense fallback={<FeedSkeleton />}>
-      <FeedContent />
+      <FeedContent showBuildOfTheWeek={showBuildOfTheWeek} />
     </Suspense>
   );
 }

@@ -1542,6 +1542,10 @@
     "railBlogMore": "View all"
   },
   "feed": {
+    "buildOfTheWeek": "Build of the Week",
+    "buildOfTheWeekDescription": "Find out how AI-made your site looks, what gives it away, and what to fix first. Get a prompt for your agent, free.",
+    "buildOfTheWeekVisit": "Try Anti Web Slop",
+    "buildOfTheWeekSponsor": "Sponsor Builders Hunt",
     "now": "now",
     "someone": "someone",
     "contentFallback": "content",

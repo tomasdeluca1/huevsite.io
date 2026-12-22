@@ -1542,6 +1542,10 @@
     "railBlogMore": "Ver todas"
   },
   "feed": {
+    "buildOfTheWeek": "Build of the Week",
+    "buildOfTheWeekDescription": "Descubrí cuánto parece hecha con IA tu web, qué la delata y qué corregir primero. Llevate gratis un prompt para tu agente.",
+    "buildOfTheWeekVisit": "Probá Anti Web Slop",
+    "buildOfTheWeekSponsor": "Sponsoreá Builders Hunt",
     "now": "ahora",
     "someone": "alguien",
     "contentFallback": "contenido",

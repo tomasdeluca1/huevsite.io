@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Plus, Trash2 } from "lucide-react";
 import type { BlockData, ProjectBlockData, ProjectStatus } from "@/lib/profile-types";
@@ -13,7 +14,7 @@ import { buildLaunchyNewProductUrl } from "@/lib/launchy";
 import { referralHref } from "@/lib/cross-promo";
 import { LaunchBadgeCard } from "@/components/dashboard/LaunchBadgeCard";
 import { AddProjectModal } from "@/components/dashboard/AddProjectModal";
-import { LaunchOnHuevsiteModal } from "@/components/dashboard/LaunchOnHuevsiteModal";
+import { SUBMIT_BUILD_HREF } from "@/lib/launch-submission";
 
 interface Props {
   blocks: BlockData[];
@@ -22,13 +23,11 @@ interface Props {
   onAddProject: (prefill?: Partial<ProjectBlockData>) => void;
   onDeleteProject: (id: string) => void;
   accentColor?: string;
-  subscriptionTier?: "free" | "pro";
 }
 
-export function ProjectTracker({ blocks, onUpdateBlock, onEdit, onAddProject, onDeleteProject, accentColor, subscriptionTier }: Props) {
+export function ProjectTracker({ blocks, onUpdateBlock, onEdit, onAddProject, onDeleteProject, accentColor }: Props) {
   const t = useTranslations("dashboard.projects");
   const [addOpen, setAddOpen] = useState(false);
-  const [launchTarget, setLaunchTarget] = useState<{ id: string; title: string } | null>(null);
 
   const allProjects = blocks.filter((b): b is ProjectBlockData => b.type === "project");
   const projects = allProjects.filter((p) => !p.archived);
@@ -48,25 +47,15 @@ export function ProjectTracker({ blocks, onUpdateBlock, onEdit, onAddProject, on
   );
 
   const modal = (
-    <>
-      <AddProjectModal
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        onCreate={(prefill) => {
-          setAddOpen(false);
-          onAddProject(prefill);
-        }}
-        accentColor={accentColor}
-      />
-      <LaunchOnHuevsiteModal
-        open={!!launchTarget}
-        blockId={launchTarget?.id || null}
-        title={launchTarget?.title || ""}
-        isPro={subscriptionTier === "pro"}
-        accentColor={accentColor}
-        onClose={() => setLaunchTarget(null)}
-      />
-    </>
+    <AddProjectModal
+      open={addOpen}
+      onClose={() => setAddOpen(false)}
+      onCreate={(prefill) => {
+        setAddOpen(false);
+        onAddProject(prefill);
+      }}
+      accentColor={accentColor}
+    />
   );
 
   if (projects.length === 0 && archived.length === 0) {
@@ -133,14 +122,14 @@ export function ProjectTracker({ blocks, onUpdateBlock, onEdit, onAddProject, on
                     </select>
 
                     {launchyUrl && (
-                      <button
-                        onClick={() => setLaunchTarget({ id: p.id, title: p.title })}
+                      <Link
+                        href={SUBMIT_BUILD_HREF}
                         className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-black"
                         style={{ backgroundColor: accentColor || "var(--accent)" }}
                         title={t("launchInHuevsite")}
                       >
                         🚀 {t("launchInHuevsite")}
-                      </button>
+                      </Link>
                     )}
                     {!alreadyLaunched && launchyUrl && (
                       <a

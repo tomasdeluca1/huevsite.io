@@ -4,6 +4,7 @@ import { getWeekString, getCurrentWeek } from "@/lib/showcase-service";
 import { postBuilderOfTheWeek } from "@/lib/twitter";
 import { postBuilderOfTheWeekLinkedIn } from "@/lib/linkedin";
 import { resolveXHandles } from "@/lib/twitter-utils";
+import { scoreService } from "@/lib/score-service";
 import {
   processWinnerForWeek,
   regenerateJointCarouselForWeek,
@@ -136,6 +137,9 @@ async function handlePickWinner(request: NextRequest) {
       console.error("RPC Error:", rpcError);
       return NextResponse.json({ error: rpcError.message }, { status: 500 });
     }
+
+    // El premio suma puntos al builder score.
+    await Promise.all(winnerIds.map((id) => scoreService.recomputeScore(id)));
 
     // 5. Para cada winner: armar blog draft + interview row + email + drafts
     //    de Typefully a través del pipeline compartido. El pipeline reusa

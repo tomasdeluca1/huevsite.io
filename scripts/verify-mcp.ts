@@ -269,6 +269,9 @@ async function run() {
   const pro = memory({ profile: profile({ subscription_tier: "pro" }), blocks: [0, 1, 2, 3, 4].map((index) => block({ id: `pro-${index}`, type: "metric", data: {} })) });
   const created = await createProject(pro, USER, { title: "Sexto", link: "https://sexto.dev", description: "sale" });
   ok("pro puede crear el sexto", created.ok === true);
+  const iconOf = async (store: McpStore, title: string) =>
+    ((await store.listMainBlocks(USER)).find((item) => (item.data as { title?: string } | null)?.title === title)?.data as { faviconUrl?: string } | undefined)?.faviconUrl;
+  ok("create_project guarda el favicon del link", (await iconOf(pro, "Sexto")) === "https://www.google.com/s2/favicons?domain=sexto.dev&sz=128");
 
   const fresh = memory({
     blocks: [block({ id: "10000000-0000-4000-8000-000000000003", type: "project", created_at: new Date().toISOString(), data: { title: "Recién", description: "" } })],
@@ -299,6 +302,7 @@ async function run() {
   const patched = await updateProject(aged, USER, { project_id: "10000000-0000-4000-8000-000000000004", title: "Viejo v2", boxStyle: "featured" });
   ok("update_project cambia el título", patched.ok && (patched.data.project as { title: string }).title === "Viejo v2");
   ok("update_project guarda boxStyle", patched.ok && (patched.data.project as { boxStyle: string }).boxStyle === "featured");
+  ok("update_project completa el favicon que faltaba", (await iconOf(aged, "Viejo v2")) === "https://www.google.com/s2/favicons?domain=viejo.dev&sz=128");
   const stolen = await updateProject(aged, USER, { project_id: "33333333-3333-4333-8333-333333333333", title: "no" });
   ok("un id que no es tuyo es not_found", !stolen.ok && stolen.error === "not_found");
 

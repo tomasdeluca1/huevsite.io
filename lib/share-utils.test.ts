@@ -49,7 +49,7 @@ test("the prefilled share copy has no em dash and no embedded url", () => {
       messages.feed.shareLaunchText,
       messages.feed.buildOfTheWeekShareText,
       messages.discovery.railShareText,
-      messages.dashboard.projects.launchedShareText,
+      messages.dashboard.submitBuild.shareText,
       messages.shared.share.shareMessage,
       messages.onboarding.doneTweetText,
       ...messages.dashboard.shareModal.tweetTemplates,

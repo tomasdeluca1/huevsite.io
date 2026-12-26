@@ -39,8 +39,8 @@ export const BADGE_CATALOG: Record<ProfileBadge["key"], Omit<ProfileBadge, "key"
     hint: "Agregá un bloque de Redes Sociales e incluí tu handle de Twitter/X.",
   },
   builder_of_the_week: {
-    label: "Builder de la semana", shortLabel: "BOTW", icon: "◆", tone: "achievement",
-    description: "Fuiste elegido Builder de la Semana por la comunidad.",
+    label: "Builder of the Week", shortLabel: "BOTW", icon: "◆", tone: "achievement",
+    description: "Fuiste elegido Builder of the Week por la comunidad.",
     hint: "Cada semana la comunidad elige un Builder destacado. Participá en el showcase.",
   },
   premium: {

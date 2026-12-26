@@ -2,7 +2,7 @@
 
 import type { RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { BarChart3, ExternalLink, Home, LayoutGrid, Lock, Settings2, Share2 } from "lucide-react";
+import { BarChart3, ExternalLink, Home, LayoutGrid, Lock, Rocket, Settings2, Share2 } from "lucide-react";
 import { getContrastColor } from "@/lib/profile-types";
 import { Logo } from "@/components/brand/Logo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -46,12 +46,14 @@ interface BarProps {
   accentColor: string;
   shareButtonRef: RefObject<HTMLButtonElement>;
   onShare: (opener: HTMLButtonElement) => void;
+  onSubmitBuild: () => void;
 }
 
 // La barra fija del dashboard. En el celular: logo, ver el perfil público y
 // compartir (las secciones van abajo). En escritorio: las pestañas y la URL.
-export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, accentColor, shareButtonRef, onShare }: BarProps) {
+export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, accentColor, shareButtonRef, onShare, onSubmitBuild }: BarProps) {
   const t = useTranslations("dashboard.shell");
+  const tb = useTranslations("dashboard.submitBuild");
   const ink = getContrastColor(accentColor);
   return (
     <div className="sticky top-0 z-[150] border-b border-white/[0.06] bg-[#050505]/90 backdrop-blur-xl">
@@ -62,7 +64,7 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
           className="grid min-h-11 shrink-0 place-items-center rounded-xl px-1"
           aria-label={t("tabHome")}
         >
-          <Logo className="h-5 w-auto" />
+          <Logo className="h-5 w-auto self-center" />
         </button>
 
         <div role="navigation" aria-label={t("tabsLabel")} className="hidden min-w-0 items-center gap-1 overflow-x-auto rounded-2xl border border-white/[0.06] bg-white/[0.03] p-1 md:flex">
@@ -119,12 +121,23 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
           <ExternalLink size={12} className="shrink-0 opacity-50" />
         </a>
 
+        {/* En el celular el acceso está en Inicio y en Perfil: en la barra no entra. */}
+        <button
+          type="button"
+          onClick={onSubmitBuild}
+          title={tb("cta")}
+          aria-label={tb("cta")}
+          className="hidden min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-[13px] font-bold text-white/85 transition-colors hover:border-white/30 hover:text-white md:flex"
+        >
+          <Rocket size={15} aria-hidden />
+          <span className="hidden xl:inline">{tb("cta")}</span>
+        </button>
         <button
           type="button"
           ref={shareButtonRef}
           onClick={(event) => onShare(event.currentTarget)}
           aria-label={t("share")}
-          className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-[13px] font-extrabold md:px-4"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-extrabold md:px-4"
           style={{ background: accentColor, color: ink }}
         >
           <Share2 size={15} strokeWidth={2.4} />

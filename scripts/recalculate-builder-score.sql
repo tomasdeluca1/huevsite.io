@@ -1,5 +1,5 @@
 -- Recálculo idempotente del builder score.
--- Usa la función ya desplegada (migración 20261218000000_project_block_score.sql).
+-- Usa la función ya desplegada (migración 20261226030000_builder_score_awards.sql).
 -- Correrlo dos veces deja el mismo resultado.
 --
 -- Tomás lo aplica a mano en el SQL editor de Supabase, después de la migración

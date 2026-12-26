@@ -32,8 +32,8 @@ export function BadgeSnippetCard({ username }: { username: string }) {
 
   const badgeUrl = `${SITE}/api/badge/bdls/${username}?v=3`;
   const profileUrl = `${SITE}/${username}`;
-  const html = `<a href="${profileUrl}" target="_blank" rel="noopener"><img src="${badgeUrl}" alt="Builder de la Semana en huevsite.io" width="240" /></a>`;
-  const md = `[![Builder de la Semana en huevsite.io](${badgeUrl})](${profileUrl})`;
+  const html = `<a href="${profileUrl}" target="_blank" rel="noopener"><img src="${badgeUrl}" alt="Builder of the Week en huevsite.io" width="240" /></a>`;
+  const md = `[![Builder of the Week en huevsite.io](${badgeUrl})](${profileUrl})`;
 
   const copy = (which: "html" | "md", text: string) => {
     navigator.clipboard?.writeText(text).then(() => {

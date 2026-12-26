@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizeOrFilterValue } from "@/lib/postgrest-filter";
 import { CONTINENTS, countriesInContinent, isValidCountry } from "@/lib/countries";
+import { normalizeGender } from "@/lib/gender";
 
 export const dynamic = "force-dynamic";
 
@@ -65,20 +66,6 @@ export async function GET(request: NextRequest) {
 
     const supabase = await createClient();
 
-    // Use the view that has pre-calculated counts
-    let query = supabase
-      .from("profiles_explore")
-      .select("*", { count: "exact" });
-
-    if (q) {
-      // Improved text search over username, name or tagline
-      // Replace spaces with % to allow fuzzy matching (e.g. "Joaquin Giorgis" matches "JoaquinGiorgis")
-      const fuzzyQ = sanitizeOrFilterValue(q).replace(/\s+/g, '%');
-      if (fuzzyQ) {
-        query = query.or(`username.ilike.%${fuzzyQ}%,name.ilike.%${fuzzyQ}%,tagline.ilike.%${fuzzyQ}%`);
-      }
-    }
-
     // Country / continent filter. A specific country wins over a continent.
     const countryParam = (searchParams.get("country") || "").toUpperCase();
     const continentParam = searchParams.get("continent") || "";
@@ -89,9 +76,7 @@ export async function GET(request: NextRequest) {
       filterCountryCodes = countriesInContinent(continentParam);
     }
     const countryFilterActive = filterCountryCodes.length > 0;
-    if (countryFilterActive) {
-      query = query.in("country", filterCountryCodes);
-    }
+    const gender = normalizeGender(searchParams.get("gender"));
 
     // We might need the user object for certain filters
     const { data: { user } } = await supabase.auth.getUser();
@@ -119,14 +104,7 @@ export async function GET(request: NextRequest) {
       }[sort] || 'builder_score';
     }
 
-    // Commits leaderboard: only rank users who actually have commits, so the
-    // list isn't padded with zeros from people without a GitHub block.
-    if (sort === 'commits_year') {
-      query = query.gt('github_commits_year', 0);
-    } else if (sort === 'commits_month') {
-      query = query.gt('github_commits_month', 0);
-    }
-
+    let onlyIds: string[] | null = null;
     if (isFollowingFilter) {
       if (!user) {
         return NextResponse.json({ error: "Debes estar logueado para ver a quién seguís." }, { status: 401 });
@@ -141,7 +119,7 @@ export async function GET(request: NextRequest) {
       if (followingIds.length === 0) {
         return NextResponse.json({ profiles: [], count: 0, hasMore: false }, { status: 200 });
       }
-      query = query.in("id", followingIds);
+      onlyIds = followingIds;
     } else if (isFollowersMeFilter) {
       if (!user) {
         return NextResponse.json({ error: "Debes estar logueado para ver quién te sigue." }, { status: 401 });
@@ -156,33 +134,75 @@ export async function GET(request: NextRequest) {
       if (followerIds.length === 0) {
         return NextResponse.json({ profiles: [], count: 0, hasMore: false }, { status: 200 });
       }
-      query = query.in("id", followerIds);
+      onlyIds = followerIds;
     }
 
-    // Final Ordering Logic (Universal)
-    const shouldPin = filter === "score";
+    const runQuery = (genderFilter: typeof gender) => {
+      // Use the view that has pre-calculated counts
+      let query = supabase
+        .from("profiles_explore")
+        .select("*", { count: "exact" });
 
-    if (shouldPin) {
-      // PIN WINNERS/PRO FIRST
-      query = query.order("is_winner", { ascending: false, nullsFirst: false });
-      query = query.order("pro_since", { ascending: false, nullsFirst: false });
-      query = query.order(sortField, { ascending: false });
-    } else {
-      // ABSOLUTE SORT (Respect field above all)
-      query = query.order(sortField, { ascending: false });
-      query = query.order("is_winner", { ascending: false, nullsFirst: false });
-      query = query.order("pro_since", { ascending: false, nullsFirst: false });
-      query = query.order("created_at", { ascending: false });
+      if (q) {
+        // Improved text search over username, name or tagline
+        // Replace spaces with % to allow fuzzy matching (e.g. "Joaquin Giorgis" matches "JoaquinGiorgis")
+        const fuzzyQ = sanitizeOrFilterValue(q).replace(/\s+/g, '%');
+        if (fuzzyQ) {
+          query = query.or(`username.ilike.%${fuzzyQ}%,name.ilike.%${fuzzyQ}%,tagline.ilike.%${fuzzyQ}%`);
+        }
+      }
+
+      if (countryFilterActive) {
+        query = query.in("country", filterCountryCodes);
+      }
+      if (genderFilter) {
+        query = query.eq("gender", genderFilter);
+      }
+
+      // Commits leaderboard: only rank users who actually have commits, so the
+      // list isn't padded with zeros from people without a GitHub block.
+      if (sort === 'commits_year') {
+        query = query.gt('github_commits_year', 0);
+      } else if (sort === 'commits_month') {
+        query = query.gt('github_commits_month', 0);
+      }
+
+      if (onlyIds) {
+        query = query.in("id", onlyIds);
+      }
+
+      // Final Ordering Logic (Universal)
+      const shouldPin = filter === "score";
+
+      if (shouldPin) {
+        // PIN WINNERS/PRO FIRST
+        query = query.order("is_winner", { ascending: false, nullsFirst: false });
+        query = query.order("pro_since", { ascending: false, nullsFirst: false });
+        query = query.order(sortField, { ascending: false });
+      } else {
+        // ABSOLUTE SORT (Respect field above all)
+        query = query.order(sortField, { ascending: false });
+        query = query.order("is_winner", { ascending: false, nullsFirst: false });
+        query = query.order("pro_since", { ascending: false, nullsFirst: false });
+        query = query.order("created_at", { ascending: false });
+      }
+
+      if (normalizedQuery) {
+        const searchWindowEnd = Math.max(endIndex, 199);
+        return query.range(0, searchWindowEnd);
+      }
+      return query.range(startIndex, endIndex);
+    };
+
+    let { data, error, count } = await runQuery(gender);
+
+    // The gender migration may not be applied yet: drop the filter and tell the
+    // client, instead of a 500.
+    let genderUnavailable = false;
+    if (error && gender && (error.code === "42703" || /gender/i.test(error.message || ""))) {
+      genderUnavailable = true;
+      ({ data, error, count } = await runQuery(null));
     }
-
-    if (normalizedQuery) {
-      const searchWindowEnd = Math.max(endIndex, 199);
-      query = query.range(0, searchWindowEnd);
-    } else {
-      query = query.range(startIndex, endIndex);
-    }
-
-    const { data, error, count } = await query;
 
     if (error) {
       // Resilient to the `country` column/view not existing yet (i.e. the
@@ -232,7 +252,12 @@ export async function GET(request: NextRequest) {
       }).slice(startIndex, endIndex + 1);
     }
 
-    return NextResponse.json({ profiles, count, hasMore: (startIndex + limit) < (count || 0) }, { status: 200 });
+    return NextResponse.json({
+      profiles,
+      count,
+      hasMore: (startIndex + limit) < (count || 0),
+      ...(genderUnavailable ? { genderUnavailable: true } : {}),
+    }, { status: 200 });
   } catch (error) {
     console.error("Explore API error:", error);
     return NextResponse.json({ error: "Interal Server Error" }, { status: 500 });

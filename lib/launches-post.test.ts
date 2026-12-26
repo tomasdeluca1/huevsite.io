@@ -40,7 +40,8 @@ function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[] } 
       return assert.fail(`Unexpected filter ${column}=${filter}`);
     });
   const blocks = [ANA, BETO].flatMap((user_id) => ["a", "b"].map((n) => ({
-    id: `${user_id}-${n}`, user_id, type: "project", data: { title: n, link: `https://${n}.dev` },
+    id: `${user_id}-${n}`, user_id, type: "project",
+    data: { title: n, link: `https://${n}.dev` } as Record<string, unknown>,
   })));
   const profiles = [ANA, BETO].map((id) => ({
     id, username: id.slice(0, 4), name: null, image: null, builder_score: 0,
@@ -61,6 +62,10 @@ function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[] } 
       return Response.json(row, { status: 201 });
     }
     const found = rows.filter((row) => matches(row, url.searchParams));
+    if (init?.method === "PATCH") {
+      for (const row of found) Object.assign(row, JSON.parse(String(init.body)));
+      return new Response(null, { status: 204 });
+    }
     const headers = { "content-range": `0-0/${found.length}` };
     if (init?.method === "HEAD") return new Response(null, { headers });
     const single = new Headers(init?.headers).get("accept")?.includes("vnd.pgrst.object");
@@ -82,6 +87,7 @@ function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[] } 
   };
   return {
     launches,
+    blocks,
     launch: (as: string, block: "a" | "b", week?: string) => run(as, POST, { blockId: `${as}-${block}`, week }),
     quota: (as: string | null) => run(as, GET_QUOTA),
     feed: (as: string | null) => run(as, GET_FEED),
@@ -170,11 +176,60 @@ test("the quota endpoint and the feed tell the UI whether the slot is taken", as
   assert.equal("weeklyQuota" in (await (await feed(null)).json()), false);
 
   const free = { used: 0, limit: 1, launchWeek: currentLaunchWeek(), nextAvailableAt: null, existingLaunchId: null };
-  assert.deepEqual(await (await quota(ANA)).json(), { weeklyQuota: free });
+  assert.deepEqual(await (await quota(ANA)).json(), {
+    blockedBy: null, nextAvailableAt: null, existingLaunchId: null, weeklyQuota: free, isPro: true, launch: null, launchedBlockIds: [],
+  });
 
   await launch(ANA, "a");
   const used = { ...free, used: 1, nextAvailableAt: NEXT_MONDAY, existingLaunchId: "launch-1" };
-  assert.deepEqual(await (await quota(ANA)).json(), { weeklyQuota: used });
+  assert.deepEqual(await (await quota(ANA)).json(), {
+    blockedBy: "weekly_limit",
+    nextAvailableAt: NEXT_MONDAY,
+    existingLaunchId: "launch-1",
+    weeklyQuota: used,
+    isPro: true,
+    launch: {
+      id: "launch-1", title: "a", link: "https://a.dev",
+      faviconUrl: "https://www.google.com/s2/favicons?domain=a.dev&sz=128", upvoteCount: 0,
+    },
+    launchedBlockIds: [`${ANA}-a`],
+  });
   assert.deepEqual((await (await feed(ANA)).json()).weeklyQuota, used);
   assert.deepEqual((await (await feed(BETO)).json()).weeklyQuota, free);
+});
+
+test("the quota endpoint warns a Free builder about the monthly cap before POST rejects it", async (t) => {
+  const { launch, quota, travel } = setup(t, { pro: [] });
+  await launch(ANA, "a");
+  travel(NEXT_MONDAY); // semana libre, mes usado
+  const status = await (await quota(ANA)).json();
+  assert.equal(status.blockedBy, "monthly_limit");
+  assert.equal(status.nextAvailableAt, "2027-01-01T00:00:00.000Z");
+  assert.equal(status.launch.title, "a");
+  assert.equal(status.weeklyQuota.used, 0);
+  assert.equal((await launch(ANA, "b")).status, 403);
+
+  travel(status.nextAvailableAt);
+  assert.equal((await (await quota(ANA)).json()).blockedBy, null);
+});
+
+test("launching stores the product favicon only when the project has none", async (t) => {
+  const { launch, blocks } = setup(t);
+  const dataOf = (user: string) => blocks.find((block) => block.id === `${user}-a`)!.data;
+  dataOf(BETO).faviconUrl = "https://a.dev/logo.png";
+  await launch(ANA, "a");
+  await launch(BETO, "a");
+  assert.deepEqual(dataOf(ANA), {
+    title: "a", link: "https://a.dev", faviconUrl: "https://www.google.com/s2/favicons?domain=a.dev&sz=128",
+  });
+  assert.equal(dataOf(BETO).faviconUrl, "https://a.dev/logo.png");
+});
+
+test("the feed resolves a favicon for every product, whatever its image mode", async (t) => {
+  const { launch, feed, blocks } = setup(t);
+  await launch(ANA, "a");
+  Object.assign(blocks[0].data, { imageMode: "og", imageUrl: "https://a.dev/og.png", faviconUrl: "" });
+  const [item] = (await (await feed(null)).json()).launches;
+  assert.equal(item.imageUrl, "https://a.dev/og.png");
+  assert.equal(item.faviconUrl, "https://www.google.com/s2/favicons?domain=a.dev&sz=128");
 });

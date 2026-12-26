@@ -8,7 +8,7 @@ import type { Locale } from "@/lib/locale";
 
 /**
  * "Más de Huevsite" on the marketing pages. Builders cluster only
- * (Seoggestion and Creatibro), plus the hub directory. The creator credit
+ * (Creatibro), plus the hub directory. The creator credit
  * links to huevsite.com with UTM. JSON-LD keeps the clean Person @id.
  */
 export function HuevsiteFamily() {
@@ -56,7 +56,7 @@ export function HuevsiteFamily() {
             {t("familySeeAll")}
           </CrossPromoLink>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className={`grid gap-4 ${BUILDER_SIBLINGS.length > 1 ? "sm:grid-cols-2" : ""}`}>
           {BUILDER_SIBLINGS.map((product) => (
             <li key={product.target} className="min-w-0">
               <CrossPromoLink

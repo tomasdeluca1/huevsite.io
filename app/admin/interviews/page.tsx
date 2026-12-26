@@ -187,7 +187,7 @@ export default function InterviewsPage() {
   return (
     <div>
       <header className="mb-8">
-        <div className="section-label mb-1">// builder de la semana</div>
+        <div className="section-label mb-1">// builder of the week</div>
         <div className="flex items-baseline justify-between gap-4 flex-wrap">
           <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
             Interviews

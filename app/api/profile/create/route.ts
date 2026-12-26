@@ -8,6 +8,7 @@ import { scoreService } from '@/lib/score-service'
 import { isValidAccentColor } from '@/lib/profile-types'
 import { isReservedUsername } from '@/lib/reserved-usernames'
 import { isValidCountry } from '@/lib/countries'
+import { normalizeGender } from '@/lib/gender'
 import { canonicalGithubUsername, normalizeBlockData } from '@/lib/social-url'
 
 export const dynamic = 'force-dynamic'
@@ -54,6 +55,7 @@ interface CreateProfileRequest {
   githubData?: any
   linktreeData?: LinktreeImportData | null
   country?: string // ISO-3166-1 alpha-2
+  gender?: string | null // 'male' | 'female'; lo demás se ignora
 }
 
 export async function POST(request: NextRequest) {
@@ -185,6 +187,20 @@ export async function POST(request: NextRequest) {
         console.warn('country set skipped on create (column may not exist yet):', countryErr.message)
       } else if (profile) {
         ;(profile as any).country = body.country.toUpperCase()
+      }
+    }
+
+    // Same best-effort write for the optional gender.
+    const gender = normalizeGender(body.gender)
+    if (gender) {
+      const { error: genderErr } = await adminSupabase
+        .from('profiles')
+        .update({ gender })
+        .eq('id', user.id)
+      if (genderErr) {
+        console.warn('gender set skipped on create (column may not exist yet):', genderErr.message)
+      } else if (profile) {
+        ;(profile as any).gender = gender
       }
     }
 

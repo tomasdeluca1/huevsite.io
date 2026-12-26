@@ -59,6 +59,41 @@ export function isWeeklyLimitReached(quota: WeeklyQuota): boolean {
   return quota.used >= quota.limit;
 }
 
+export type LaunchBlocker = "weekly_limit" | "monthly_limit";
+
+export type LaunchAvailability = {
+  /** El tope que frena la próxima postulación. null si puede postular ahora. */
+  blockedBy: LaunchBlocker | null;
+  nextAvailableAt: string | null;
+  existingLaunchId: string | null;
+};
+
+/**
+ * Si el builder puede postular ahora, con los mismos dos topes que aplica
+ * createLaunch: 1 por semana para todos y, en Free, 1 por mes calendario.
+ */
+export function launchAvailability(
+  launches: LaunchSlot[],
+  { isPro, now = new Date() }: { isPro: boolean; now?: Date },
+): LaunchAvailability {
+  const quota = weeklyLaunchQuota(launches, { week: currentLaunchWeek(now), isPro });
+  if (isWeeklyLimitReached(quota)) {
+    return { blockedBy: "weekly_limit", nextAvailableAt: quota.nextAvailableAt, existingLaunchId: quota.existingLaunchId };
+  }
+  if (!isPro) {
+    const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+    const thisMonth = launches.find((launch) => Date.parse(launch.launched_at) >= monthStart);
+    if (thisMonth) {
+      return {
+        blockedBy: "monthly_limit",
+        nextAvailableAt: monthlyResetAt(thisMonth.launched_at).toISOString(),
+        existingLaunchId: thisMonth.id,
+      };
+    }
+  }
+  return { blockedBy: null, nextAvailableAt: null, existingLaunchId: null };
+}
+
 /** "lunes 28 de diciembre" / "Monday, December 28". En UTC, como la semana. */
 export function formatLaunchDate(iso: string, locale: string): string {
   const en = locale.startsWith("en");

@@ -217,7 +217,7 @@ export function getBadgeProgress(input: QuestInput): BadgeProgress[] {
       current: earned ? 1 : 0,
       target: 1,
       ratio: earned ? 1 : 0,
-      hint: earned ? "¡Fuiste Builder de la semana! ◆" : "Compartí tu board y pedí que te nominen en el showcase.",
+      hint: earned ? "¡Fuiste Builder of the Week! ◆" : "Compartí tu board y pedí que te nominen en el showcase.",
       action: earned ? undefined : { kind: "share", label: "Compartir y sumar" },
     });
   }

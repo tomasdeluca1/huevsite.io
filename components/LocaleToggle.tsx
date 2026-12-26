@@ -50,7 +50,7 @@ export default function LocaleToggle({ className = '' }: { className?: string })
               onClick={() => choose(l)}
               disabled={pending}
               aria-pressed={active === l}
-              className={`uppercase tracking-wide transition-colors duration-200 ${
+              className={`-mx-1.5 min-h-11 px-1.5 uppercase tracking-wide transition-colors duration-200 md:min-h-6 ${
                 active === l
                   ? 'text-[var(--accent)]'
                   : 'text-[var(--text-muted)] hover:text-white'

@@ -27,7 +27,7 @@ export function canonical(path = "/"): string {
 }
 
 // Bump when the OG design changes: crawlers cache the picture by URL.
-const OG_DESIGN = "editorial-1";
+const OG_DESIGN = "editorial-2";
 
 /**
  * Absolute URL of a route's file-based OG image. Next serves it with a one-year

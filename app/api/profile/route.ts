@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { profilePatchSchema } from '@/lib/profile-schemas'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { isValidCountry } from '@/lib/countries'
+import { normalizeGender } from '@/lib/gender'
 import { scoreService } from '@/lib/score-service'
 import { vercelService } from '@/lib/vercel-service'
 import { hasProAccess } from '@/lib/pro-access'
@@ -314,6 +315,20 @@ export async function PATCH(request: NextRequest) {
         console.warn('country update skipped (column may not exist yet):', countryErr.message)
       } else if (profile) {
         ;(profile as any).country = val
+      }
+    }
+
+    // Gender: same best-effort write as country. Empty or invalid clears it.
+    if (body.gender !== undefined) {
+      const gender = normalizeGender(body.gender)
+      const { error: genderErr } = await supabase
+        .from('profiles')
+        .update({ gender })
+        .eq('id', user.id)
+      if (genderErr) {
+        console.warn('gender update skipped (column may not exist yet):', genderErr.message)
+      } else if (profile) {
+        ;(profile as any).gender = gender
       }
     }
 

@@ -12,10 +12,10 @@ import { FileUpload } from "@/components/dashboard/FileUpload";
 import { SocialLinkEditor, socialLinksBlockSave } from "@/components/dashboard/SocialLinkEditor";
 import { canonicalGithubUsername, commitSocialLinks } from "@/lib/social-url";
 import { PROJECT_SCORE_TIERS } from "@/lib/builder-score";
+import { faviconToPersist } from "@/lib/favicon";
 import { BoxStylePicker } from "@/components/dashboard/BoxStylePicker";
 import { parseBoxStyleOverride } from "@/lib/profile-layout";
 import { AIRewriteButton } from "@/components/dashboard/AIRewriteButton";
-import { ProjectSeoNudge } from "@/components/promo/ProjectSeoNudge";
 import { useTranslations } from "next-intl";
 
 interface Props {
@@ -156,6 +156,9 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
     }
     if (block.type === 'project' && typeof dataToSave.stack === 'string') {
       dataToSave.stack = dataToSave.stack.split(',').map((s: string) => s.trim()).filter((s: string) => s);
+    }
+    if (block.type === 'project') {
+      dataToSave.faviconUrl = faviconToPersist(dataToSave, block);
     }
     if (block.type === 'social' && Array.isArray(dataToSave.links)) {
       const committed = commitSocialLinks(dataToSave.links);
@@ -453,7 +456,6 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
                   )}
                 </div>
               )}
-              {block.type === "project" && <ProjectSeoNudge />}
             </div>
             {block.type === "project" && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

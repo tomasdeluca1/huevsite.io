@@ -5,7 +5,9 @@ import { BackButton } from "@/components/BackButton";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { getAllWinners } from "@/lib/showcase-service";
 import { getBdlsSlugIndex } from "@/lib/blog-data";
-import { BuildersHistoryViews } from "@/components/discovery/BuildersHistoryViews";
+import { HallOfFameTabs } from "@/components/discovery/HallOfFameTabs";
+import { getAllBuildWinners } from "@/lib/build-winner-service";
+import { FOCUS_RING } from "@/components/ui/classes";
 import { getLocale } from "@/lib/locale";
 import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
@@ -26,10 +28,10 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-export default async function BuildersDeLaSemanaPage() {
+export default async function BuildersDeLaSemanaPage({ searchParams }: { searchParams: { tab?: string } }) {
   const t = await getTranslations("winnerHistory");
   const supabase = await createClient();
-  const [winners, bdlsSlugs] = await Promise.all([getAllWinners(), getBdlsSlugIndex()]);
+  const [winners, bdlsSlugs, builds] = await Promise.all([getAllWinners(), getBdlsSlugIndex(), getAllBuildWinners()]);
 
   const {
     data: { user },
@@ -46,23 +48,30 @@ export default async function BuildersDeLaSemanaPage() {
 
   const jsonLd = [
     collectionPageLd({
-      name: "Builders de la Semana",
+      name: "Builder of the Week",
       description: t("metaDescription"),
       url: `${SITE_URL}/builders-de-la-semana`,
-      items: winners.map((w) => ({
-        name: `${w.name}, semana ${w.week}`,
-        url: `${SITE_URL}/${w.username}`,
-        description: w.tagline || undefined,
-      })),
+      items: [
+        ...winners.map((w) => ({
+          name: `${w.name}, Builder of the Week ${w.week}`,
+          url: `${SITE_URL}/${w.username}`,
+          description: w.tagline || undefined,
+        })),
+        ...builds.map((b) => ({
+          name: `${b.title}, Build of the Week ${b.week}`,
+          url: `${SITE_URL}/feed?launch=${b.launchId}`,
+          description: b.description || undefined,
+        })),
+      ],
     }),
     breadcrumbLd([
       { name: "huevsite.io", path: "/" },
-      { name: "Builders de la Semana", path: "/builders-de-la-semana" },
+      { name: "Builder of the Week", path: "/builders-de-la-semana" },
     ]),
   ];
 
   return (
-    <main className="min-h-screen bg-[#070708]">
+    <main className="min-h-screen bg-[var(--bg)] font-display">
       {/* Plain <script>, NOT next/script: next/script with
           strategy="beforeInteractive" only ships the tag in the RSC flight
           payload and injects it client-side, leaving the JSON-LD out of the
@@ -73,21 +82,23 @@ export default async function BuildersDeLaSemanaPage() {
       />
       <DiscoveryHeader currentUserId={user?.id ?? null} username={username} />
 
-      <div className="mx-auto max-w-4xl px-4 pb-24 pt-8">
+      <div className="mx-auto max-w-4xl px-6 pb-24 pt-6">
         <BackButton
           label={t("back")}
           fallbackHref="/leaderboard"
-          className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-white/50 transition-colors hover:text-white"
+          className={`inline-flex min-h-11 items-center gap-2 rounded-lg text-[13px] font-bold text-white/65 transition-colors hover:text-white ${FOCUS_RING}`}
         />
 
-        <header className="mb-8 mt-6 text-center">
+        <header className="mb-8 mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/badge/laurel-dark.png" alt="" className="mx-auto mb-4 h-12 w-auto" />
-          <h1 className="text-3xl font-black tracking-tight text-white md:text-4xl">{t("title")}</h1>
-          <p className="mx-auto mt-3 max-w-md text-sm text-white/55 md:text-base">{t("subtitle")}</p>
+          <img src="/badge/laurel-dark.png" alt="" className="-ml-3 h-10 w-auto shrink-0 self-start sm:-ml-4 sm:h-14 sm:self-center" />
+          <div className="min-w-0">
+            <h1 className="text-balance text-3xl font-extrabold tracking-tighter text-white sm:text-4xl">{t("title")}</h1>
+            <p className="mt-1.5 max-w-xl text-pretty text-sm leading-relaxed text-white/65">{t("subtitle")}</p>
+          </div>
         </header>
 
-        <BuildersHistoryViews winners={winners} noteSlugs={bdlsSlugs} />
+        <HallOfFameTabs winners={winners} noteSlugs={bdlsSlugs} builds={builds} initialTab={searchParams.tab === "builds" ? "builds" : "builders"} />
       </div>
     </main>
   );

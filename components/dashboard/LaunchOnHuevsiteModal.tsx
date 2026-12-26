@@ -1,222 +1,481 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { ArrowUpRight, CalendarClock, X, Rocket, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarClock, Check, ChevronRight, ChevronUp, Loader2, Rocket, X } from "lucide-react";
+import { ProductFavicon } from "@/components/discovery/ProductFavicon";
 import { ShareActionBar } from "@/components/share/ShareActionBar";
-import { WEEKLY_LAUNCH_LIMIT, WEEKLY_LAUNCH_LIMIT_CODE, formatLaunchDate, isWeeklyLimitReached, type WeeklyQuota } from "@/lib/launch-limit";
+import { FOCUS_RING, SECONDARY_BUTTON } from "@/components/ui/classes";
+import { useDialog } from "@/components/ui/useDialog";
+import { WEEKLY_LAUNCH_LIMIT_CODE, formatLaunchDate } from "@/lib/launch-limit";
+import type { LaunchStatus } from "@/lib/launch-service";
+import {
+  findProjectByUrl,
+  projectState,
+  submittableProjects,
+  type CreateProjectResult,
+  type ProjectDraft,
+} from "@/lib/launch-submission";
+import { getContrastColor, type BlockData, type ProjectBlockData } from "@/lib/profile-types";
 import { launchShareUrl } from "@/lib/share-utils";
 import { trackEvent } from "@/lib/track";
 
-export function LaunchOnHuevsiteModal({
-  open,
-  onClose,
-  blockId,
-  title,
-  isPro,
-  accentColor = "#C8FF00",
-}: {
+interface Props {
   open: boolean;
   onClose: () => void;
-  blockId: string | null;
-  title: string;
-  isPro: boolean;
+  /** Los bloques que se están editando: de acá salen los proyectos para elegir. */
+  blocks: BlockData[];
+  /** El proyecto desde el que se abrió. Si se puede postular, va directo a confirmar. */
+  initialBlockId?: string | null;
+  /** true si el perfil no admite un bloque más: no se ofrece cargar un producto nuevo. */
+  atBlockLimit?: boolean;
+  onCreateProject: (draft: ProjectDraft) => Promise<CreateProjectResult>;
+  onEditProject?: (project: ProjectBlockData) => void;
   accentColor?: string;
-}) {
-  const t = useTranslations("dashboard.projects");
+}
+
+/** Postular un build a Builders Hunt: elegir (o cargar) el producto y confirmar. */
+export function LaunchOnHuevsiteModal({ open, ...props }: Props) {
+  return open ? <SubmitBuildDialog {...props} /> : null;
+}
+
+/** Lo que alcanza para mostrar el lugar usado si solo tenemos la respuesta 429. */
+type Slot = Pick<LaunchStatus, "blockedBy" | "nextAvailableAt" | "existingLaunchId" | "launch" | "isPro" | "launchedBlockIds">;
+
+const NO_LAUNCHES: string[] = [];
+const FIELD = `w-full rounded-xl border border-white/15 bg-[var(--surface2)] px-3.5 text-base text-white transition-colors placeholder:text-white/50 hover:border-white/25 disabled:opacity-60 md:text-sm ${FOCUS_RING}`;
+
+function SubmitBuildDialog({
+  onClose,
+  blocks,
+  initialBlockId = null,
+  atBlockLimit = false,
+  onCreateProject,
+  onEditProject,
+  accentColor = "#C8FF00",
+}: Omit<Props, "open">) {
+  const t = useTranslations("dashboard.submitBuild");
   const locale = useLocale();
   const titleId = useId();
-  const [loading, setLoading] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  const [checking, setChecking] = useState(true);
+  const [slot, setSlot] = useState<Slot | null>(null);
+  const [selected, setSelected] = useState<ProjectBlockData | null>(null);
+  const [draft, setDraft] = useState<(ProjectDraft & { reachable: boolean }) | null>(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState<"analyze" | "save" | "submit" | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [launchId, setLaunchId] = useState<string | null>(null);
-  const [error, setError] = useState<"already" | "monthly" | "generic" | null>(null);
-  const [quota, setQuota] = useState<WeeklyQuota | null>(null);
-  const [checking, setChecking] = useState(false);
 
-  // El lugar de la semana se consulta al abrir. Si falla, se puede intentar igual:
-  // el que manda es el servidor.
+  const close = () => {
+    if (!busy) onClose();
+  };
+  useDialog(dialogRef, close);
+
+  const loadSlot = useCallback(async (signal?: AbortSignal): Promise<Slot | null> => {
+    try {
+      const res = await fetch("/api/launches/quota", { signal });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Se consulta antes de mostrar nada. Si la consulta falla se puede intentar
+  // igual: el que manda es el servidor.
   useEffect(() => {
-    if (!open) return;
     const controller = new AbortController();
-    setQuota(null);
-    setChecking(true);
-    fetch("/api/launches/quota", { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!controller.signal.aborted) setQuota(data?.weeklyQuota ?? null);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) setChecking(false);
-      });
+    loadSlot(controller.signal).then((next) => {
+      if (controller.signal.aborted) return;
+      setSlot(next);
+      const initial = blocks.find((block): block is ProjectBlockData => block.id === initialBlockId && block.type === "project");
+      if (initial && projectState(initial, next?.launchedBlockIds ?? NO_LAUNCHES) === "ready") setSelected(initial);
+      setChecking(false);
+    });
     return () => controller.abort();
-  }, [open, blockId]);
+  }, []);
 
+  // El paso cambia el contenido entero: el foco vuelve al diálogo para que no se pierda en un botón que ya no está.
+  const step = checking ? "checking" : launchId ? "done" : slot?.blockedBy ? "used" : selected ? "confirm" : draft ? "draft" : "pick";
   useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !loading) reset();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  });
+    if (step === "checking") return;
+    dialogRef.current?.focus({ preventScroll: true });
+    dialogRef.current?.scrollTo?.({ top: 0 });
+  }, [step]);
 
-  if (!open || !blockId) return null;
+  const launchedBlockIds = slot?.launchedBlockIds ?? NO_LAUNCHES;
+  const projects = submittableProjects(blocks, launchedBlockIds);
 
-  function reset() {
+  const pick = (project: ProjectBlockData) => {
     setError(null);
-    setLoading(false);
-    setLaunchId(null);
-    onClose();
-  }
+    setDraft(null);
+    setSelected(project);
+  };
+
+  const analyze = async (event: FormEvent) => {
+    event.preventDefault();
+    const value = url.trim();
+    if (!value || busy) return;
+    setError(null);
+
+    const known = findProjectByUrl(projects, value);
+    if (known?.state === "launched") return setError(t("urlAlreadyLaunched"));
+    if (known?.state === "ready") return pick(known.project);
+
+    setBusy("analyze");
+    try {
+      const res = await fetch("/api/projects/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: value }),
+      });
+      if (!res.ok) throw new Error(`Analyze failed: ${res.status}`);
+      const data = await res.json();
+      setDraft({
+        link: data.url || value,
+        title: data.title || "",
+        description: data.description || "",
+        imageUrl: data.imageUrl || "",
+        faviconUrl: data.faviconUrl || "",
+        reachable: data.reachable !== false,
+      });
+    } catch {
+      setError(t("urlError"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveDraft = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!draft || !draft.title.trim() || busy) return;
+    setBusy("save");
+    setError(null);
+    const { reachable: _reachable, ...fields } = draft;
+    const result = await onCreateProject({ ...fields, title: draft.title.trim(), description: draft.description.trim() })
+      .catch((): CreateProjectResult => ({ ok: false, error: "generic" }));
+    setBusy(null);
+    if (result.ok) pick(result.project);
+    else setError(t(result.error === "block_limit" ? "blockLimit" : "saveError"));
+  };
 
   const submit = async () => {
-    setLoading(true);
+    if (!selected || busy) return;
+    setBusy("submit");
     setError(null);
     try {
       const res = await fetch("/api/launches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ blockId }),
+        body: JSON.stringify({ blockId: selected.id }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 429 && data.code === WEEKLY_LAUNCH_LIMIT_CODE) {
-        setQuota({
-          used: WEEKLY_LAUNCH_LIMIT,
-          limit: WEEKLY_LAUNCH_LIMIT,
-          launchWeek: data.launchWeek,
+      if (res.ok) {
+        setLaunchId(data.launchId);
+        return;
+      }
+      const weekly = res.status === 429 && data.code === WEEKLY_LAUNCH_LIMIT_CODE;
+      if (weekly || data.error === "monthly_limit") {
+        // Alguien usó el lugar entre que abrió y confirmó (otra pestaña, el MCP).
+        const fresh = await loadSlot();
+        if (fresh?.blockedBy) return setSlot(fresh);
+        return setSlot({
+          blockedBy: weekly ? "weekly_limit" : "monthly_limit",
           nextAvailableAt: data.nextAvailableAt ?? null,
           existingLaunchId: data.existingLaunchId ?? null,
+          launch: null,
+          isPro: slot?.isPro ?? weekly,
+          launchedBlockIds,
         });
-        setLoading(false);
-        return;
       }
       if (res.status === 409) {
-        setError("already");
-        setLoading(false);
+        setSlot((prev) => (prev ? { ...prev, launchedBlockIds: [...prev.launchedBlockIds, selected.id] } : prev));
+        setSelected(null);
+        setError(t("errorAlready"));
         return;
       }
-      if (!res.ok) {
-        setError(data.error === "monthly_limit" ? "monthly" : "generic");
-        setLoading(false);
-        return;
-      }
-      setLoading(false);
-      setLaunchId(data.launchId);
+      setError(t("errorGeneric"));
     } catch {
-      setError("generic");
-      setLoading(false);
+      setError(t("errorGeneric"));
+    } finally {
+      setBusy(null);
     }
   };
 
-  const slotUsed = !!quota && isWeeklyLimitReached(quota);
-  const nextDate = quota?.nextAvailableAt ? formatLaunchDate(quota.nextAvailableAt, locale) : null;
+  const primary = `inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold transition-[filter] hover:brightness-110 active:brightness-90 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`;
+  const primaryStyle = { background: accentColor, color: getContrastColor(accentColor) };
+  const spinner = <Loader2 size={16} aria-hidden className="animate-spin motion-reduce:animate-none" />;
+  const errorLine = error && <p role="alert" className="text-pretty text-sm leading-relaxed text-red-300">{error}</p>;
+
+  const share = (id: string, title: string, source: string) => (
+    <ShareActionBar
+      url={launchShareUrl(id)}
+      title={title}
+      text={t("shareText", { title })}
+      onShare={(channel) => trackEvent("launch_share_click", { launchId: id, source, channel })}
+    />
+  );
+  const viewLink = (id: string, main = false) => (
+    <Link href={`/feed?launch=${id}`} className={main ? primary : `${SECONDARY_BUTTON} w-full`} style={main ? primaryStyle : undefined}>
+      {t("view")} <ArrowUpRight size={15} aria-hidden />
+    </Link>
+  );
+
+  let content: ReactNode;
+  if (step === "checking") {
+    content = (
+      <div role="status" className="space-y-3">
+        <span className="sr-only">{t("checking")}</span>
+        {[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-xl bg-white/[0.05] motion-safe:animate-pulse" />)}
+      </div>
+    );
+  } else if (step === "used" && slot) {
+    const { launch, existingLaunchId, nextAvailableAt, isPro } = slot;
+    const id = launch?.id ?? existingLaunchId;
+    content = (
+      <div className="space-y-4">
+        {launch && (
+          <ProductRow project={launch}>
+            <p className="mt-0.5 flex items-center gap-1 text-[13px] font-bold tabular-nums text-white/75">
+              <ChevronUp size={14} aria-hidden /> {t("votes", { count: launch.upvoteCount })}
+            </p>
+          </ProductRow>
+        )}
+        {nextAvailableAt && (
+          <p className="flex items-start gap-3 rounded-xl border border-white/10 px-4 py-3 text-sm text-white/70">
+            <CalendarClock size={18} aria-hidden className="mt-0.5 shrink-0 text-[var(--accent)]" />
+            <span>
+              {t("nextDateLabel")}
+              <strong className="block text-base font-extrabold tabular-nums text-white">
+                {t("nextDate", { date: formatLaunchDate(nextAvailableAt, locale) })}
+              </strong>
+            </span>
+          </p>
+        )}
+        {id && (
+          <div className="space-y-2">
+            <p className="text-[13px] font-bold text-white">{t("shareHint")}</p>
+            {share(id, launch?.title ?? "Builders Hunt", "slot_used")}
+            {viewLink(id)}
+          </div>
+        )}
+        {!isPro && (
+          <p className="text-pretty text-[13px] leading-relaxed text-white/65">
+            {t("upsell")}{" "}
+            <Link href="/precios" className={`rounded font-bold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white ${FOCUS_RING}`}>{t("upsellCta")}</Link>
+          </p>
+        )}
+      </div>
+    );
+  } else if (step === "done" && launchId && selected) {
+    content = (
+      <div className="space-y-4">
+        <ProductRow project={selected}>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent)]"><Check size={14} aria-hidden /> Builders Hunt</p>
+        </ProductRow>
+        <div className="space-y-2">
+          <p className="text-[13px] font-bold text-white">{t("shareHint")}</p>
+          {share(launchId, selected.title, "post_launch")}
+        </div>
+        {viewLink(launchId, true)}
+      </div>
+    );
+  } else if (step === "confirm" && selected) {
+    content = (
+      <div className="space-y-4">
+        <ProductRow project={selected}>
+          {selected.description && <p className="mt-0.5 line-clamp-2 text-pretty text-[13px] leading-snug text-white/70">{selected.description}</p>}
+        </ProductRow>
+        <p className="text-pretty text-sm leading-relaxed text-white/75">{t("confirmBody")}</p>
+        <p className="text-pretty text-[13px] leading-relaxed text-white/60">
+          {t("rule")}{slot && !slot.isPro ? ` ${t("ruleFree")}` : ""}
+        </p>
+        {errorLine}
+        <button type="button" onClick={submit} disabled={!!busy} className={primary} style={primaryStyle}>
+          {busy === "submit" ? <>{spinner} {t("submitting")}</> : <><Rocket size={16} aria-hidden /> {t("confirm")}</>}
+        </button>
+        <button type="button" onClick={() => { setSelected(null); setError(null); }} disabled={!!busy} className={`${SECONDARY_BUTTON} w-full`}>
+          <ArrowLeft size={15} aria-hidden /> {t("change")}
+        </button>
+      </div>
+    );
+  } else if (step === "draft" && draft) {
+    content = (
+      <form onSubmit={saveDraft} className="space-y-4">
+        <ProductRow project={{ ...draft, title: draft.title || hostOf(draft.link) }} />
+        {!draft.reachable && <p role="status" className="text-pretty text-sm leading-relaxed text-amber-200">{t("unreachable")}</p>}
+        <label className="block space-y-1.5">
+          <span className="text-[13px] font-bold text-white">{t("fieldTitle")}</span>
+          <input
+            type="text"
+            required
+            maxLength={80}
+            value={draft.title}
+            disabled={!!busy}
+            onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+            className={`h-12 ${FIELD}`}
+          />
+        </label>
+        <label className="block space-y-1.5">
+          <span className="text-[13px] font-bold text-white">{t("fieldDescription")}</span>
+          <textarea
+            rows={3}
+            maxLength={240}
+            value={draft.description}
+            disabled={!!busy}
+            onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+            className={`resize-none py-3 leading-relaxed ${FIELD}`}
+          />
+        </label>
+        {errorLine}
+        <div className="space-y-2">
+          <button type="submit" disabled={!!busy || !draft.title.trim()} className={primary} style={primaryStyle}>
+            {busy === "save" ? <>{spinner} {t("saving")}</> : t("save")}
+          </button>
+          <p className="text-center text-[13px] text-white/60">{t("saveHint")}</p>
+        </div>
+        <button type="button" onClick={() => { setDraft(null); setError(null); }} disabled={!!busy} className={`${SECONDARY_BUTTON} w-full`}>
+          <ArrowLeft size={15} aria-hidden /> {t("back")}
+        </button>
+      </form>
+    );
+  } else {
+    content = (
+      <div className="space-y-6">
+        {projects.length > 0 && (
+          <section>
+            <h3 className="mb-2 text-[13px] font-bold text-white">{t("pickYours")}</h3>
+            <ul className="space-y-2">
+              {projects.map(({ project, state }) => (
+                <li key={project.id}>
+                  {state === "ready" ? (
+                    <button
+                      type="button"
+                      onClick={() => pick(project)}
+                      disabled={!!busy}
+                      className={`flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-left transition-colors hover:border-white/30 active:bg-white/[0.06] disabled:opacity-60 ${FOCUS_RING}`}
+                    >
+                      <ProjectLabel project={project} detail={hostOf(project.link)} />
+                      <ChevronRight size={16} aria-hidden className="shrink-0 text-white/50" />
+                    </button>
+                  ) : (
+                    <div className="flex min-h-16 min-w-0 items-center gap-3 rounded-xl border border-dashed border-white/10 p-3">
+                      <ProjectLabel project={project} detail={t(state === "launched" ? "projectLaunched" : "projectNeedsLink")} muted />
+                      {state === "needs_link" && onEditProject && (
+                        <button type="button" onClick={() => onEditProject(project)} disabled={!!busy} className={`${SECONDARY_BUTTON} shrink-0 !px-3 !text-[13px]`}>
+                          {t("projectAddLink")}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <section>
+          {atBlockLimit ? (
+            <>
+              {errorLine}
+              <p className="text-pretty text-[13px] leading-relaxed text-white/65">
+                {t("blockLimit")}
+              </p>
+            </>
+          ) : (
+            <form onSubmit={analyze} className="space-y-2">
+              <label htmlFor={`${titleId}-url`} className="block text-[13px] font-bold text-white">
+                {t(projects.length > 0 ? "pickNew" : "pickFirst")}
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id={`${titleId}-url`}
+                  type="text"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={t("urlPlaceholder")}
+                  value={url}
+                  disabled={!!busy}
+                  onChange={(event) => { setUrl(event.target.value); setError(null); }}
+                  className={`h-12 min-w-0 sm:flex-1 ${FIELD}`}
+                />
+                <button type="submit" disabled={!!busy || !url.trim()} className={`${primary} sm:!w-auto`} style={primaryStyle}>
+                  {busy === "analyze" ? <>{spinner} {t("analyzing")}</> : t("analyze")}
+                </button>
+              </div>
+              {errorLine}
+            </form>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  const heading =
+    step === "done" ? t("doneTitle")
+      : step === "used" ? t(slot?.blockedBy === "monthly_limit" ? "usedMonthTitle" : "usedWeekTitle")
+        : t("title");
+  const stepNumber = step === "confirm" ? 2 : step === "pick" || step === "draft" ? 1 : null;
 
   return (
-    <div
-      className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
-      onClick={() => !loading && reset()}
-    >
+    <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => { if (step !== "draft") close(); }}>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-[var(--surface)] p-6 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+        tabIndex={-1}
+        className="custom-scrollbar max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-white/10 bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl outline-none sm:rounded-3xl sm:p-6"
+        onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between mb-1">
-          <h2 id={titleId} className="text-balance text-lg font-black text-white flex items-center gap-2">
-            <Rocket size={18} style={{ color: accentColor }} aria-hidden /> {t(launchId ? "launchedTitle" : "launchTitle")}
-          </h2>
-          <button onClick={reset} className="-mr-3 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/60 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]" aria-label={t("close")}>
-            <X size={18} />
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {stepNumber && <p className="mb-1 text-[13px] font-semibold tabular-nums text-white/60">{t("step", { n: stepNumber })}</p>}
+            <h2 id={titleId} className="text-balance text-xl font-extrabold tracking-tight text-white">{heading}</h2>
+          </div>
+          <button type="button" onClick={close} disabled={!!busy} aria-label={t("close")} className={`-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white/60 transition-colors hover:text-white disabled:opacity-40 ${FOCUS_RING}`}>
+            <X size={18} aria-hidden />
           </button>
         </div>
-        {launchId ? (
-          <div role="status">
-            <p className="mb-5 text-pretty text-sm leading-relaxed text-white/70">{t("launchedBody", { title })}</p>
-            <ShareActionBar
-              url={launchShareUrl(launchId)}
-              title={title}
-              text={t("launchedShareText", { title })}
-              onShare={(channel) => trackEvent("launch_share_click", { launchId, source: "post_launch", channel })}
-            />
-            <Link
-              href={`/feed?launch=${launchId}`}
-              className="mt-3 flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-black text-black"
-              style={{ backgroundColor: accentColor }}
-            >
-              {t("launchedView")} <ArrowUpRight size={15} aria-hidden />
-            </Link>
-          </div>
-        ) : (
-        <>
-        <p className="text-pretty text-sm leading-relaxed text-white/70 mb-5">{t("launchHint", { title })}</p>
-
-        <div className="space-y-3">
-          <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-pretty text-sm leading-relaxed text-white/70">
-            {t("launchWeeklyRule")}
-            {!isPro && <p className="mt-1.5 text-xs text-white/60">{t("launchFreeMonthlyNote")}</p>}
-          </div>
-
-          <div role="status" aria-live="polite">
-            {slotUsed && (
-              <div className="rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/[0.06] px-3 py-3">
-                <p className="flex items-center gap-2 text-sm font-bold text-white">
-                  <CalendarClock size={16} className="shrink-0" style={{ color: accentColor }} aria-hidden /> {t("launchWeeklyUsedTitle")}
-                </p>
-                {nextDate && <p className="mt-1 text-pretty text-sm tabular-nums text-white/75">{t("launchWeeklyUsedBody", { date: nextDate })}</p>}
-                {quota.existingLaunchId && (
-                  <Link
-                    href={`/feed?launch=${quota.existingLaunchId}`}
-                    className="-mb-2 mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-bold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-                  >
-                    {t("launchWeeklyUsedView")} <ArrowUpRight size={14} aria-hidden />
-                  </Link>
-                )}
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={submit}
-            disabled={loading || checking || slotUsed}
-            className="w-full min-h-12 flex items-center justify-center gap-2 rounded-xl px-3 text-sm font-black text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:!bg-white/10 disabled:text-white/60"
-            style={{ backgroundColor: accentColor }}
-          >
-            {loading || checking ? (
-              <>
-                <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden /> {t(loading ? "launchSubmitting" : "launchWeeklyChecking")}
-              </>
-            ) : slotUsed && nextDate ? (
-              t("launchWeeklyUsedCta", { date: nextDate })
-            ) : (
-              <>
-                <Rocket size={16} aria-hidden /> {t("launchConfirm")}
-              </>
-            )}
-          </button>
-          {error === "monthly" ? (
-            <div role="alert" className="rounded-xl border border-[var(--accent)]/25 bg-[var(--accent)]/[0.06] px-3 py-2.5">
-              <p className="text-sm text-white/80">{t("launchMonthlyLimit")}</p>
-              <Link
-                href="/precios"
-                className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-black text-black"
-                style={{ backgroundColor: accentColor }}
-              >
-                {t("launchMonthlyLimitCta")}
-              </Link>
-            </div>
-          ) : error ? (
-            <p role="alert" className="text-sm text-red-400">
-              {t(error === "already" ? "launchAlready" : "launchError")}
-            </p>
-          ) : null}
-        </div>
-        </>
-        )}
+        {content}
       </div>
     </div>
+  );
+}
+
+type RowProject = Pick<ProjectBlockData, "title" | "link" | "faviconUrl">;
+
+function hostOf(link: string): string {
+  try {
+    return new URL(link).hostname.replace(/^www\./, "");
+  } catch {
+    return link;
+  }
+}
+
+function ProductRow({ project, children }: { project: RowProject; children?: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3.5">
+      <ProductFavicon title={project.title} link={project.link} faviconUrl={project.faviconUrl} size="lg" />
+      <div className="min-w-0">
+        <p className="line-clamp-2 break-words text-base font-extrabold leading-snug tracking-tight text-white">{project.title}</p>
+        {children ?? <p className="truncate text-[13px] text-white/60">{hostOf(project.link)}</p>}
+      </div>
+    </div>
+  );
+}
+
+function ProjectLabel({ project, detail, muted }: { project: RowProject; detail: string; muted?: boolean }) {
+  return (
+    <>
+      <ProductFavicon title={project.title} link={project.link} faviconUrl={project.faviconUrl} size="sm" className={muted ? "opacity-50" : ""} />
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate text-sm font-bold ${muted ? "text-white/60" : "text-white"}`}>{project.title}</span>
+        <span className="block truncate text-[13px] text-white/60">{detail}</span>
+      </span>
+    </>
   );
 }

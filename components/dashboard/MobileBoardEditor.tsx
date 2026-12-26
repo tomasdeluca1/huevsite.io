@@ -175,7 +175,7 @@ function BlockCard({ block, name, position, total, highlighted, onStep, onEdit, 
       {/* El bloque tal cual sale en el perfil: `inert` saca sus links del teclado y del toque. */}
       <div
         {...({ inert: "" } as Record<string, string>)}
-        className={`select-none rounded-[var(--radius-xl)] outline outline-2 outline-offset-2 transition-[outline-color] duration-300 ${highlighted ? "outline-[var(--accent)]" : "outline-transparent"}`}
+        className={`dashboard-block-content select-none rounded-[var(--radius-xl)] outline outline-2 outline-offset-2 transition-[outline-color] duration-300 ${highlighted ? "outline-[var(--accent)]" : "outline-transparent"}`}
       >
         {children}
       </div>

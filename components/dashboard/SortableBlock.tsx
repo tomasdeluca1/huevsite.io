@@ -121,7 +121,7 @@ export function SortableBlock({ id, block, children, onRemove, onEdit, onResize,
 
       <div className="absolute inset-0 border-2 border-[var(--accent)] opacity-0 group-hover:opacity-20 max-md:hidden rounded-[var(--radius-lg)] pointer-events-none transition-opacity duration-300" />
 
-      <div className="h-full pointer-events-none select-none max-md:h-auto max-md:flex-1">
+      <div className="dashboard-block-content h-full pointer-events-none select-none max-md:h-auto max-md:flex-1">
         {children}
       </div>
 

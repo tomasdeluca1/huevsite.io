@@ -648,7 +648,7 @@
         "row4": "4 Rows (Maximum)",
         "tipLabel": "Tip:",
         "tipHero": "The Bio block has a fixed height of 2 rows to make sure your identity stands out.",
-        "tipNonHero": "Wider or taller blocks capture <span className=\"text-white\">40% more attention</span>.",
+        "tipNonHero": "Wider or taller blocks capture <b>40% more attention</b>.",
         "tipSuffix": "On mobile, all blocks automatically adapt to the available width."
       }
     },

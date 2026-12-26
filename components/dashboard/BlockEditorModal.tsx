@@ -1195,7 +1195,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
             <Sparkles size={14} />
           </div>
           <p className="text-[10px] text-[var(--text-muted)] leading-relaxed font-medium">
-            <span className="text-[var(--text-dim)]">{t("blockEditor.size.tipLabel")}</span> {isHero ? t("blockEditor.size.tipHero") : t("blockEditor.size.tipNonHero")} {t("blockEditor.size.tipSuffix")}
+            <span className="text-[var(--text-dim)]">{t("blockEditor.size.tipLabel")}</span> {isHero ? t("blockEditor.size.tipHero") : t.rich("blockEditor.size.tipNonHero", { b: (chunks) => <span className="text-white">{chunks}</span> })} {t("blockEditor.size.tipSuffix")}
           </p>
         </div>
       </div>

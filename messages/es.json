@@ -648,7 +648,7 @@
         "row4": "4 Filas (Máximo)",
         "tipLabel": "Tip:",
         "tipHero": "El bloque de Bio tiene una altura fija de 2 filas para asegurar que tu identidad destaque.",
-        "tipNonHero": "Los bloques más anchos o altos captan un <span className=\"text-white\">40% más de atención</span>.",
+        "tipNonHero": "Los bloques más anchos o altos captan un <b>40% más de atención</b>.",
         "tipSuffix": "En mobile, todos los bloques se adaptan automáticamente al ancho disponible."
       }
     },

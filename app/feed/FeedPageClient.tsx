@@ -19,6 +19,7 @@ import { LaunchCard } from "@/components/discovery/LaunchCard";
 import { CARD, FOCUS_RING, PAGE_SHELL, PRIMARY_BUTTON, SCROLL_ROW, SECONDARY_BUTTON, STICKY_TOOLBAR } from "@/components/ui/classes";
 import { Segmented } from "@/components/ui/Segmented";
 import { sponsorUrl, weeklySponsorHref, type Sponsor } from "@/lib/sponsor";
+import { HuevSkeleton } from "@/components/ui/HuevLoader";
 
 const PAGE_BACKGROUND = "radial-gradient(circle at 50% 0%, rgba(200,255,0,0.06), transparent 720px), var(--bg)";
 
@@ -40,14 +41,14 @@ function LaunchSkeletons() {
   return (
     <div aria-hidden className="space-y-2.5">
       {[...Array(6)].map((_, i) => (
-        <div key={i} className={`${CARD} flex items-center gap-3 p-3 motion-safe:animate-pulse sm:gap-4 sm:p-4`}>
-          <div className="h-14 w-14 shrink-0 rounded-xl bg-white/[0.08]" />
+        <div key={i} className={`${CARD} flex items-center gap-3 p-3 sm:gap-4 sm:p-4`}>
+          <HuevSkeleton className="h-14 w-14 shrink-0 rounded-xl" />
           <div className="min-w-0 flex-1 space-y-2">
-            <div className="h-4 w-1/2 rounded bg-white/[0.08]" />
-            <div className="h-3 w-4/5 rounded bg-white/[0.05]" />
-            <div className="h-3 w-1/4 rounded bg-white/[0.05]" />
+            <HuevSkeleton className="h-4 w-1/2 rounded" />
+            <HuevSkeleton soft className="h-3 w-4/5 rounded" />
+            <HuevSkeleton soft className="h-3 w-1/4 rounded" />
           </div>
-          <div className="h-14 w-12 shrink-0 rounded-xl bg-white/[0.05]" />
+          <HuevSkeleton soft className="h-14 w-12 shrink-0 rounded-xl" />
         </div>
       ))}
     </div>
@@ -58,11 +59,11 @@ function ActivitySkeletons({ count }: { count: number }) {
   return (
     <div aria-hidden className="space-y-2.5">
       {[...Array(count)].map((_, i) => (
-        <div key={i} className={`${CARD} flex items-start gap-3 p-4 motion-safe:animate-pulse`}>
-          <div className="h-11 w-11 shrink-0 rounded-full bg-white/[0.08]" />
+        <div key={i} className={`${CARD} flex items-start gap-3 p-4`}>
+          <HuevSkeleton className="h-11 w-11 shrink-0 rounded-full" />
           <div className="min-w-0 flex-1 space-y-2 pt-1">
-            <div className="h-4 w-1/3 rounded bg-white/[0.08]" />
-            <div className="h-3 w-2/3 rounded bg-white/[0.05]" />
+            <HuevSkeleton className="h-4 w-1/3 rounded" />
+            <HuevSkeleton soft className="h-3 w-2/3 rounded" />
           </div>
         </div>
       ))}
@@ -489,12 +490,12 @@ function FeedSkeleton() {
     <div className="min-h-screen font-display" style={{ background: PAGE_BACKGROUND }}>
       <div className="h-[81px] border-b border-[var(--border)]" />
       <div className={`${PAGE_SHELL} pb-24 pt-8 md:pt-10`}>
-        <div className="mb-6 space-y-3 motion-safe:animate-pulse">
-          <div className="h-3 w-24 rounded bg-white/10" />
-          <div className="h-9 w-80 max-w-full rounded bg-white/10" />
-          <div className="h-4 w-[28rem] max-w-full rounded bg-white/[0.05]" />
+        <div className="mb-6 space-y-3">
+          <HuevSkeleton className="h-3 w-24 rounded" />
+          <HuevSkeleton className="h-9 w-80 max-w-full rounded" />
+          <HuevSkeleton soft className="h-4 w-[28rem] max-w-full rounded" />
         </div>
-        <div className="mb-8 h-[46px] w-full rounded-xl bg-white/[0.04] motion-safe:animate-pulse" />
+        <HuevSkeleton soft className="mb-8 h-[46px] w-full rounded-xl" />
         <LaunchSkeletons />
       </div>
     </div>

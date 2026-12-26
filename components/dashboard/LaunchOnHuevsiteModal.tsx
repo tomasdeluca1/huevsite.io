@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, CalendarClock, Check, ChevronRight, ChevronUp, Loader2, Rocket, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarClock, Check, ChevronRight, ChevronUp, Rocket, X } from "lucide-react";
 import { ProductFavicon } from "@/components/discovery/ProductFavicon";
 import { ShareActionBar } from "@/components/share/ShareActionBar";
 import { FOCUS_RING, SECONDARY_BUTTON } from "@/components/ui/classes";
@@ -20,6 +20,7 @@ import {
 import { getContrastColor, type BlockData, type ProjectBlockData } from "@/lib/profile-types";
 import { launchShareUrl } from "@/lib/share-utils";
 import { trackEvent } from "@/lib/track";
+import { HuevSkeleton, HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Props {
   open: boolean;
@@ -206,7 +207,7 @@ function SubmitBuildDialog({
 
   const primary = `inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold transition-[filter] hover:brightness-110 active:brightness-90 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`;
   const primaryStyle = { background: accentColor, color: getContrastColor(accentColor) };
-  const spinner = <Loader2 size={16} aria-hidden className="animate-spin motion-reduce:animate-none" />;
+  const spinner = <HuevSpinner size={16} />;
   const errorLine = error && <p role="alert" className="text-pretty text-sm leading-relaxed text-red-300">{error}</p>;
 
   const share = (id: string, title: string, source: string) => (
@@ -228,7 +229,7 @@ function SubmitBuildDialog({
     content = (
       <div role="status" className="space-y-3">
         <span className="sr-only">{t("checking")}</span>
-        {[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-xl bg-white/[0.05] motion-safe:animate-pulse" />)}
+        {[0, 1, 2].map((i) => <HuevSkeleton key={i} soft className="h-16 rounded-xl" />)}
       </div>
     );
   } else if (step === "used" && slot) {

@@ -78,11 +78,11 @@ export async function POST(request: Request) {
     .eq("id", user.id)
     .maybeSingle();
   if (authorError && isMissingSchema(authorError)) {
-    return NextResponse.json({ error: "Taste Master todavía no está activo en la base." }, { status: 503 });
+    return NextResponse.json({ error: "Las sugerencias todavía no están activas." }, { status: 503 });
   }
   if (authorError || !author) return NextResponse.json({ error: "No pudimos leer tu perfil." }, { status: 500 });
   if (author.community_role !== "taste_master") {
-    return NextResponse.json({ error: "Solo un Taste Master aprobado puede enviar una sugerencia." }, { status: 403 });
+    return NextResponse.json({ error: "Tu cuenta no puede enviar sugerencias." }, { status: 403 });
   }
 
   const { data: owner, error: ownerError } = await admin
@@ -129,7 +129,7 @@ export async function POST(request: Request) {
   }
 
   if (error && isMissingSchema(error)) {
-    return NextResponse.json({ error: "Taste Master todavía no está activo en la base." }, { status: 503 });
+    return NextResponse.json({ error: "Las sugerencias todavía no están activas." }, { status: 503 });
   }
   if (error || !suggestion) return NextResponse.json({ error: "No pudimos guardar la sugerencia." }, { status: 500 });
 

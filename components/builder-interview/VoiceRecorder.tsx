@@ -2,7 +2,8 @@
 
 import { useState, useRef, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { Mic, MicOff, Loader2 } from "lucide-react";
+import { Mic, MicOff } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface VoiceRecorderProps {
   onTranscription: (text: string) => void;
@@ -77,7 +78,7 @@ export function VoiceRecorder({ onTranscription }: VoiceRecorderProps) {
         disabled
         className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-500"
       >
-        <Loader2 className="w-4 h-4 animate-spin" />
+        <HuevSpinner size={16} />
       </button>
     );
   }

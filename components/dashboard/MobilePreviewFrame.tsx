@@ -7,8 +7,6 @@ interface Props {
   path: string;
   /** Cambia cuando se guarda: fuerza la recarga del iframe. */
   reloadKey: string | number;
-  /** El board que se edita no es el publicado: el iframe muestra el publicado. */
-  notPublished?: boolean;
 }
 
 /**
@@ -20,10 +18,10 @@ interface Props {
  * propia ventana de 390px, así que ahí aplican las reglas de celular de verdad
  * (incluido `order: var(--mo)`).
  *
- * El reordenamiento no se hace acá adentro: el drag no cruza el borde del
- * iframe. Se hace en la lista lateral (MobileOrderList).
+ * Muestra lo guardado. Lo usa el formato Links; la grilla se ve y se ordena en vivo
+ * en MobileBoardEditor.
  */
-export function MobilePreviewFrame({ path, reloadKey, notPublished = false }: Props) {
+export function MobilePreviewFrame({ path, reloadKey }: Props) {
   const t = useTranslations("dashboard");
   return (
     <div className="flex flex-col items-center gap-2">
@@ -43,7 +41,7 @@ export function MobilePreviewFrame({ path, reloadKey, notPublished = false }: Pr
         />
       </div>
       <p className="text-[11px] text-white/30 font-medium text-center">
-        {notPublished ? t("page.mobilePreviewNotPublished") : t("page.mobilePreviewHint")}
+        {t("page.mobilePreviewHint")}
       </p>
     </div>
   );

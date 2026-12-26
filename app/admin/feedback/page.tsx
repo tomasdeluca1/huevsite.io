@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Trash2, Archive, RotateCcw } from "lucide-react";
+import { Trash2, Archive, RotateCcw } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Feedback {
   id: string;
@@ -78,7 +79,7 @@ export default function FeedbackPage() {
 
       {loading && feedbacks.length === 0 ? (
         <div className="text-center py-12">
-          <Loader2 size={20} className="animate-spin text-[var(--accent)] mx-auto" />
+          <HuevSpinner size={20} tone="brand" className="mx-auto" />
         </div>
       ) : feedbacks.length === 0 ? (
         <div className="p-8 text-center bg-[var(--surface)] border border-dashed border-[var(--border)] rounded-3xl">

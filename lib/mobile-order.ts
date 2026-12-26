@@ -41,6 +41,39 @@ export function materializeMobileOrder<T extends OrderedBlock>(
 }
 
 /**
+ * Mueve `activeId` al lugar de `overId` en el orden de celular. El primer cambio fija
+ * el orden de TODO el set (materializeMobileOrder), no solo del bloque movido: si no,
+ * los `null` se irían al final y el resto saltaría de lugar. `null` = no hay nada que mover.
+ */
+export function moveInMobileOrder<T extends OrderedBlock>(blocks: T[], activeId: string, overId: string): T[] | null {
+  const ids = materializeMobileOrder(blocks).map((m) => m.id)
+  const from = ids.indexOf(activeId)
+  const to = ids.indexOf(overId)
+  if (from < 0 || to < 0 || from === to) return null
+  ids.splice(from, 1)
+  ids.splice(to, 0, activeId)
+  const index = new Map(ids.map((id, i) => [id, i]))
+  return blocks.map((b) => ({ ...b, mobileOrder: index.get(b.id)! }))
+}
+
+/**
+ * Un paso arriba o abajo (botones Subir y Bajar). El paso se cuenta entre los bloques
+ * que se ven en celular (`isShown`): intercambiar con uno oculto no cambiaría nada en
+ * pantalla. `null` = ya está en la punta, o el bloque no se ve.
+ */
+export function stepInMobileOrder<T extends OrderedBlock>(
+  blocks: T[],
+  id: string,
+  direction: "up" | "down",
+  isShown: (block: T) => boolean = () => true
+): T[] | null {
+  const shown = sortForMobile(blocks).filter(isShown)
+  const from = shown.findIndex((b) => b.id === id)
+  const neighbor = from < 0 ? undefined : shown[from + (direction === "up" ? -1 : 1)]
+  return neighbor ? moveInMobileOrder(blocks, id, neighbor.id) : null
+}
+
+/**
  * Valor de `mobile_order` para un bloque NUEVO: al final (max + 1) si el set ya
  * tiene orden propio, `null` si todo está en NULL (el bloque nace siguiendo
  * escritorio, igual que el resto).
@@ -138,13 +171,9 @@ export function parseBlockViewFields(body: unknown): BlockViewFields {
 }
 
 /**
- * Tipos que NO entran en la vista de celular, cualquiera sea su `visible_on`:
- * el Ecosistema es una grilla de sub-sitios pensada para el ancho de escritorio
- * (en celular los sub-sitios viven en el panel del header del perfil). Se decide
- * por tipo y en un solo lugar: lo usan la vista pública (render + orden) y la
- * lista de orden del dashboard, así nunca se ordena algo que no se ve.
- * Si entra otro tipo acá, revisar `dashboard.page.desktopOnlyTypeNote`: la copia
- * del aviso habla del interruptor del ecosistema.
+ * Tipos que NO entran en la vista de celular, cualquiera sea su `visible_on`.
+ * El único que hubo, ecosystem, ya se sacó del producto (lib/retired-blocks.ts):
+ * queda acá para las filas viejas que lleguen sin filtrar.
  */
 const DESKTOP_ONLY_TYPES = new Set(["ecosystem"])
 
@@ -156,4 +185,22 @@ export function isDesktopOnlyType(type: string | undefined | null): boolean {
 /** true si el bloque llega a verse en celular: ni tipo solo-escritorio ni `visible_on: desktop`. */
 export function showsOnMobile(block: { type?: string | null; visibleOn?: "both" | "desktop" | "mobile" }): boolean {
   return !isDesktopOnlyType(block.type) && block.visibleOn !== "desktop"
+}
+
+/**
+ * true si el bloque sale en el perfil público visto en celular. Mismo criterio que
+ * profile-service: sin acceso Pro (`viewsEnabled: false`) `visible_on` no se respeta,
+ * y un proyecto archivado no se publica.
+ */
+export function isInMobileProfile(
+  block: { type?: string | null; visible?: boolean; visibleOn?: "both" | "desktop" | "mobile" },
+  viewsEnabled = true
+): boolean {
+  if (block.visible === false || isArchivedProject(block)) return false
+  return showsOnMobile(viewsEnabled ? block : { type: block.type })
+}
+
+/** Proyecto archivado: se edita en el dashboard, no aparece en el perfil. */
+export function isArchivedProject(block: { type?: string | null }): boolean {
+  return block.type === "project" && (block as { archived?: boolean }).archived === true
 }

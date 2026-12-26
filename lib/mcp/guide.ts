@@ -11,7 +11,6 @@ Tamaños recomendados (col_span x row_span):
 - building, github, media: 2x2
 - proyectos secundarios, stack, social, writing, achievement, custom, collab: 2x1
 - metric, community, certification, cv: 1x1
-- ecosystem: 4x2
 Ritmo: combiná tamaños y tipos. Evitá filas idénticas de tarjetas 1x1 o 2x1. No pongas 4 bloques del mismo tipo seguidos.
 Estantes: cada fila tiene que sumar 4 columnas, sin huecos huérfanos. Usá anchos 1, 2 o 4.
 Cantidad: 6 a 12 bloques visibles con contenido real. Cero placeholders y cero textos genéricos. Menos de 4 se ve vacío; más de 14 se vuelve ruido.

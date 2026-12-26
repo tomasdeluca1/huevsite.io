@@ -7,6 +7,7 @@ import { checkAndPostWelcomeTweet } from '@/lib/twitter'
 import { hasProAccess } from '@/lib/pro-access'
 import { rateLimit, getIdentifier } from '@/lib/rate-limit'
 import { fetchGitHubStats, statsAreMeaningful } from '@/lib/github-service'
+import { RETIRED_BLOCK_TYPES } from '@/lib/retired-blocks'
 import { sanitizeBlockData } from '@/lib/safe-url'
 import { normalizeBlockData } from '@/lib/social-url'
 
@@ -136,6 +137,8 @@ export async function POST(request: NextRequest) {
       .select('*', { count: 'exact', head: true })
       .eq('user_id', user.id)
       .eq('visible', true)
+      // Un bloque retirado no se ve ni se puede borrar: no ocupa cupo.
+      .not('type', 'in', `(${RETIRED_BLOCK_TYPES.join(',')})`)
 
     blockCountQuery = targetSubSiteId
       ? blockCountQuery.eq('sub_site_id', targetSubSiteId)

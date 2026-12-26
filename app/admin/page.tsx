@@ -10,7 +10,6 @@ import {
   Share2,
   AlertTriangle,
   ArrowRight,
-  Loader2,
   Eye,
   CheckCircle2,
   Video,
@@ -20,6 +19,7 @@ import {
   Music,
   HelpCircle,
 } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface InterviewRow {
   id: string;
@@ -116,7 +116,7 @@ export default function AdminDashboard() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 size={24} className="animate-spin text-[var(--accent)]" />
+          <HuevSpinner tone="brand" />
         </div>
       ) : nothingPending ? (
         <div className="p-12 text-center bg-[var(--surface)] border border-dashed border-[var(--border)] rounded-3xl">

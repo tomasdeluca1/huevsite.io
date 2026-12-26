@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Plus, X, Layout as LayoutIcon, MessageSquare, Rocket, Github, Star, Layers, Users, BookOpen, Sparkles, FileText, Image, Award, Trophy, PenTool, Globe, Lock } from "lucide-react";
+import { Plus, X, Layout as LayoutIcon, MessageSquare, Rocket, Github, Star, Layers, Users, BookOpen, Sparkles, FileText, Image, Award, Trophy, PenTool, Lock } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { BlockType, MAX_FREE_BLOCKS, MAX_PRO_BLOCKS, isDarkColor, getContrastColor } from "@/lib/profile-types";
@@ -68,7 +68,6 @@ export function BlockSelector({
         { type: "building", icon: <Rocket size={18} />, label: t("blockSelector.building_label"), desc: t("blockSelector.building_desc") },
         { type: "achievement", icon: <Trophy size={18} />, label: t("blockSelector.achievement_label"), desc: t("blockSelector.achievement_desc") },
         { type: "certification", icon: <Award size={18} />, label: t("blockSelector.certification_label"), desc: t("blockSelector.certification_desc") },
-        { type: "ecosystem", icon: <Globe size={18} />, label: t("blockSelector.ecosystem_label"), desc: t("blockSelector.ecosystem_desc"), proOnly: true },
         { type: "stack", icon: <Layers size={18} />, label: t("blockSelector.stack_label"), desc: t("blockSelector.stack_desc") },
       ],
     },
@@ -85,12 +84,7 @@ export function BlockSelector({
     },
   ];
 
-  const handleBlockClick = (type: BlockType, proOnly?: boolean) => {
-    if (proOnly && subscriptionTier !== "pro") {
-      setIsUpgradeModalOpen(true);
-      setIsOpen(false);
-      return;
-    }
+  const handleBlockClick = (type: BlockType) => {
     if (atLimit) {
       if (twitterShareUnlocked) {
         setIsUpgradeModalOpen(true);
@@ -108,7 +102,7 @@ export function BlockSelector({
     <button
       type="button"
       onClick={() => setIsOpen(!isOpen)}
-      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-extrabold md:min-h-10 md:w-auto"
+      className="flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-[13px] font-extrabold md:w-auto transition-[filter] hover:brightness-110 active:brightness-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
       style={{ backgroundColor: accentColor, color: getContrastColor(accentColor) }}
     >
       <Plus size={16} strokeWidth={2.6} />
@@ -198,12 +192,20 @@ export function BlockSelector({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: "100%" }}
                 transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                className="relative w-full md:w-[90%] md:max-w-xl bg-[var(--surface)] border-t md:border border-[var(--border-bright)] rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-2xl overflow-hidden z-10 mx-auto max-h-[90vh] flex flex-col pt-4 md:pt-0"
+                className="relative w-full md:w-[90%] md:max-w-xl bg-[var(--surface)] border-t md:border border-[var(--border-bright)] rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-2xl overflow-hidden z-10 mx-auto max-h-[90dvh] flex flex-col pt-4 md:pt-0"
               >
                 <div className="w-12 h-1.5 bg-[var(--border-bright)] rounded-full mx-auto md:hidden mb-4 shrink-0" />
-                <div className="p-6 md:p-8 shrink-0 bg-transparent md:bg-black/40 border-b border-[var(--border)]">
+                <div className="relative px-6 pb-4 pr-16 md:p-8 shrink-0 bg-transparent md:bg-black/40 border-b border-[var(--border)]">
                   <div className="section-label mb-2 hidden md:block">// {t("blockSelector.library")}</div>
                   <h3 className="text-2xl md:text-3xl font-extrabold tracking-tight">{t("blockSelector.libraryTitle")}</h3>
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    aria-label={t("blockSelector.close")}
+                    className="absolute right-3 top-0 grid h-11 w-11 place-items-center rounded-xl text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white active:bg-white/[0.12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] md:right-6 md:top-6"
+                  >
+                    <X size={18} aria-hidden />
+                  </button>
                 </div>
 
                 <div className="p-4 md:p-6 overflow-y-auto custom-scrollbar flex-1">
@@ -211,21 +213,13 @@ export function BlockSelector({
                     {categories.map((cat, i) => (
                       <div key={i}>
                         <h4 className="text-[11px] uppercase font-mono tracking-[0.2em] text-[var(--accent)] mb-5 px-2 font-black italic shadow-[var(--accent)]/10 text-glow">{cat.name}</h4>
-                        <div className="grid grid-cols-2 gap-3">
-                          {cat.blocks.map((block) => {
-                            const isLocked = block.proOnly && subscriptionTier !== "pro";
-                            return (
+                        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-3">
+                          {cat.blocks.map((block) => (
                             <button
                               key={block.type}
-                              onClick={() => handleBlockClick(block.type as BlockType, block.proOnly)}
-                              className={`flex items-start gap-4 p-4 rounded-3xl hover:bg-[var(--surface2)] border border-transparent hover:border-[var(--border-bright)] transition-all group text-left relative ${isLocked ? "opacity-60" : ""}`}
+                              onClick={() => handleBlockClick(block.type as BlockType)}
+                              className="flex items-center gap-4 p-3 sm:items-start sm:p-4 rounded-3xl active:bg-[var(--surface2)] hover:bg-[var(--surface2)] border border-transparent hover:border-[var(--border-bright)] transition-all group text-left relative"
                             >
-                              {isLocked && (
-                                <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30">
-                                  <Lock size={10} className="text-amber-500" />
-                                  <span className="text-[9px] font-black text-amber-500 uppercase tracking-wider">{t("blockSelector.proBadge")}</span>
-                                </div>
-                              )}
                               <div
                                 className="p-3.5 rounded-2xl bg-[var(--surface2)] text-[var(--text-dim)] group-hover:text-black group-hover:bg-[var(--accent)] transition-all flex-shrink-0 shadow-lg"
                                 style={{ "--accent": accentColor } as React.CSSProperties}
@@ -237,8 +231,7 @@ export function BlockSelector({
                                 <p className="text-[12px] text-[var(--text-dim)] leading-relaxed font-medium">{block.desc}</p>
                               </div>
                             </button>
-                            );
-                          })}
+                          ))}
                         </div>
                       </div>
                     ))}

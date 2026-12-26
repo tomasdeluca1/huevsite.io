@@ -1,8 +1,8 @@
 "use client";
 
 import { motion, AnimatePresence, Reorder } from "framer-motion";
-import { BlockData, EcosystemBlockData, getContrastColor } from "@/lib/profile-types";
-import { X, Save, Sparkles, Search, Github, GripVertical, RefreshCw, Loader2, ImageDown, Trash2 } from "lucide-react";
+import { BlockData, getContrastColor } from "@/lib/profile-types";
+import { X, Save, Sparkles, Search, Github, GripVertical, RefreshCw, ImageDown, Trash2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useKeyboardInset } from "@/components/dashboard/shell/useKeyboardInset";
 import { createPortal } from "react-dom";
@@ -17,6 +17,7 @@ import { BoxStylePicker } from "@/components/dashboard/BoxStylePicker";
 import { parseBoxStyleOverride } from "@/lib/profile-layout";
 import { AIRewriteButton } from "@/components/dashboard/AIRewriteButton";
 import { useTranslations } from "next-intl";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Props {
   block: BlockData;
@@ -445,7 +446,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
                     disabled={!(formData.link || "").trim() || siteFetch === "loading"}
                     className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-white/70 hover:text-white disabled:opacity-40 transition-colors"
                   >
-                    {siteFetch === "loading" ? <Loader2 size={12} className="animate-spin" /> : <ImageDown size={12} />}
+                    {siteFetch === "loading" ? <HuevSpinner size={12} /> : <ImageDown size={12} />}
                     {siteFetch === "loading" ? t("blockEditor.project.fetching") : t("blockEditor.project.fetchFromSite")}
                   </button>
                   {siteFetch === "noImage" && (
@@ -707,7 +708,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
                 />
                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-dim)]">
                   {isSearching ? (
-                    <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
+                    <HuevSpinner size={16} tone="brand" />
                   ) : (
                     <Search size={18} />
                   )}
@@ -790,7 +791,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
                   disabled={refreshingGithub || !formData.username}
                   className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[var(--accent)] hover:opacity-80 transition-opacity disabled:opacity-40"
                 >
-                  <RefreshCw size={12} className={refreshingGithub ? "animate-spin" : ""} />
+                  {refreshingGithub ? <HuevSpinner size={12} /> : <RefreshCw size={12} />}
                   {refreshingGithub ? t("blockEditor.github.refreshing") : t("blockEditor.github.refresh")}
                 </button>
               </div>
@@ -1114,26 +1115,6 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
             </button>
           </div>
         );
-      case "ecosystem":
-        return (
-          <div className="space-y-6">
-            <div className="space-y-2">
-              <div className="section-label !text-[9px] px-1">{t("blockEditor.ecosystem.titleLabel")}</div>
-              <input
-                value={formData.title || ""}
-                onChange={(e) => handleChange("title", e.target.value)}
-                className="w-full p-4 rounded-xl bg-[var(--surface2)] border border-[var(--border)] focus:border-[var(--accent)] outline-none transition-all font-bold"
-                placeholder={t("blockEditor.ecosystem.titlePlaceholder")}
-              />
-            </div>
-
-            <div className="p-4 bg-[var(--accent)]/10 rounded-xl border border-[var(--accent)]/20">
-              <p className="text-[11px] text-[var(--text-dim)]">
-                <span className="text-white font-bold">{t("blockEditor.ecosystem.noteLabel")}</span> {t("blockEditor.ecosystem.noteBody")}
-              </p>
-            </div>
-          </div>
-        );
       default:
         return <div>{t("blockEditor.notImplemented")}</div>;
     }
@@ -1141,7 +1122,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
 
   const renderSizeControls = () => {
     // Blocks that make sense to resize
-    const resizableTypes = ['hero', 'building', 'project', 'github', 'stack', 'community', 'writing', 'cv', 'media', 'certification', 'achievement', 'custom', 'collab', 'ecosystem'];
+    const resizableTypes = ['hero', 'building', 'project', 'github', 'stack', 'community', 'writing', 'cv', 'media', 'certification', 'achievement', 'custom', 'collab'];
     if (!resizableTypes.includes(block.type)) return null;
 
     const isHero = block.type === 'hero';
@@ -1214,7 +1195,7 @@ export function BlockEditorModal({ block, isOpen, onClose, onSave, onRequestDele
             <Sparkles size={14} />
           </div>
           <p className="text-[10px] text-[var(--text-muted)] leading-relaxed font-medium">
-            <span className="text-[var(--text-dim)]">{t("blockEditor.size.tipLabel")}</span> {isHero ? t("blockEditor.size.tipHero") : t("blockEditor.size.tipNonHero")} {t("blockEditor.size.tipSuffix")}
+            <span className="text-[var(--text-dim)]">{t("blockEditor.size.tipLabel")}</span> {isHero ? t("blockEditor.size.tipHero") : t.rich("blockEditor.size.tipNonHero", { b: (chunks) => <span className="text-white">{chunks}</span> })} {t("blockEditor.size.tipSuffix")}
           </p>
         </div>
       </div>

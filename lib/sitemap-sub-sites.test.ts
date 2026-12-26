@@ -1,85 +1,52 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildSubSiteRoutes, type SubSiteSitemapRow } from "./sitemap-sub-sites";
+import sitemap from "@/app/sitemap";
+import { legacySubSiteTarget } from "./legacy-sub-site";
 
-const NOW = new Date("2026-12-21T00:00:00Z");
-const SITE_URL = "https://huevsite.io";
-
-function row(overrides: Partial<SubSiteSitemapRow["profiles"]> & { slug?: string }): SubSiteSitemapRow {
-  const { slug = "mibio", ...profileOverrides } = overrides;
-  return {
-    slug,
-    created_at: "2026-01-01T00:00:00Z",
-    updated_at: "2026-02-01T00:00:00Z",
-    profiles: { username: "konixdev", ...profileOverrides },
+test("el sitemap lista perfiles y no consulta ni emite sub-sitios", async (t) => {
+  const env = process.env;
+  process.env = {
+    ...env,
+    NEXT_PUBLIC_SITE_URL: "https://huevsite.io",
+    NEXT_PUBLIC_SUPABASE_URL: "http://supabase.test",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY: "mock-publishable-key",
   };
-}
+  t.after(() => { process.env = env; });
 
-test("dueño pro -> incluido", () => {
-  const routes = buildSubSiteRoutes(
-    [row({ subscription_tier: "pro" })],
-    SITE_URL,
-    NOW
-  );
-  assert.deepEqual(
-    routes.map((r) => r.url),
-    ["https://huevsite.io/konixdev/mibio"]
-  );
+  const tables: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    tables.push(url.pathname);
+    if (url.pathname === "/rest/v1/profiles") {
+      return Response.json([{ username: "konixdev", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-02-01T00:00:00Z" }]);
+    }
+    if (url.pathname === "/rest/v1/sub_sites") {
+      return Response.json([{ slug: "mibio", profiles: { username: "konixdev", subscription_tier: "pro" } }]);
+    }
+    return new Response(null, { status: 200, headers: { "content-range": "*/0" } });
+  });
+
+  const urls = (await sitemap()).map((route) => route.url);
+
+  assert.ok(urls.includes("https://huevsite.io/konixdev"));
+  assert.deepEqual(urls.filter((url) => url.startsWith("https://huevsite.io/konixdev/")), []);
+  assert.equal(tables.some((path) => path.includes("sub_sites")), false);
+  assert.equal(new Set(urls).size, urls.length);
 });
 
-test("dueño sin pro -> excluido (evita el 307 del sub-site en el sitemap)", () => {
-  const routes = buildSubSiteRoutes(
-    [row({ subscription_tier: "free" })],
-    SITE_URL,
-    NOW
-  );
-  assert.deepEqual(routes, []);
+test("la URL vieja de un sub-sitio lleva al perfil", () => {
+  assert.equal(legacySubSiteTarget("konixdev", "huevsite.io"), "/konixdev");
+  assert.equal(legacySubSiteTarget("Konix-Dev", "huevsite-git-rama.vercel.app"), "/Konix-Dev");
+  assert.equal(legacySubSiteTarget("konixdev", "localhost:3001"), "/konixdev");
 });
 
-test("trial vigente -> incluido", () => {
-  const future = new Date(NOW.getTime() + 1000 * 60 * 60 * 24 * 5).toISOString();
-  const routes = buildSubSiteRoutes(
-    [row({ subscription_tier: "free", free_trial_ends_at: future })],
-    SITE_URL,
-    NOW
-  );
-  assert.deepEqual(
-    routes.map((r) => r.url),
-    ["https://huevsite.io/konixdev/mibio"]
-  );
+test("en un dominio propio lleva a la raíz: /<username> volvería a caer en la misma ruta", () => {
+  assert.equal(legacySubSiteTarget("konixdev", "tomas.dev"), "/");
+  assert.equal(legacySubSiteTarget("konixdev", "www.tomas.dev"), "/");
 });
 
-test("trial vencido -> excluido", () => {
-  const past = new Date(NOW.getTime() - 1000 * 60 * 60 * 24 * 5).toISOString();
-  const routes = buildSubSiteRoutes(
-    [row({ subscription_tier: "free", free_trial_ends_at: past })],
-    SITE_URL,
-    NOW
-  );
-  assert.deepEqual(routes, []);
-});
-
-test("referral reward vigente -> incluido", () => {
-  const future = new Date(NOW.getTime() + 1000 * 60 * 60 * 24 * 5).toISOString();
-  const routes = buildSubSiteRoutes(
-    [row({ subscription_tier: "free", referral_reward_expires_at: future })],
-    SITE_URL,
-    NOW
-  );
-  assert.deepEqual(
-    routes.map((r) => r.url),
-    ["https://huevsite.io/konixdev/mibio"]
-  );
-});
-
-test("sin perfil dueño o sin slug -> se descarta la fila", () => {
-  const routes = buildSubSiteRoutes(
-    [
-      { slug: "mibio", profiles: null },
-      { slug: null, profiles: { username: "konixdev", subscription_tier: "pro" } },
-    ],
-    SITE_URL,
-    NOW
-  );
-  assert.deepEqual(routes, []);
+test("un username que no tiene forma de username no redirige", () => {
+  for (const username of ["", null, undefined, "..", "/evil.com", "\\evil.com", "%2F%2Fevil.com", "a b", "javascript:alert(1)", "x".repeat(51)]) {
+    assert.equal(legacySubSiteTarget(username, "huevsite.io"), null, String(username));
+  }
 });

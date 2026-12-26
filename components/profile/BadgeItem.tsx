@@ -58,6 +58,9 @@ export function BadgeItem({ badge, earned = true, size = "md" }: BadgeItemProps)
 
   useEffect(() => { setMounted(true); }, []);
 
+  // Un badge fuera del catálogo (por ejemplo, uno viejo guardado en la base) no se dibuja.
+  if (!v) return null;
+
   function showTooltip() {
     if (!ref.current) return;
     const rect = ref.current.getBoundingClientRect();

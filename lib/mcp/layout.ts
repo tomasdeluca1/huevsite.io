@@ -1,4 +1,5 @@
 import type { McpBlock } from "@/lib/mcp/types";
+import { isRetiredBlockType } from "@/lib/retired-blocks";
 import { readSocialLinks } from "@/lib/social-url";
 
 // Layout de la grilla del perfil público. En escritorio la grilla es de 4
@@ -34,7 +35,6 @@ type Size = [number, number];
 const PRESETS: Record<string, Size> = {
   hero: [4, 2],
   building: [2, 2],
-  ecosystem: [4, 2],
   media: [2, 2],
   github: [2, 2],
   project: [2, 1],
@@ -53,7 +53,6 @@ const PRESETS: Record<string, Size> = {
 const MINIMAL_PRESETS: Record<string, Size> = {
   hero: [2, 2],
   building: [2, 1],
-  ecosystem: [4, 1],
   media: [2, 1],
   github: [2, 1],
   project: [1, 1],
@@ -74,23 +73,22 @@ const PRIORITY: Record<string, number> = {
   hero: 0,
   building: 1,
   project: 2,
-  ecosystem: 3,
-  github: 4,
-  metric: 5,
-  achievement: 6,
-  certification: 7,
-  media: 8,
-  writing: 9,
-  stack: 10,
-  community: 11,
-  collab: 12,
-  custom: 13,
-  cv: 14,
-  social: 15,
+  github: 3,
+  metric: 4,
+  achievement: 5,
+  certification: 6,
+  media: 7,
+  writing: 8,
+  stack: 9,
+  community: 10,
+  collab: 11,
+  custom: 12,
+  cv: 13,
+  social: 14,
 };
 
 // Tipos que no tiene sentido mostrar dos veces.
-const SINGLETONS = new Set(["hero", "social", "stack", "cv", "ecosystem"]);
+const SINGLETONS = new Set(["hero", "social", "stack", "cv"]);
 
 // Textos de relleno que el dashboard pone al crear un bloque.
 const PLACEHOLDERS = new Set([
@@ -277,7 +275,7 @@ export type LayoutIssue = { code: string; message: string; block_ids?: string[] 
 
 export function boardBlocks(blocks: McpBlock[], boardIndex: number): McpBlock[] {
   return blocks
-    .filter((block) => block.sub_site_id == null && (block.board_index ?? 0) === boardIndex)
+    .filter((block) => block.sub_site_id == null && !isRetiredBlockType(block.type) && (block.board_index ?? 0) === boardIndex)
     .sort((a, b) => a.order - b.order);
 }
 

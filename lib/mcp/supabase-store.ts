@@ -1,5 +1,6 @@
 import { createLaunch } from "@/lib/launch-service";
 import { syncGitHubBlocks } from "@/lib/github-sync";
+import { RETIRED_BLOCK_TYPES } from "@/lib/retired-blocks";
 import { scoreService } from "@/lib/score-service";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { revalidatePublicProfile } from "@/lib/revalidate-public-profile";
@@ -111,6 +112,7 @@ export function createSupabaseMcpStore(): McpStore {
           .select("id", { count: "exact", head: true })
           .eq("user_id", userId)
           .eq("visible", true)
+          .not("type", "in", `(${RETIRED_BLOCK_TYPES.join(",")})`)
           .is("sub_site_id", null);
         if (withBoard) query = query.eq("board_index", boardIndex);
         return query;

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Trophy,
-  Loader2,
   CheckCircle2,
   AlertCircle,
   Trash2,
@@ -12,6 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import { BuildOfTheWeekManager } from "./BuildOfTheWeekManager";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface NominatedUser {
   id: string;
@@ -139,7 +139,7 @@ export default function ShowcasePage() {
 
       {loading ? (
         <div className="flex justify-center py-24">
-          <Loader2 size={32} className="animate-spin text-[var(--accent)]" />
+          <HuevSpinner size={32} tone="brand" />
         </div>
       ) : data ? (
         <div className="space-y-10">
@@ -252,7 +252,7 @@ export default function ShowcasePage() {
                         }}
                       >
                         {settingWinner === finalist.userId ? (
-                          <Loader2 size={14} className="animate-spin" />
+                          <HuevSpinner size={14} />
                         ) : isWinner ? (
                           <>
                             <X size={14} /> Quitar winner
@@ -289,7 +289,7 @@ export default function ShowcasePage() {
                 disabled={isSearching || !searchQuery.trim()}
                 className="flex items-center gap-2 px-4 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-sm font-bold hover:border-white/20 transition-all disabled:opacity-50"
               >
-                {isSearching ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
+                {isSearching ? <HuevSpinner size={16} /> : <Search size={16} />}
                 Buscar
               </button>
             </form>
@@ -350,7 +350,7 @@ export default function ShowcasePage() {
                         }}
                       >
                         {settingWinner === profile.id ? (
-                          <Loader2 size={14} className="animate-spin" />
+                          <HuevSpinner size={14} />
                         ) : isWinner ? (
                           <>
                             <X size={14} /> Quitar

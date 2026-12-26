@@ -19,7 +19,6 @@ const ES = {
   'pricing.founderFeature4': 'Apoyás a un proyecto indie',
   'legal.terms.metaDescription': 'Términos y condiciones de uso de huevsite.io — la plataforma para builders.',
   'login.metaDescription': 'Red social y portfolio para builders.',
-  'shared.scoreInfo.description': 'El <strong>Builder Score</strong> es un sistema que mide tu impacto en la escena tech. No solo premia qué tan completo está tu portfolio, sino tu actividad y cómo ayudás a que otros builders crezcan.',
 };
 const EN = {
   'landing.metaDescription': 'Projects, real metrics and endorsements from other builders. Let them see you shipping, not just talking. This is where the builder network lives.',
@@ -35,7 +34,6 @@ const EN = {
   'pricing.founderFeature4': 'You back an indie project',
   'legal.terms.metaDescription': 'Terms and conditions of use for huevsite.io — the platform for builders.',
   'login.metaDescription': 'Social network and portfolio for builders.',
-  'shared.scoreInfo.description': 'The <strong>Builder Score</strong> is a system that measures your impact on the tech scene. It rewards not just how complete your portfolio is, but your activity and how you help other builders grow.',
 };
 for (const [k, v] of Object.entries(ES)) set(es, k, v);
 for (const [k, v] of Object.entries(EN)) set(en, k, v);

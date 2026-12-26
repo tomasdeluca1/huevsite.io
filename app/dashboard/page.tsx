@@ -17,9 +17,9 @@ import {
   rectSortingStrategy
 } from "@dnd-kit/sortable";
 import {
-  Save, Eye, EyeOff, Layout as LayoutIcon, Smartphone, Settings, LogOut, Plus, Sparkles, MessageSquare,
+  Save, Eye, EyeOff, Layout as LayoutIcon, Smartphone, Settings, LogOut, Plus, MessageSquare,
   Activity, Compass, Trash2, Copy, Check, Trophy, ArrowUpRight, BadgeCheck, ArrowLeft, Lock, Globe, ChevronRight,
-  Globe2, AlertCircle, SendHorizontal, ChevronDown, X, Rocket, Palette
+  Globe2, AlertCircle, SendHorizontal, ChevronDown, X, Rocket, Palette, MoreHorizontal
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
@@ -32,11 +32,11 @@ import { GitHubBlock } from "@/components/blocks/GitHubBlock";
 import { ProjectBlock } from "@/components/blocks/ProjectBlock";
 import { MetricBlock, SocialBlock, CVBlock } from "@/components/blocks/Widgets";
 import { StackBlock, CommunityBlock, WritingBlock } from "@/components/blocks/ExtraBlocks";
-import { MediaBlock, CertificationBlock, AchievementBlock, CustomBlock, CollabBlock, EcosystemBlock } from "@/components/blocks/NewBlocks";
+import { MediaBlock, CertificationBlock, AchievementBlock, CustomBlock, CollabBlock } from "@/components/blocks/NewBlocks";
 import { SortableBlock } from "@/components/dashboard/SortableBlock";
-import { MobilePreviewFrame } from "@/components/dashboard/MobilePreviewFrame";
-import { MobileOrderList } from "@/components/dashboard/MobileOrderList";
-import { hasMobileOrder, isDesktopOnlyType, materializeMobileOrder, nextMobileOrder, showsOnMobile, sortForMobile } from "@/lib/mobile-order";
+import { MobileBoardEditor } from "@/components/dashboard/MobileBoardEditor";
+import { hasMobileOrder, isInMobileProfile, moveInMobileOrder, nextMobileOrder, sortForMobile, stepInMobileOrder } from "@/lib/mobile-order";
+import { isRetiredBlockType } from "@/lib/retired-blocks";
 import { applyLayoutSnapshot, snapshotLayout, type LayoutSnapshotItem } from "@/lib/board-layout";
 import { BlockSelector } from "@/components/dashboard/BlockSelector";
 import { BlockEditorModal } from "@/components/dashboard/BlockEditorModal";
@@ -55,7 +55,9 @@ import { DashboardBar, MobileTabBar, type DashboardTab, type SaveState } from "@
 import { DashboardHome } from "@/components/dashboard/shell/DashboardHome";
 import { ProLine } from "@/components/dashboard/shell/ProLine";
 import { DesignPanel } from "@/components/dashboard/shell/DesignPanel";
-import { ScopeSelector } from "@/components/dashboard/shell/ScopeSelector";
+import { BoardOptionsSheet } from "@/components/dashboard/shell/BoardOptionsSheet";
+import { Segmented } from "@/components/ui/Segmented";
+import { FOCUS_RING } from "@/components/ui/classes";
 import { StatsTab } from "@/components/dashboard/shell/StatsTab";
 import { SettingsTab, type SettingsSection } from "@/components/dashboard/shell/SettingsTab";
 import { ShareProfileModal } from "@/components/share/ShareProfileModal";
@@ -64,7 +66,6 @@ import { useShareCelebration } from "@/components/dashboard/shell/useShareCelebr
 import { useProfilePulse } from "@/components/dashboard/shell/PulseStrip";
 import { Celebrations } from "@/components/dashboard/shell/Celebrations";
 import { InsightsTab } from "@/components/dashboard/InsightsTab";
-import { CreateSubSiteModal } from "@/components/dashboard/CreateSubSiteModal";
 import { ProfileEditModal } from "@/components/dashboard/ProfileEditModal";
 import { DomainConnectionCard } from "@/components/dashboard/DomainConnectionCard";
 import { TwitterWarning } from "@/components/dashboard/TwitterWarning";
@@ -83,6 +84,7 @@ import { LaunchOnHuevsiteModal } from "@/components/dashboard/LaunchOnHuevsiteMo
 import { hasLaunchIntent, withoutLaunchIntent, type CreateProjectResult, type ProjectDraft } from "@/lib/launch-submission";
 import { applyLinkOrder } from "@/lib/link-layout";
 import { parseLinkBoxStyle, parseProfileLayout, type LinkBoxStyle, type ProfileLayoutMode } from "@/lib/profile-layout";
+import { HuevLoader } from "@/components/ui/HuevLoader";
 
 // "transfer" NO va en estas listas a propósito. La pestaña era Pro-only, o sea
 // que la veía el que acababa de pagar, y al tocarla saltaba un alert() diciendo
@@ -92,8 +94,8 @@ import { parseLinkBoxStyle, parseProfileLayout, type LinkBoxStyle, type ProfileL
 // el repo: para reactivarlo, agregá "transfer" a las dos listas y descomentá el
 // fetch. Antes de eso hay que resolver que la transferencia pisa el perfil del
 // destinatario (name/tagline/image/accent) y no valida sus límites de bloques.
-const DASHBOARD_TABS = ["board", "projects", "insights", "subsites", "domain"] as const;
-const PRO_ONLY_TABS = ["insights", "subsites", "domain"] as const;
+const DASHBOARD_TABS = ["board", "projects", "insights", "domain"] as const;
+const PRO_ONLY_TABS = ["insights", "domain"] as const;
 
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
@@ -114,7 +116,6 @@ export default function DashboardPage() {
   const [isScoreInfoOpen, setIsScoreInfoOpen] = useState(false);
   const scoreOpenerRef = useRef<HTMLButtonElement | null>(null);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
-  const [isCreateSubSiteOpen, setIsCreateSubSiteOpen] = useState(false);
   const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
   const [isLinktreeRefactorOpen, setIsLinktreeRefactorOpen] = useState(false);
   const [isShareProfileOpen, setIsShareProfileOpen] = useState(false);
@@ -142,9 +143,7 @@ export default function DashboardPage() {
   });
   const [copied, setCopied] = useState(false);
   const [referralCopied, setReferralCopied] = useState(false);
-  const [selectedSubSiteId, setSelectedSubSiteId] = useState<string | null>(null);
-  const selectedSubSiteIdRef = useRef<string | null>(null);
-  const initialProfileRequestRef = useRef<Promise<BlockData[] | undefined> | null | undefined>(undefined);
+  const initialProfileRequestRef = useRef<Promise<BlockData[] | undefined> | null>(null);
   // Board preset que se está editando en el dashboard (0-2). Arranca en el publicado.
   const [selectedBoardIndex, setSelectedBoardIndex] = useState<number>(0);
   const [isPublishingBoard, setIsPublishingBoard] = useState(false);
@@ -161,17 +160,20 @@ export default function DashboardPage() {
   const [tab, setTab] = useState<DashboardTab>("home");
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const [isDesignOpen, setIsDesignOpen] = useState(false);
+  const [isBoardOptionsOpen, setIsBoardOptionsOpen] = useState(false);
   const [studioSave, setStudioSave] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [previewKey, setPreviewKey] = useState(0);
   const [domain, setDomain] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState<{ isValid: boolean; message: string; needsTxtVerification?: boolean; txtRecord?: { host: string; value: string } } | null>(null);
-  // Vista del tablero: 'mobile' muestra la lista de orden de celular + iframe.
+  // Vista del tablero: 'mobile' muestra el board como en un celular y ordena esa vista.
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop');
   // true si el orden de celular cambió y todavía no se guardó (handleSave lo manda).
   const [mobileDirty, setMobileDirty] = useState(false);
   // Orden de celular tal como estaba al empezar a editarlo (por id), para poder descartar.
   const mobileSnapshotRef = useRef<Map<string, number | null> | null>(null);
+  // Sube con cada cambio del orden de celular: si cambió mientras se guardaba, falta guardar otra vez.
+  const mobileRevisionRef = useRef(0);
   const supabase = createClient();
   const isPro = profile?.hasProAccess === true;
 
@@ -225,13 +227,6 @@ export default function DashboardPage() {
   };
 
   const domainGuide = getDomainGuide(domain);
-
-  const normalizeSubSites = (subSites: any[] = []) =>
-    subSites.map((site: any) => ({
-      ...site,
-      avatarUrl: site.avatarUrl || site.avatar_url || "",
-      sourceUrl: site.sourceUrl || site.source_url || "",
-    }));
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -314,7 +309,7 @@ export default function DashboardPage() {
   // Refresh GitHub block stats in the background (skips if fresh < 12h).
   // Keeps real stars/repos/followers/heatmap/commits up to date without
   // blocking the editor or the public profile pages.
-  const syncGitHubStats = (blocks: BlockData[], isCurrentScope: () => boolean) => {
+  const syncGitHubStats = (blocks: BlockData[], isActive: () => boolean) => {
     if (!blocks.some((block) => block.type === 'github')) return;
 
     fetch('/api/github/sync', {
@@ -324,7 +319,7 @@ export default function DashboardPage() {
     })
       .then(r => (r.ok ? r.json() : null))
       .then(res => {
-        if (!isCurrentScope() || !res?.updated?.length) return;
+        if (!isActive() || !res?.updated?.length) return;
         setProfile(prev => prev ? {
           ...prev,
           blocks: prev.blocks.map(b => {
@@ -363,18 +358,10 @@ export default function DashboardPage() {
         borderRadius: data.profile.border_radius || "1.5rem",
         profileLayout: parseProfileLayout(data.profile.profile_layout),
         linkBoxStyle: parseLinkBoxStyle(data.profile.link_box_style),
-        showEcosystem: data.profile.show_ecosystem !== false,
         roles: data.profile.roles || [],
         layout: data.profile.layout || null,
         subscriptionTier: (data.profile.subscription_tier === 'pro' || !!data.profile.pro_since) ? 'pro' : 'free',
         hasProAccess: hasProAccess(data.profile),
-        // Debe seguir espejando `subscriptionTier` de lib/profile-service.ts (vista pública): incluye la recompensa de referidos vigente.
-        publicEcosystemEligible: (() => {
-          const p = data.profile;
-          if (p.subscription_tier === 'pro' || !!p.pro_since) return true;
-          if (p.referral_reward_expires_at) return new Date(p.referral_reward_expires_at) > new Date();
-          return false;
-        })(),
         extraBlocksFromShare: data.profile.extra_blocks_from_share || 0,
         twitterShareUnlocked: data.profile.twitter_share_unlocked || false,
         hasSeenUpdateFeb25: data.profile.has_seen_update_feb25 || false,
@@ -400,10 +387,9 @@ export default function DashboardPage() {
         freeTrialEndsAt: data.profile.free_trial_ends_at || null,
         freeTrialLastInsightsViewedAt: data.profile.free_trial_last_insights_viewed_at || null,
         freeTrial: getFreeTrialState(data.profile),
-        subSites: normalizeSubSites(data.subSites || []),
         publishedBoard: data.profile.published_board ?? 0,
         boardNames: data.profile.board_names ?? {},
-        blocks: data.blocks.map((block: any) => {
+        blocks: data.blocks.filter((block: any) => !isRetiredBlockType(block.type)).map((block: any) => {
           const { id: _, type: __, order: ___, col_span: ____, row_span: _____, visible: ______, ...cleanData } = block.data || {};
           return {
             id: block.id,
@@ -425,10 +411,7 @@ export default function DashboardPage() {
         }),
       };
 
-      const subSiteId = selectedSubSiteIdRef.current;
-      setProfile((prev) => subSiteId === null
-        ? transformedProfile
-        : { ...transformedProfile, blocks: prev?.blocks ?? [] });
+      setProfile(transformedProfile);
       if (!boardInitRef.current) {
         boardInitRef.current = true;
         setSelectedBoardIndex(transformedProfile.publishedBoard ?? 0);
@@ -446,16 +429,14 @@ export default function DashboardPage() {
       setDomain(transformedProfile.customDomain || "");
 
       justLoadedRef.current = true;
-      if (subSiteId === null && (transformedProfile.blocks.length === 0 || transformedProfile.isOnboardingTestUser)) {
+      if (transformedProfile.blocks.length === 0 || transformedProfile.isOnboardingTestUser) {
         const hasSeen = localStorage.getItem("huevsite_onboarding_seen");
         if (!hasSeen || transformedProfile.isOnboardingTestUser) {
           setIsOnboardingOpen(true);
         }
       }
       setProfileLoadFailed(false);
-      // Hand back the blocks this response actually kept. A sub-site refresh
-      // keeps the site's own blocks, so callers must not sync the main profile's.
-      return subSiteId === null ? transformedProfile.blocks : undefined;
+      return transformedProfile.blocks;
     } catch (error) {
       console.error('Error fetching profile:', error);
       setProfileLoadFailed(true);
@@ -484,7 +465,7 @@ export default function DashboardPage() {
     }
   };
 
-  // Las pestañas viejas (?tab=home|board|projects|insights|more|domain|subsites|transfer
+  // Las pestañas viejas (?tab=home|board|projects|insights|more|domain|transfer
   // y ?scrollTo=referrals) siguen llegando desde mails, avisos y /referrals: cada una
   // cae en su lugar nuevo. Sin ?tab=, se abre Inicio en todos los dispositivos.
   useEffect(() => {
@@ -502,7 +483,6 @@ export default function DashboardPage() {
     if (legacy === "projects") { setTab("profile"); return; }
     if (legacy === "more" || legacy === "settings") { setTab("settings"); return; }
     if (legacy === "domain") { setTab("settings"); setSettingsSection("domain"); return; }
-    if (legacy === "subsites") { setTab("settings"); setSettingsSection("subsites"); return; }
     if (legacy) { setTab("profile"); return; }
     setTab("home");
   }, []);
@@ -519,60 +499,17 @@ export default function DashboardPage() {
     mainRef.current?.scrollTo({ top: 0 });
   };
 
-  // Load the profile initially, then fetch only blocks when the scope changes.
+  // La ref comparte la carga inicial entre los dos montajes de Strict Mode.
   useEffect(() => {
-    const controller = new AbortController();
-    const isCurrentScope = () => !controller.signal.aborted && selectedSubSiteIdRef.current === selectedSubSiteId;
-    const isInitialLoad = initialProfileRequestRef.current !== null;
-    const fetchBlocks = async () => {
-      try {
-        if (isInitialLoad) {
-          const blocks = await (initialProfileRequestRef.current ??= fetchProfile());
-          if (isCurrentScope() && blocks) syncGitHubStats(blocks, isCurrentScope);
-          return;
-        }
-
-        const url = selectedSubSiteId
-          ? `/api/sub-sites/${selectedSubSiteId}/blocks`
-          : '/api/profile';
-
-        const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) throw new Error(`Failed to fetch site blocks: ${response.status}`);
-        const data = await response.json();
-        if (!isCurrentScope()) return;
-
-        const blocks = (data.blocks || []).map((block: any) => {
-          const { id, type, order, col_span, row_span, visible, ...cleanData } = block.data || {};
-          return {
-            id: block.id,
-            type: block.type as BlockType,
-            order: block.order,
-            col_span: block.col_span,
-            row_span: block.row_span,
-            visible: block.visible,
-            mobileOrder: block.mobile_order ?? null,
-            visibleOn: block.visible_on || 'both',
-            ...cleanData
-          };
-        });
-
-        setProfile(prev => prev ? { ...prev, blocks } : null);
-
-        syncGitHubStats(blocks, isCurrentScope);
-      } catch (e) {
-        if (isCurrentScope()) console.error('Error fetching site blocks:', e);
-      } finally {
-        if (isCurrentScope()) {
-          if (isInitialLoad) initialProfileRequestRef.current = null;
-          setBlocksLoading(false);
-        }
-      }
-    };
-
-    fetchBlocks();
-    return () => controller.abort();
-  }, [selectedSubSiteId]);
-
+    let active = true;
+    const isActive = () => active;
+    void (initialProfileRequestRef.current ??= fetchProfile()).then((blocks) => {
+      if (!active) return;
+      if (blocks) syncGitHubStats(blocks, isActive);
+      setBlocksLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -607,7 +544,9 @@ export default function DashboardPage() {
         const newIndex = prev.blocks.findIndex((b) => b.id === over.id);
         return {
           ...prev,
-          blocks: arrayMove(prev.blocks, oldIndex, newIndex),
+          // `order` se guarda por posición (saveDashboard): acá también, así la vista de
+          // celular, que ordena por `order`, no se queda con el orden anterior.
+          blocks: arrayMove(prev.blocks, oldIndex, newIndex).map((b, order) => ({ ...b, order })),
         };
       });
     }
@@ -631,41 +570,36 @@ export default function DashboardPage() {
     }
     mobileSnapshotRef.current = null;
     setMobileDirty(false);
+    setAutoSaveState("idle");
   };
 
-  // Reordenamiento de CELULAR (lista lateral). El primer arrastre fija el orden
-  // de TODO el board (materializeMobileOrder), no solo del bloque movido; si no,
-  // los NULL se irían al final y el resto saltaría de lugar.
-  const handleMobileDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
+  // Reordenamiento de CELULAR. `reorder` recibe solo los bloques del board que se edita;
+  // null = no cambia nada (ver moveInMobileOrder y stepInMobileOrder).
+  const applyMobileOrder = (reorder: (board: BlockData[]) => BlockData[] | null) => {
+    if (!reorder(boardBlocks)) return;
     captureMobileSnapshot();
+    mobileRevisionRef.current++;
     setProfile((prev) => {
       if (!prev) return prev;
-      const board = prev.blocks.filter(b => (b.board_index ?? 0) === selectedBoardIndex);
-      const materialized = hasMobileOrder(board)
-        ? null
-        : new Map(materializeMobileOrder(board).map(m => [m.id, m.mobile_order]));
-      const base = materialized
-        ? board.map(b => ({ ...b, mobileOrder: materialized.get(b.id)! }))
-        : board;
-      const sorted = sortForMobile(base);
-      const from = sorted.findIndex(b => b.id === active.id);
-      const to = sorted.findIndex(b => b.id === over.id);
-      if (from < 0 || to < 0) return prev;
-      const moved = arrayMove(sorted, from, to);
-      const index = new Map(moved.map((b, i) => [b.id, i]));
-      return {
-        ...prev,
-        blocks: prev.blocks.map(b => index.has(b.id) ? { ...b, mobileOrder: index.get(b.id)! } : b),
-      };
+      const moved = reorder(prev.blocks.filter(b => (b.board_index ?? 0) === selectedBoardIndex));
+      if (!moved) return prev;
+      const byId = new Map(moved.map(b => [b.id, b]));
+      return { ...prev, blocks: prev.blocks.map(b => byId.get(b.id) ?? b) };
     });
     setMobileDirty(true);
   };
 
+  const handleMobileDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over) applyMobileOrder((board) => moveInMobileOrder(board, String(active.id), String(over.id)));
+  };
+
+  const handleMobileStep = (id: string, direction: "up" | "down") =>
+    applyMobileOrder((board) => stepInMobileOrder(board, id, direction, (b) => isInMobileProfile(b, isPro)));
+
   // "Volver a seguir el orden de escritorio": mobile_order = NULL en todo el board.
   const resetMobileOrder = () => {
     captureMobileSnapshot();
+    mobileRevisionRef.current++;
     setProfile((prev) => prev ? {
       ...prev,
       blocks: prev.blocks.map(b => (b.board_index ?? 0) === selectedBoardIndex ? { ...b, mobileOrder: null } : b),
@@ -697,15 +631,32 @@ export default function DashboardPage() {
     }
   };
 
-  const scopedBlockUrl = (id: string) => {
-    const scope = selectedSubSiteId === null ? '' : `?sub_site_id=${encodeURIComponent(selectedSubSiteId)}`;
-    return `/api/blocks/${id}${scope}`;
+  // Nombre de un board. Vacío = vuelve al nombre por defecto.
+  const renameBoard = async (index: number, name: string): Promise<boolean> => {
+    const previous = profile?.boardNames ?? {};
+    const { [String(index)]: _old, ...rest } = previous;
+    const next = name ? { ...rest, [String(index)]: name } : rest;
+    setProfile((p) => p ? { ...p, boardNames: next } : p);
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ board_names: next }),
+      });
+      if (!res.ok) throw new Error(`rename failed (${res.status})`);
+      return true;
+    } catch (e) {
+      console.error("Error renaming board:", e);
+      setProfile((p) => p ? { ...p, boardNames: previous } : p);
+      alert(t("page.errorRenameBoard"));
+      return false;
+    }
   };
 
   const removeBlock = async (id: string): Promise<boolean> => {
     if (!id.startsWith('temp-')) {
       try {
-        const response = await fetch(scopedBlockUrl(id), { method: 'DELETE' });
+        const response = await fetch(`/api/blocks/${id}`, { method: 'DELETE' });
         if (!response.ok) {
           const errorData = await response.json();
           alert(t("page.errorDeleteBlock", { error: errorData.error || t("page.errorUnknown") }));
@@ -743,7 +694,7 @@ export default function DashboardPage() {
     hero: t("page.blockTypeHero"), building: t("page.blockTypeBuilding"), github: t("page.blockTypeGithub"), project: t("page.blockTypeProject"),
     stack: t("page.blockTypeStack"), metric: t("page.blockTypeMetric"), social: t("page.blockTypeSocial"), community: t("page.blockTypeCommunity"),
     writing: t("page.blockTypeWriting"), cv: t("page.blockTypeCv"), media: t("page.blockTypeMedia"), certification: t("page.blockTypeCertification"),
-    achievement: t("page.blockTypeAchievement"), custom: t("page.blockTypeCustom"), collab: t("page.blockTypeCollab"), ecosystem: t("page.blockTypeEcosystem"),
+    achievement: t("page.blockTypeAchievement"), custom: t("page.blockTypeCustom"), collab: t("page.blockTypeCollab"),
   };
 
   const hideBlock = async (id: string) => {
@@ -754,7 +705,7 @@ export default function DashboardPage() {
     });
     if (!id.startsWith("temp-")) {
       try {
-        await fetch(scopedBlockUrl(id), {
+        await fetch(`/api/blocks/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ visible: false }),
@@ -772,20 +723,18 @@ export default function DashboardPage() {
     apply(view);
     // Avisar (sin prohibir) si el cambio deja el perfil de celular sin ningún bloque visible.
     if (view === 'desktop') {
-      const othersOnMobile = boardBlocks.some(b => b.id !== id && b.visible !== false && showsOnMobile(b));
+      const othersOnMobile = boardBlocks.some(b => b.id !== id && isInMobileProfile(b));
       if (!othersOnMobile) alert(t("page.warnNoMobileBlocks"));
     }
     if (id.startsWith("temp-")) return;
     try {
-      const res = await fetch(scopedBlockUrl(id), {
+      const res = await fetch(`/api/blocks/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ visible_on: view }),
       });
       if (!res.ok) throw new Error(String(res.status));
-      // Con orden de celular pendiente, recargar la vista previa la dejaría mostrando el
-      // orden publicado y no el de la lista que el usuario tiene delante.
-      if (!mobileDirty) setLastSaved(new Date());
+      setLastSaved(new Date());
     } catch (e) {
       console.error("Error saving visible_on:", e);
       apply(previous);
@@ -801,7 +750,7 @@ export default function DashboardPage() {
     });
     if (!id.startsWith("temp-")) {
       try {
-        await fetch(scopedBlockUrl(id), {
+        await fetch(`/api/blocks/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ visible: true }),
@@ -814,10 +763,6 @@ export default function DashboardPage() {
   const boardBlocks = (profile?.blocks || []).filter(b => (b.board_index ?? 0) === selectedBoardIndex);
   const visibleBlocks = boardBlocks.filter(b => b.visible !== false);
   const hiddenBlocks = boardBlocks.filter(b => b.visible === false);
-  // Lista de orden de celular: fuera los tipos que el celular no renderiza (ecosystem),
-  // así no se arrastra ni se le elige vista a algo que no se va a ver.
-  const mobileListBlocks = visibleBlocks.filter(b => !isDesktopOnlyType(b.type));
-  const desktopOnlyTypeBlocks = visibleBlocks.filter(b => isDesktopOnlyType(b.type));
 
   const publishedVisibleBlocks = (profile?.blocks ?? []).filter(
     b => b.visible !== false && (b.board_index ?? 0) === (profile?.publishedBoard ?? 0)
@@ -848,7 +793,7 @@ export default function DashboardPage() {
     try {
       await Promise.all(
         hideIds.map(id =>
-          fetch(scopedBlockUrl(id), {
+          fetch(`/api/blocks/${id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ visible: false }),
@@ -875,8 +820,8 @@ export default function DashboardPage() {
       }
     }
     const newId = `temp-${type}-${Date.now()}`;
-    const colSpan = type === "hero" || type === "ecosystem" ? 2 : (type === "github" || type === "project" ? 1 : 1);
-    const rowSpan = type === "hero" || type === "ecosystem" ? 2 : (type === "github" || type === "project" ? 2 : 1);
+    const colSpan = type === "hero" ? 2 : (type === "github" || type === "project" ? 1 : 1);
+    const rowSpan = type === "hero" ? 2 : (type === "github" || type === "project" ? 2 : 1);
 
     let initialData: any = {
       id: newId,
@@ -1020,12 +965,6 @@ export default function DashboardPage() {
           users: [{ username: "ejemplo", role: "Co-founder" }]
         };
         break;
-      case "ecosystem":
-        initialData = {
-          ...initialData,
-          title: "Mis productos :)",
-        };
-        break;
     }
 
     // Optional prefill (e.g. "add project from URL") — only non-empty values
@@ -1050,7 +989,6 @@ export default function DashboardPage() {
           rowSpan,
           data: blockSpecificData,
           visible: true,
-          sub_site_id: selectedSubSiteId,
           board_index: selectedBoardIndex,
           ...(typeof mobileOrder === "number" ? { mobile_order: mobileOrder } : {}),
         }),
@@ -1069,24 +1007,16 @@ export default function DashboardPage() {
         blocks: prev.blocks.map(b => b.id === newId ? { ...b, id: block.id } : b)
       } : prev);
       if (!opts?.silent) setEditingBlock({ ...initialData, id: block.id } as BlockData);
-      // El EcosystemBlock ya lista los sub-sitios: apagar el panel del header para que no se dupliquen.
-      if (type === "ecosystem" && profile?.showEcosystem !== false) {
-        handleShowEcosystemChange(false);
-      }
     } catch (error) {
       console.error('Error creating block:', error);
       setProfile((prev) => prev ? { ...prev, blocks: prev.blocks.filter(b => b.id !== newId) } : prev);
     }
   };
 
-  // El producto nuevo del flujo de postulación va al perfil principal, en el board
-  // publicado, aunque se esté editando un sub-sitio.
+  // El producto nuevo del flujo de postulación va siempre al board publicado.
   const createProjectForLaunch = async (draft: ProjectDraft): Promise<CreateProjectResult> => {
     const boardIndex = profile?.publishedBoard ?? 0;
-    const onMainProfile = selectedSubSiteIdRef.current === null;
-    const mobileOrder = onMainProfile
-      ? nextMobileOrder((profile?.blocks || []).filter(b => (b.board_index ?? 0) === boardIndex))
-      : null;
+    const mobileOrder = nextMobileOrder((profile?.blocks || []).filter(b => (b.board_index ?? 0) === boardIndex));
     const data = {
       ...draft,
       imageMode: draft.imageUrl ? "og" as const : "favicon" as const,
@@ -1105,7 +1035,6 @@ export default function DashboardPage() {
         rowSpan: 2,
         data,
         visible: true,
-        sub_site_id: null,
         board_index: boardIndex,
         ...(typeof mobileOrder === "number" ? { mobile_order: mobileOrder } : {}),
       }),
@@ -1125,7 +1054,7 @@ export default function DashboardPage() {
       visibleOn: "both",
       board_index: boardIndex,
     };
-    if (onMainProfile) setProfile((prev) => prev ? { ...prev, blocks: [...prev.blocks, project] } : prev);
+    setProfile((prev) => prev ? { ...prev, blocks: [...prev.blocks, project] } : prev);
     return { ok: true, project };
   };
 
@@ -1139,15 +1068,7 @@ export default function DashboardPage() {
       };
 
       if (updatedBlock.type === 'hero') {
-        if (selectedSubSiteId) {
-          nextProfile.subSites = prev.subSites.map(site =>
-            site.id === selectedSubSiteId
-              ? { ...site, avatarUrl: updatedBlock.avatarUrl || "" }
-              : site
-          );
-        } else {
-          nextProfile.avatarUrl = updatedBlock.avatarUrl || "";
-        }
+        nextProfile.avatarUrl = updatedBlock.avatarUrl || "";
       }
 
       return nextProfile;
@@ -1159,7 +1080,7 @@ export default function DashboardPage() {
         // bloque no debe tocarlo (y evita depender de la columna en cada edición).
         // Lo mismo vale para visibleOn: solo lo escribe handleViewChange (gate Pro).
         const { id, mobileOrder: _mo, visibleOn: _vo, ...updatePayload } = updatedBlock;
-        const res = await fetch(scopedBlockUrl(updatedBlock.id), {
+        const res = await fetch(`/api/blocks/${updatedBlock.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(updatePayload),
@@ -1195,7 +1116,6 @@ export default function DashboardPage() {
       case "achievement": return <AchievementBlock {...props} />;
       case "custom": return <CustomBlock {...props} />;
       case "collab": return <CollabBlock {...props} />;
-      case "ecosystem": return <EcosystemBlock {...props} subSites={profile?.subSites || []} username={profile?.username} />;
       default: return (
         <div className="huevsite-block h-full flex items-center justify-center p-8 border-dashed border-[var(--border-bright)] text-white/20">
           {t("page.ghostBlock")}
@@ -1240,29 +1160,13 @@ export default function DashboardPage() {
     }
   };
 
-  const handleShowEcosystemChange = async (value: boolean) => {
-    const previous = profile?.showEcosystem !== false;
-    setProfile(prev => prev ? { ...prev, showEcosystem: value } : null);
-    try {
-      const res = await fetch('/api/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ show_ecosystem: value }),
-      });
-      if (!res.ok) throw new Error(`save failed (${res.status})`);
-    } catch (e) {
-      console.error('Error saving show_ecosystem:', e);
-      setProfile(prev => prev ? { ...prev, showEcosystem: previous } : prev);
-      alert(t("page.errorSaveShowEcosystem"));
-    }
-  };
-
-  // Guarda el orden de celular pendiente del board/sub-site que se está editando.
-  // El payload sale de boardBlocks (depende de selectedBoardIndex y del sub-site),
+  // Guarda el orden de celular pendiente del board que se está editando.
+  // El payload sale de boardBlocks (depende de selectedBoardIndex),
   // por eso hay que descargarlo ANTES de cambiar de alcance (ver changeScope).
   // Un NULL se manda explícito (vuelve a seguir escritorio). true = nada pendiente o guardado.
   const flushMobileOrder = async (): Promise<boolean> => {
     if (!mobileDirty) return true;
+    const revision = mobileRevisionRef.current;
     const mobileItems = boardBlocks
       .filter(b => !b.id.startsWith('temp-'))
       .map(b => ({ id: b.id, mobile_order: b.mobileOrder ?? null }));
@@ -1278,8 +1182,13 @@ export default function DashboardPage() {
         body: JSON.stringify({ view: 'mobile', blocks: mobileItems }),
       });
       if (res.ok) {
-        mobileSnapshotRef.current = null;
-        setMobileDirty(false);
+        if (mobileRevisionRef.current === revision) {
+          mobileSnapshotRef.current = null;
+          setMobileDirty(false);
+        } else {
+          // Se movió otro bloque mientras se guardaba: ese cambio sigue pendiente.
+          mobileSnapshotRef.current = new Map(mobileItems.map(b => [b.id, b.mobile_order]));
+        }
         return true;
       }
     } catch (e) {
@@ -1289,23 +1198,15 @@ export default function DashboardPage() {
     return false;
   };
 
-  // Cambiar de board o de sub-site con un reordenamiento de celular sin guardar:
-  // primero se guarda lo pendiente del alcance actual; si no se pudo guardar, NO
+  // Cambiar de board con un reordenamiento de celular sin guardar:
+  // primero se guarda lo pendiente del board actual; si no se pudo guardar, NO
   // se cambia (así el orden nunca se descarta ni se escribe en el board equivocado).
   const changeScope = async (apply: () => void): Promise<boolean> => {
+    const revision = mobileRevisionRef.current;
     if (mobileDirty && !(await flushMobileOrder())) return false;
+    if (mobileRevisionRef.current !== revision) return false;
     apply();
     return true;
-  };
-
-  const selectSubSite = (id: string | null) => {
-    if (selectedSubSiteIdRef.current === id) return;
-    selectedSubSiteIdRef.current = id;
-    setBlocksLoading(true);
-    setProfile(prev => prev ? { ...prev, blocks: [] } : prev);
-    setIsDeletingId(null);
-    setEditingBlock(null);
-    setSelectedSubSiteId(id);
   };
 
   const handleSave = async (version: string) => {
@@ -1366,68 +1267,6 @@ export default function DashboardPage() {
     } catch (e: any) {
       alert(t("page.errorSaveDomain"));
     }
-  };
-
-  const handleAddSubSite = async (title: string, slug: string, description?: string, avatarUrl?: string) => {
-    // If description or avatarUrl are passed, the sub-site was already created by the AI API.
-    // We just push it into local state. Otherwise, POST to the API to create it.
-    if (description !== undefined || avatarUrl !== undefined) {
-      // Magic flow: API already created the row, just refresh the list from the API
-      try {
-        const resp = await fetch('/api/profile');
-        const data = await resp.json();
-        const freshSubSites = normalizeSubSites(data.subSites || []);
-        setProfile(prev => prev ? { ...prev, subSites: freshSubSites } : null);
-      } catch (e) { console.error(e); }
-      return;
-    }
-    // Manual flow: create sub-site via API
-    try {
-      const resp = await fetch('/api/sub-sites', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, slug }),
-      });
-      if (resp.ok) {
-        const data = await resp.json();
-        const newSite = normalizeSubSites([data.subSite])[0];
-        setProfile(prev => prev ? { ...prev, subSites: [newSite, ...(prev.subSites || [])] } : null);
-      }
-    } catch (e) { console.error(e); }
-  };
-
-  const handleUpdateSubSite = async (id: string, updates: { title?: string, slug?: string, description?: string, avatarUrl?: string }) => {
-    try {
-      const resp = await fetch(`/api/sub-sites/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: updates.title,
-          slug: updates.slug,
-          description: updates.description,
-          avatar_url: updates.avatarUrl
-        }),
-      });
-      if (resp.ok) {
-        const data = await resp.json();
-        const updatedSite = data.subSite;
-        setProfile(prev => prev ? {
-          ...prev,
-          subSites: prev.subSites.map(s => s.id === id ? { 
-            ...s, 
-            ...updatedSite,
-            avatarUrl: updatedSite.avatar_url // Map snake_case to camelCase
-          } : s)
-        } : null);
-      }
-    } catch (e) { console.error(e); }
-  };
-  const handleDeleteSubSite = async (id: string) => {
-    if (!confirm(t("page.confirmDeleteBoard"))) return;
-    try {
-      const resp = await fetch(`/api/sub-sites/${id}`, { method: 'DELETE' });
-      if (resp.ok) setProfile(prev => prev ? { ...prev, subSites: prev.subSites.filter(s => s.id !== id) } : null);
-    } catch (e) { console.error(e); }
   };
 
   const handleOnboardingComplete = async (data: OnboardingCompletionData & { blocks: BlockData[] }) => {
@@ -1550,23 +1389,6 @@ export default function DashboardPage() {
   // Sync temp profile data when opening modal
   useEffect(() => {
     if (isProfileModalOpen && profile) {
-      if (selectedSubSiteId) {
-        const site = profile.subSites.find(s => s.id === selectedSubSiteId);
-        if (site) {
-          setTempProfileData({
-            username: site.slug || '',
-            display_name: site.title || '',
-            email: profile.email || '',
-            tagline: site.description || '',
-            avatarUrl: site.avatarUrl || '',
-            githubHandle: '',
-            country: '',
-            gender: ''
-          });
-          return;
-        }
-      }
-      
       setTempProfileData({
         username: profile.username || '',
         display_name: profile.displayName || '',
@@ -1578,34 +1400,11 @@ export default function DashboardPage() {
         gender: profile.gender || ''
       });
     }
-  }, [isProfileModalOpen, profile, selectedSubSiteId]);
+  }, [isProfileModalOpen, profile]);
 
   // Persist the "Editar Perfil" modal. Returns true on success (modal closes),
   // false on error (modal stays open so the user can retry).
   const handleSaveProfile = async (): Promise<boolean> => {
-    if (selectedSubSiteId) {
-      setProfile(prev => prev ? {
-        ...prev,
-        subSites: prev.subSites.map(site =>
-          site.id === selectedSubSiteId
-            ? { ...site, title: tempProfileData.display_name, slug: tempProfileData.username, description: tempProfileData.tagline, avatarUrl: tempProfileData.avatarUrl }
-            : site
-        ),
-        blocks: prev.blocks.map(block =>
-          block.type === 'hero'
-            ? { ...block, avatarUrl: tempProfileData.avatarUrl || "" }
-            : block
-        )
-      } : null);
-      await handleUpdateSubSite(selectedSubSiteId, {
-        title: tempProfileData.display_name,
-        slug: tempProfileData.username,
-        description: tempProfileData.tagline,
-        avatarUrl: tempProfileData.avatarUrl
-      });
-      return true;
-    }
-
     setProfile(prev => prev ? {
       ...prev,
       username: tempProfileData.username,
@@ -1770,48 +1569,37 @@ export default function DashboardPage() {
     }
   };
 
-  if (loading || profileLoadFailed || !profile) {
+  if (loading || (!profile && !profileLoadFailed)) {
+    return <HuevLoader variant="page" label={t("page.loading")} />;
+  }
+
+  if (profileLoadFailed || !profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg)] font-display">
+      <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] font-display">
         <div className="text-center">
-          {!loading && profileLoadFailed ? (
-            <>
-              <p role="alert" className="text-[var(--text-dim)] font-mono text-sm">{t("page.errorLoadProfile")}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileLoading(true);
-                  void fetchProfile();
-                }}
-                className="mt-4 rounded-lg border border-[var(--border-bright)] bg-[var(--surface2)] px-4 py-2 text-sm font-bold text-[var(--text)]"
-              >
-                {t("page.retryLoadProfile")}
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="w-16 h-16 rounded-full bg-[var(--surface2)] flex items-center justify-center mb-6 border border-[var(--border-bright)] animate-pulse mx-auto">
-                <Sparkles size={32} className="text-[var(--accent)] animate-spin" />
-              </div>
-              <p className="text-[var(--text-dim)] font-mono text-sm">{t("page.loading")}</p>
-            </>
-          )}
+          <p role="alert" className="text-[var(--text-dim)] font-mono text-sm">{t("page.errorLoadProfile")}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setProfileLoading(true);
+              void fetchProfile();
+            }}
+            className="mt-4 rounded-lg border border-[var(--border-bright)] bg-[var(--surface2)] px-4 py-2 text-sm font-bold text-[var(--text)]"
+          >
+            {t("page.retryLoadProfile")}
+          </button>
         </div>
       </div>
     );
   }
 
-  const currentSubSite = selectedSubSiteId ? profile.subSites.find((s) => s.id === selectedSubSiteId) : null;
-  const profilePath = currentSubSite ? `/${profile.username}/${currentSubSite.slug}` : `/${profile.username}`;
+  const profilePath = `/${profile.username}`;
   const canSeeInsights = isPro || profile.freeTrial?.canUseLastInsightsView === true;
   const isLinksLayout = profile.profileLayout === "links";
   const saveState: SaveState =
     autoSaveState === "saving" || studioSave === "saving" ? "saving" :
     autoSaveState === "error" || studioSave === "error" ? "error" :
     autoSaveState === "saved" || lastSaved || studioSave === "saved" ? "saved" : "idle";
-  const openSubsite = (id: string) => {
-    void changeScope(() => selectSubSite(id)).then((ok) => { if (ok) { setTab("profile"); } });
-  };
   const designPanel = (
     <DesignPanel
       profile={profile}
@@ -1820,12 +1608,13 @@ export default function DashboardPage() {
       onRadius={handleBorderRadiusChange}
       onLayout={handleProfileLayout}
       onGlobalBox={handleLinkBoxStyle}
-      onEcosystem={handleShowEcosystemChange}
       onUpgrade={() => setIsUpgradeModalOpen(true)}
     />
   );
 
-  const showDeviceToggle = !(isLinksLayout && !selectedSubSiteId);
+  const boardName = (i: number) => profile.boardNames?.[String(i)] || t("page.boardDefaultName", { n: i + 1 });
+  const isSelectedPublished = (profile.publishedBoard ?? 0) === selectedBoardIndex;
+  const hasOwnMobileOrder = !isLinksLayout && viewMode === "mobile" && hasMobileOrder(boardBlocks);
 
   return (
     <div className="dashboard-touch flex h-screen flex-col overflow-hidden bg-[var(--bg)] font-display">
@@ -1875,114 +1664,114 @@ export default function DashboardPage() {
           {tab === "profile" && (
             <div className="flex gap-8">
               <div className="flex min-w-0 flex-1 flex-col gap-5">
-                {/* Qué estás editando + cómo lo ves + agregar */}
-                <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
-                  <ScopeSelector
-                    profile={profile}
-                    isPro={isPro}
-                    selectedSubSiteId={selectedSubSiteId}
-                    onSelect={(id) => { void changeScope(() => selectSubSite(id)); }}
-                    onCreate={() => setIsCreateSubSiteOpen(true)}
-                    onUpgrade={() => setIsUpgradeModalOpen(true)}
-                  />
-                  <div className="flex gap-2 md:contents">
-                    {/* Secundario: la grilla es la vista del perfil. En el celular arranca prendido. */}
-                    {showDeviceToggle && (
-                      <button
-                        type="button"
-                        aria-pressed={viewMode === "mobile"}
-                        onClick={() => setViewMode(viewMode === "mobile" ? "desktop" : "mobile")}
-                        className={`flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-3 text-[13px] font-bold transition-colors md:min-h-10 md:flex-none ${viewMode === "mobile" ? "border-white/25 bg-white/[0.1] text-white" : "border-transparent text-white/65 hover:text-white"}`}
-                      >
-                        <Smartphone size={15} aria-hidden /> {t("page.mobileOrderToggle")}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setSubmitBuild({ blockId: null })}
-                      className="flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-white/[0.03] px-3 text-[13px] font-bold text-white/85 transition-colors hover:border-white/25 hover:text-white md:hidden"
-                    >
-                      <Rocket size={15} aria-hidden className="text-[var(--accent)]" /> {t("submitBuild.cta")}
-                    </button>
-                  </div>
-                  <div className="hidden flex-1 md:block" />
-                  <div className="flex gap-2 md:contents">
-                  {/* Desde xl la barra de arriba ya lo muestra con texto. */}
-                  <button
-                    type="button"
-                    onClick={() => setSubmitBuild({ blockId: null })}
-                    className="hidden min-h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold text-white/80 transition-colors hover:border-white/20 hover:text-white md:flex xl:hidden"
-                  >
-                    <Rocket size={15} aria-hidden /> {t("submitBuild.cta")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsDesignOpen(true)}
-                    className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold text-white/80 transition-colors hover:border-white/20 hover:text-white md:flex-none md:min-h-10"
-                  >
-                    <Palette size={15} /> {t("shell.design")}
-                  </button>
-                  <BlockSelector
-                    compact
-                    onAdd={addBlock}
-                    accentColor={profile.accentColor}
-                    currentBlockCount={visibleBlocks.length}
-                    subscriptionTier={isPro ? "pro" : profile.subscriptionTier}
-                    username={profile.username}
-                    twitterShareUnlocked={profile.twitterShareUnlocked}
-                    extraBlocksFromShare={profile.extraBlocksFromShare}
-                    onShareUnlocked={(extraBlocks) => setProfile(prev => prev ? { ...prev, twitterShareUnlocked: true, extraBlocksFromShare: extraBlocks } : null)}
-                  />
-                  </div>
-                </div>
-
                 {/* Boards (Pro): hasta 3 versiones del perfil, una publicada */}
-                {isPro && !selectedSubSiteId && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-1 font-mono text-[10.5px] uppercase tracking-[0.18em] text-white/35">{t("shell.boardsLabel")}</span>
-                    {[0, 1, 2].map((i) => {
-                      const isSelected = selectedBoardIndex === i;
-                      const isPublished = (profile.publishedBoard ?? 0) === i;
-                      const name = profile.boardNames?.[String(i)] || t("page.boardDefaultName", { n: i + 1 });
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => changeScope(() => setSelectedBoardIndex(i))}
-                          aria-pressed={isSelected}
-                          className={`flex min-h-8 items-center gap-1.5 rounded-lg border px-3 text-[12px] font-bold transition-colors ${isSelected ? "border-white/20 bg-white/[0.08] text-white" : "border-white/[0.06] text-white/50 hover:text-white"}`}
-                        >
-                          {name}
-                          {isPublished && <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" title={t("page.published")} />}
-                        </button>
-                      );
-                    })}
-                    {(profile.publishedBoard ?? 0) !== selectedBoardIndex ? (
-                      <button
-                        type="button"
-                        onClick={() => publishBoard(selectedBoardIndex)}
-                        disabled={isPublishingBoard}
-                        className="ml-1 min-h-8 rounded-lg border border-[var(--accent)]/40 px-3 text-[12px] font-bold text-[var(--accent)] transition-colors hover:bg-[var(--accent)]/10 disabled:opacity-50"
-                      >
-                        {isPublishingBoard ? t("page.publishing") : t("page.publishThisBoard")}
-                      </button>
+                {isPro && (
+                  <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+                    <div role="group" aria-label={t("shell.boardsLabel")} className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1 md:flex">
+                      {[0, 1, 2].map((i) => {
+                        const isSelected = selectedBoardIndex === i;
+                        const isPublished = (profile.publishedBoard ?? 0) === i;
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => changeScope(() => setSelectedBoardIndex(i))}
+                            aria-pressed={isSelected}
+                            className={`flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-bold transition-colors md:min-h-9 md:max-w-[200px] ${isSelected ? "bg-white/[0.12] text-white" : "text-white/60 hover:text-white active:bg-white/[0.06]"} ${FOCUS_RING}`}
+                          >
+                            <span className="truncate">{boardName(i)}</span>
+                            {isPublished && (
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" title={t("page.published")}>
+                                <span className="sr-only">{t("page.published")}</span>
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {isSelectedPublished ? (
+                      <span className="hidden text-[13px] font-semibold text-white/60 md:inline">{t("page.published")}</span>
                     ) : (
-                      <span className="ml-1 font-mono text-[10.5px] uppercase tracking-[0.16em] text-[var(--accent)]/70">● {t("page.live")}</span>
+                      <>
+                        <p className="text-pretty px-1 text-[13px] text-white/65 md:hidden">{t("boardOptions.isNotLive")}</p>
+                        <button
+                          type="button"
+                          onClick={() => publishBoard(selectedBoardIndex)}
+                          disabled={isPublishingBoard}
+                          className={`hidden min-h-11 rounded-xl border border-[var(--accent)]/40 px-4 text-[13px] font-bold text-[var(--accent)] transition-colors hover:bg-[var(--accent)]/10 disabled:opacity-50 md:block ${FOCUS_RING}`}
+                        >
+                          {isPublishingBoard ? t("page.publishing") : t("page.publishThisBoard")}
+                        </button>
+                      </>
                     )}
                   </div>
                 )}
 
-                <TwitterWarning blocks={profile.blocks} isSubSite={Boolean(selectedSubSiteId)} onAddTwitter={() => {
+                {/* Agregar y diseño a mano; el resto, en las opciones del board. */}
+                <div className="flex items-center gap-2 md:flex-wrap md:gap-2.5">
+                  {!isLinksLayout && (
+                    <Segmented
+                      label={t("shell.viewLabel")}
+                      value={viewMode}
+                      onChange={setViewMode}
+                      options={[
+                        { value: "desktop", label: <><LayoutIcon size={15} aria-hidden /> {t("shell.viewGrid")}</> },
+                        { value: "mobile", label: <><Smartphone size={15} aria-hidden /> {t("page.mobileOrderToggle")}</> },
+                      ]}
+                      className="!hidden md:!inline-flex"
+                    />
+                  )}
+                  <div className="hidden flex-1 md:block" />
+                  {/* Solo en lg: más chico no entra (la barra tiene el ícono) y desde xl la barra ya lo muestra con texto. */}
+                  <button
+                    type="button"
+                    onClick={() => setSubmitBuild({ blockId: null })}
+                    className={`hidden min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold text-white/80 transition-colors hover:border-white/20 hover:text-white lg:flex xl:hidden ${FOCUS_RING}`}
+                  >
+                    <Rocket size={15} aria-hidden /> {t("submitBuild.cta")}
+                  </button>
+                  <div className="min-w-0 flex-1 md:order-1 md:flex-none">
+                    <BlockSelector
+                      compact
+                      onAdd={addBlock}
+                      accentColor={profile.accentColor}
+                      currentBlockCount={visibleBlocks.length}
+                      subscriptionTier={isPro ? "pro" : profile.subscriptionTier}
+                      username={profile.username}
+                      twitterShareUnlocked={profile.twitterShareUnlocked}
+                      extraBlocksFromShare={profile.extraBlocksFromShare}
+                      onShareUnlocked={(extraBlocks) => setProfile(prev => prev ? { ...prev, twitterShareUnlocked: true, extraBlocksFromShare: extraBlocks } : null)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsDesignOpen(true)}
+                    className={`flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold text-white/80 transition-colors hover:border-white/20 hover:text-white active:bg-white/[0.08] ${FOCUS_RING}`}
+                  >
+                    <Palette size={15} aria-hidden /> <span className="max-[359px]:sr-only">{t("shell.design")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsBoardOptionsOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-label={t("boardOptions.title")}
+                    title={t("boardOptions.title")}
+                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.03] text-white/80 transition-colors hover:border-white/20 hover:text-white active:bg-white/[0.08] md:order-2 ${isPro ? "" : "md:hidden"} ${FOCUS_RING}`}
+                  >
+                    <MoreHorizontal size={18} aria-hidden />
+                  </button>
+                </div>
+
+                <TwitterWarning blocks={profile.blocks} onAddTwitter={() => {
                   const socialBlock = profile.blocks.find(b => b.type === 'social');
                   if (socialBlock) setEditingBlock(socialBlock); else addBlock('social');
                 }} />
 
-                {isLinksLayout && !selectedSubSiteId && (
+                {isLinksLayout && (
                   <ProfileStudio
                     embedded
                     profile={profile}
                     blocks={profile.blocks.filter((block) => (block.board_index ?? 0) === (profile.publishedBoard ?? 0))}
-                    isSubSite={false}
                     saveState={studioSave}
                     copied={copied}
                     onLayout={handleProfileLayout}
@@ -2003,73 +1792,73 @@ export default function DashboardPage() {
                     onOpenGrid={() => {}}
                     onOpenStats={() => goTab("stats")}
                     statsLocked={!profile.hasProAccess}
-                    onBackToMain={() => { void changeScope(() => selectSubSite(null)); }}
                     previewPath={profilePath}
                     previewKey={previewKey}
                   />
                 )}
 
-                {!(isLinksLayout && !selectedSubSiteId) && (
+                {!isLinksLayout && (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[13px] leading-relaxed text-white/50 md:text-[12.5px] md:text-white/35">{viewMode === "mobile" ? t("page.mobileHint") : t("page.boardHint")}</p>
-                      {viewMode === "mobile" ? (
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                      <p className="min-w-0 flex-1 basis-64 text-pretty text-[13px] leading-relaxed text-white/60">
+                        {viewMode === "mobile" ? t("page.mobileHint") : t("page.boardHint")}
+                        {viewMode === "mobile" && !hasOwnMobileOrder && <span className="hidden md:inline"> {t("page.mobileFollowsDesktop")}</span>}
+                      </p>
+                      {hasOwnMobileOrder && (
                         <button
                           type="button"
-                          onClick={() => setViewMode("desktop")}
-                          className="min-h-11 rounded-xl border border-white/15 px-3 text-[12px] font-bold text-white/70 transition-colors hover:border-white/30 hover:text-white md:min-h-10"
+                          onClick={resetMobileOrder}
+                          className={`hidden min-h-11 rounded-xl border border-white/15 px-3.5 text-[13px] font-bold text-white/70 transition-colors hover:border-white/30 hover:text-white md:block ${FOCUS_RING}`}
                         >
-                          {t("page.backToGrid")}
+                          {t("page.mobileReset")}
                         </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={undoLayout}
-                          disabled={layoutHistorySize === 0}
-                          className="min-h-10 rounded-xl border border-white/15 px-3 text-[12px] font-bold text-white/70 disabled:opacity-35"
-                        >
-                          {t("page.undoLayout")}
-                        </button>
+                      )}
+                      {viewMode === "desktop" && (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setViewMode("mobile")}
+                            className={`flex min-h-11 items-center gap-2 rounded-xl border border-white/15 px-3.5 text-[13px] font-bold text-white/70 transition-colors hover:border-white/30 hover:text-white active:bg-white/[0.06] md:hidden ${FOCUS_RING}`}
+                          >
+                            <Smartphone size={15} aria-hidden /> {t("page.mobileOrderToggle")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={undoLayout}
+                            disabled={layoutHistorySize === 0}
+                            className={`min-h-11 rounded-xl border border-white/15 px-3.5 text-[13px] font-bold text-white/70 transition-colors hover:border-white/30 hover:text-white active:bg-white/[0.06] disabled:pointer-events-none disabled:opacity-35 ${FOCUS_RING}`}
+                          >
+                            {t("page.undoLayout")}
+                          </button>
+                        </div>
                       )}
                     </div>
 
-                    {viewMode === "mobile" && (
-                      <div className="flex flex-col items-start gap-6 lg:flex-row lg:gap-8">
-                        <div className="w-full min-w-0 lg:flex-1">
-                          {!hasMobileOrder(boardBlocks) ? (
-                            <p className="mb-3 text-[12px] font-medium text-white/40">{t("page.mobileFollowsDesktop")}</p>
-                          ) : (
-                            <button type="button" onClick={resetMobileOrder} className="mb-3 min-h-10 rounded-xl border border-white/15 px-3 text-[12px] font-bold text-white/60 transition-colors hover:border-white/30 hover:text-white">
-                              {t("page.mobileReset")}
-                            </button>
-                          )}
-                          <MobileOrderList
-                            blocks={sortForMobile(mobileListBlocks)}
-                            typeLabels={BLOCK_TYPE_LABELS}
-                            onDragEnd={handleMobileDragEnd}
-                            sensors={sensors}
-                            onEdit={(block) => setEditingBlock(block)}
-                            onViewChange={isPro ? handleViewChange : undefined}
-                            onDeleteProject={(id) => setIsDeletingId(id)}
-                            onSubmitBuild={(id) => setSubmitBuild({ blockId: id })}
-                          />
-                          {desktopOnlyTypeBlocks.length > 0 && (
-                            <p className="mt-4 text-[12px] font-medium text-white/40">
-                              {t("page.desktopOnlyTypeNote", { types: desktopOnlyTypeBlocks.map(b => BLOCK_TYPE_LABELS[b.type] || b.type).join(", ") })}
-                            </p>
-                          )}
-                          {isPro && hiddenBlocks.length > 0 && (
-                            <p className="mt-4 text-[12px] font-medium text-white/40">{t("page.hiddenBlocksMobileNote", { count: hiddenBlocks.length })}</p>
-                          )}
-                        </div>
-                        <div className="hidden w-full justify-center md:flex lg:w-auto lg:shrink-0">
-                          <MobilePreviewFrame
-                            path={profilePath}
-                            reloadKey={lastSaved ? lastSaved.getTime() : 0}
-                            notPublished={!selectedSubSiteId && (profile.publishedBoard ?? 0) !== selectedBoardIndex}
-                          />
-                        </div>
+                    {/* La salida si el guardado falla: sin esto no se puede cambiar de board. */}
+                    {mobileDirty && autoSaveState === "error" && (
+                      <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-2">
+                        <p className="text-pretty text-[13px] text-red-100">{t("page.mobileUnsaved")}</p>
+                        <button type="button" onClick={discardMobileOrder} className={`min-h-11 rounded-xl px-3 text-[13px] font-bold text-white transition-colors hover:bg-white/[0.08] active:bg-white/[0.14] ${FOCUS_RING}`}>
+                          {t("page.mobileDiscard")}
+                        </button>
                       </div>
+                    )}
+
+                    {viewMode === "mobile" && (
+                      <MobileBoardEditor
+                        // Otro board es otro contenido: no arrastra el scroll ni los paneles abiertos.
+                        key={selectedBoardIndex}
+                        profile={profile}
+                        blocks={sortForMobile(visibleBlocks)}
+                        typeLabels={BLOCK_TYPE_LABELS}
+                        onDragEnd={handleMobileDragEnd}
+                        onStep={handleMobileStep}
+                        sensors={sensors}
+                        onEdit={(block) => setEditingBlock(block)}
+                        onViewChange={isPro ? handleViewChange : undefined}
+                        onDeleteProject={(id) => setIsDeletingId(id)}
+                        onSubmitBuild={(id) => setSubmitBuild({ blockId: id })}
+                      />
                     )}
 
                     {viewMode === "desktop" && (
@@ -2105,20 +1894,20 @@ export default function DashboardPage() {
                       </DndContext>
                     )}
 
-                    {viewMode === "desktop" && isPro && hiddenBlocks.length > 0 && (
+                    {isPro && hiddenBlocks.length > 0 && (
                       <section className="rounded-[22px] border border-dashed border-white/10 bg-white/[0.015] p-4">
-                        <h3 className="mb-3 flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-white/40">
-                          <EyeOff size={12} /> {t("page.hiddenBlocks")} · {hiddenBlocks.length}
+                        <h3 className="mb-3 flex items-center gap-2 text-[13px] font-bold text-white/70">
+                          <EyeOff size={14} aria-hidden /> {t("page.hiddenBlocks")} <span className="tabular-nums text-white/55">{hiddenBlocks.length}</span>
                         </h3>
                         <div className="flex flex-wrap gap-2">
                           {hiddenBlocks.map((block) => (
                             <div key={block.id} className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] py-1 pl-3 pr-1">
                               <span className="mr-1 text-[13px] font-semibold text-white/65">{BLOCK_TYPE_LABELS[block.type] || block.type}</span>
-                              <button type="button" onClick={() => restoreBlock(block.id)} className="flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-bold text-white/55 transition-colors hover:bg-white/[0.06] hover:text-[var(--accent)]">
+                              <button type="button" onClick={() => restoreBlock(block.id)} className={`flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white active:bg-white/[0.12] md:min-h-9 ${FOCUS_RING}`}>
                                 <Eye size={13} /> {t("page.show")}
                               </button>
                               {block.type === "project" && (
-                                <button type="button" onClick={() => setIsDeletingId(block.id)} aria-label={t("page.deleteProject")} className="grid h-9 w-9 place-items-center rounded-lg text-red-400/80 transition-colors hover:bg-red-500/10">
+                                <button type="button" onClick={() => setIsDeletingId(block.id)} aria-label={t("page.deleteProject")} className={`grid h-11 w-11 place-items-center rounded-lg text-red-400 transition-colors hover:bg-red-500/10 active:bg-red-500/20 md:h-9 md:w-9 ${FOCUS_RING}`}>
                                   <Trash2 size={13} />
                                 </button>
                               )}
@@ -2185,12 +1974,9 @@ export default function DashboardPage() {
               }
               referrals={<ReferralDashboard profile={profile} />}
               onUpgrade={() => setIsUpgradeModalOpen(true)}
-              onEditAccount={() => { void changeScope(() => selectSubSite(null)).then((ok) => { if (ok) setIsProfileModalOpen(true); }); }}
+              onEditAccount={() => setIsProfileModalOpen(true)}
               onLinktree={() => setIsLinktreeRefactorOpen(true)}
               onLogout={handleLogout}
-              onCreateSubsite={() => setIsCreateSubSiteOpen(true)}
-              onOpenSubsite={openSubsite}
-              onDeleteSubsite={handleDeleteSubSite}
               onMcp={() => setIsMcpOpen(true)}
               onNewsletter={toggleNewsletter}
               onFeedback={() => setIsFeedbackOpen(true)}
@@ -2201,6 +1987,24 @@ export default function DashboardPage() {
       </main>
 
       <MobileTabBar tab={tab} onTab={goTab} statsLocked={!canSeeInsights} accentColor={profile.accentColor} saveState={saveState} />
+
+      {isBoardOptionsOpen && (
+        <BoardOptionsSheet
+          accentColor={profile.accentColor}
+          board={isPro ? {
+            name: boardName(selectedBoardIndex),
+            defaultName: t("page.boardDefaultName", { n: selectedBoardIndex + 1 }),
+            published: isSelectedPublished,
+            publishing: isPublishingBoard,
+            onPublish: () => publishBoard(selectedBoardIndex),
+            onRename: (name) => renameBoard(selectedBoardIndex, name),
+          } : undefined}
+          view={isLinksLayout ? undefined : { mode: viewMode, onChange: setViewMode }}
+          onResetMobileOrder={hasOwnMobileOrder ? resetMobileOrder : undefined}
+          onSubmitBuild={() => setSubmitBuild({ blockId: null })}
+          onClose={() => setIsBoardOptionsOpen(false)}
+        />
+      )}
 
       {/* Diseño en pantallas chicas: cajón desde la derecha */}
       <AnimatePresence>
@@ -2293,20 +2097,11 @@ export default function DashboardPage() {
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
         accentColor={profile.accentColor}
-        selectedSubSiteId={selectedSubSiteId}
-        profileUsername={profile.username}
         data={tempProfileData}
         setData={setTempProfileData}
         onSave={handleSaveProfile}
       />
-      <ScoreInfoModal isOpen={isScoreInfoOpen} onClose={() => setIsScoreInfoOpen(false)} returnFocusRef={scoreOpenerRef} accentColor={profile.accentColor} profileId={profile.id} />
-      <CreateSubSiteModal
-        isOpen={isCreateSubSiteOpen}
-        onClose={() => setIsCreateSubSiteOpen(false)}
-        accentColor={profile.accentColor}
-        onAddSubSite={handleAddSubSite}
-        username={profile.username}
-      />
+      <ScoreInfoModal isOpen={isScoreInfoOpen} onClose={() => setIsScoreInfoOpen(false)} returnFocusRef={scoreOpenerRef} accentColor={profile.accentColor} profileId={profile.id} score={profile.builderScore} isOwner onDashboardLink={goTab} />
       <DeleteAccountModal
         isOpen={isDeleteAccountOpen}
         onClose={() => {
@@ -2346,7 +2141,7 @@ export default function DashboardPage() {
         onClose={() => setSubmitBuild(null)}
         blocks={profile.blocks}
         initialBlockId={submitBuild?.blockId}
-        atBlockLimit={!selectedSubSiteId && publishedVisibleBlocks.length >= (isPro ? MAX_PRO_BLOCKS : MAX_FREE_BLOCKS + (profile.extraBlocksFromShare || 0))}
+        atBlockLimit={publishedVisibleBlocks.length >= (isPro ? MAX_PRO_BLOCKS : MAX_FREE_BLOCKS + (profile.extraBlocksFromShare || 0))}
         onCreateProject={createProjectForLaunch}
         onEditProject={(project) => { setSubmitBuild(null); goTab("profile"); setEditingBlock(project); }}
         accentColor={profile.accentColor}

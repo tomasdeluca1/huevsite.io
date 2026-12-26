@@ -105,8 +105,8 @@ export function PricingTiers({
           ) : <div className="mb-6" />}
           <ul className="space-y-3 text-left mb-8 flex-1">
             {[
-              t("proFeature1"), t("proFeature2"), t("proFeature3"), t("proFeature4"),
-              t("proFeature5"), t("proFeature6"), t("proFeature7"), t("proFeature8"),
+              t("proFeature1"), t("proFeature2"), t("proFeature5"),
+              t("proFeature6"), t("proFeature7"), t("proFeature8"),
             ].map(item => (
               <li key={item} className="flex items-start gap-3 text-sm text-[var(--text-dim)]">
                 <Check size={14} className="text-[var(--accent)] shrink-0 mt-0.5" />

@@ -9,6 +9,7 @@ import { profileService } from "@/lib/profile-service";
 import { TasteBoardEditor } from "@/components/taste/TasteBoardEditor";
 import { blockToSuggestion, isMissingSchema } from "@/lib/taste-master";
 import { isReservedUsername } from "@/lib/reserved-usernames";
+import { safeInternalPath } from "@/lib/safe-url";
 
 export const dynamic = "force-dynamic";
 
@@ -44,12 +45,12 @@ export default async function TasteEditorPage({ params }: { params: { username: 
   if (error && isMissingSchema(error)) {
     return (
       <main className="mx-auto max-w-lg px-4 py-16 text-sm text-white/60">
-        El editor de Taste Master todavía no está activo.
+        El editor de sugerencias todavía no está activo.
       </main>
     );
   }
   if (author?.community_role !== "taste_master") {
-    redirect("/taste-master");
+    redirect(safeInternalPath(`/${encodeURIComponent(username)}`, "/explore"));
   }
 
   const profile = await profileService.getProfile(username);

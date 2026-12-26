@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useInView } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { BarChart3, Globe, Layout, LayoutGrid, Rocket, Zap } from "lucide-react";
+import { BarChart3, Globe, Layout, Rocket, Zap } from "lucide-react";
 
 const card = "rounded-[1.6rem] border border-white/8 bg-white/[0.025]";
 
@@ -71,7 +71,6 @@ export function ProShowcase({ pricing }: Props) {
   const tiles = [
     { icon: Globe, title: t("proFeatureDomainTitle"), desc: t("proFeatureDomainDesc"), chip: t("proChipDomain") },
     { icon: BarChart3, title: t("proFeatureInsightsTitle"), desc: t("proFeatureInsightsDesc"), chip: t("proChipInsights") },
-    { icon: LayoutGrid, title: t("proFeatureSubsitesTitle"), desc: t("proFeatureSubsitesDesc"), chip: t("proChipSubsites") },
     { icon: Layout, title: t("proFeatureGridTitle"), desc: t("proFeatureGridDesc"), chip: t("proChipGrid") },
     { icon: Rocket, title: t("proFeatureLaunchTitle"), desc: t("proFeatureLaunchDesc"), chip: t("proChipLaunch") },
   ];
@@ -108,7 +107,7 @@ export function ProShowcase({ pricing }: Props) {
           {tiles.map((f, i) => {
             const Icon = f.icon;
             return (
-              <div key={f.title} className={`${card} group flex flex-col gap-3 p-6 transition-colors hover:border-[rgba(200,255,0,0.3)] ${i === tiles.length - 1 ? "md:col-span-2 lg:col-span-1" : ""}`}>
+              <div key={f.title} className={`${card} group flex flex-col gap-3 p-6 transition-colors hover:border-[rgba(200,255,0,0.3)] ${i === tiles.length - 1 ? "lg:col-span-2" : ""}`}>
                 <div className="flex items-center justify-between gap-3">
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(200,255,0,0.1)] text-[var(--accent)]"><Icon size={16} /></span>
                   <span className="rounded-full bg-white/[0.05] px-2.5 py-1 font-mono text-[10.5px] text-white/60 transition-colors group-hover:text-[var(--accent)]">{f.chip}</span>

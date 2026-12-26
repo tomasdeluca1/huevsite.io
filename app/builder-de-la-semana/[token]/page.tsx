@@ -5,11 +5,11 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { InterviewForm } from "@/components/builder-interview/InterviewForm";
 import { ThankYouScreen } from "@/components/builder-interview/ThankYouScreen";
-import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import LocaleToggle from "@/components/LocaleToggle";
 import { Logo } from "@/components/brand/Logo";
 import { safeInternalPath } from "@/lib/safe-url";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 type PageState =
   | { type: "loading" }
@@ -84,7 +84,7 @@ export default function BuilderInterviewPage() {
       <main className="flex-1 flex items-center justify-center px-6 py-16">
         {state.type === "loading" && (
           <div className="text-center">
-            <Loader2 className="w-8 h-8 animate-spin text-[#C8FF00] mx-auto mb-4" />
+            <HuevSpinner size={32} tone="brand" className="mx-auto mb-4" />
             <p className="text-zinc-500 text-sm">{t("page.loading")}</p>
           </div>
         )}

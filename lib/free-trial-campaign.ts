@@ -8,9 +8,9 @@ export type FreeTrialTweetVariant =
   | "last_call";
 
 export const FREE_TRIAL_TWEETS: Record<FreeTrialTweetVariant, string> = {
-  launch: `Probá Huevsite Pro gratis por ${FREE_TRIAL_DAYS} días.\n\nDesbloqueás Insights, más bloques y más análisis de dominios y subsites.\n\nSi querés entender mejor qué pasa con tu perfil, este es el momento.\n\nClaim free trial en huevsite.io`,
+  launch: `Probá Huevsite Pro gratis por ${FREE_TRIAL_DAYS} días.\n\nDesbloqueás Insights, más bloques y más análisis de tu dominio.\n\nSi querés entender mejor qué pasa con tu perfil, este es el momento.\n\nClaim free trial en huevsite.io`,
   insights: `Lo más potente de Huevsite Pro no son solo más bloques.\n\nSon los Insights.\n\nVer qué está pasando con tu perfil y tomar mejores decisiones cambia todo.\n\nAhora podés probarlo gratis por ${FREE_TRIAL_DAYS} días en huevsite.io`,
-  benefits: `Activamos una prueba gratis de ${FREE_TRIAL_DAYS} días de Huevsite Pro.\n\nEmpezá por Insights.\nDespués seguí con más bloques y análisis más profundos de dominios y subsites.\n\nProbalo y decidí si querés quedarte en Pro.`,
+  benefits: `Activamos una prueba gratis de ${FREE_TRIAL_DAYS} días de Huevsite Pro.\n\nEmpezá por Insights.\nDespués seguí con más bloques y análisis más profundos de tu dominio.\n\nProbalo y decidí si querés quedarte en Pro.`,
   reminder: `Tu perfil puede verse bien.\nPero con Insights entendés mejor qué está funcionando.\n\nHuevsite Pro ahora se puede probar gratis por ${FREE_TRIAL_DAYS} días.\n\nClaim free trial en huevsite.io`,
   last_call: `Si ya venís usando Huevsite y querías ver el valor real de Pro, este es el momento.\n\nInsights, más bloques y más análisis.\n\n${FREE_TRIAL_DAYS} días gratis para probarlo en serio.\n\nhuevsite.io`,
 };
@@ -29,7 +29,7 @@ export const FREE_TRIAL_EMAIL_COPY: Record<FreeTrialEmailStage, { subject: strin
     preview: `${FREE_TRIAL_DAYS} días de Pro gratis para entender qué pasa con tu huevsite.`,
     eyebrow: "Solo para vos",
     title: "Tu perfil tiene más potencial del que estás viendo",
-    body: `Armaste tu huevsite, pero todavía no viste lo que pasa detrás. Con Pro podés abrir Insights y entender quién te visita, desde dónde y qué bloques funcionan mejor. También desbloqueás sub-sites, dominio custom y más bloques. Son ${FREE_TRIAL_DAYS} días gratis — sin tarjeta.`,
+    body: `Armaste tu huevsite, pero todavía no viste lo que pasa detrás. Con Pro podés abrir Insights y entender quién te visita, desde dónde y qué bloques funcionan mejor. También desbloqueás dominio custom y más bloques. Son ${FREE_TRIAL_DAYS} días gratis, sin tarjeta.`,
     cta: "Activar mi prueba gratis",
     ctaHref: "https://huevsite.io/dashboard",
   },
@@ -38,7 +38,7 @@ export const FREE_TRIAL_EMAIL_COPY: Record<FreeTrialEmailStage, { subject: strin
     preview: "Tu primer paso: abrí Insights y mirá quién te visita.",
     eyebrow: `${FREE_TRIAL_DAYS} días de Pro`,
     title: "Tu prueba Pro ya está activa",
-    body: `Tenés ${FREE_TRIAL_DAYS} días para explorar las herramientas de Pro. Empezá por Insights: ahí vas a ver las visitas a tu perfil, de dónde vienen y qué bloques reciben más clics. Después probá agregar más bloques, crear sub-sites o conectar tu dominio.`,
+    body: `Tenés ${FREE_TRIAL_DAYS} días para explorar las herramientas de Pro. Empezá por Insights: ahí vas a ver las visitas a tu perfil, de dónde vienen y qué bloques reciben más clics. Después probá agregar más bloques o conectar tu dominio.`,
     cta: "Abrir mis Insights",
     ctaHref: "https://huevsite.io/dashboard?tab=insights",
   },
@@ -53,10 +53,10 @@ export const FREE_TRIAL_EMAIL_COPY: Record<FreeTrialEmailStage, { subject: strin
   },
   expiring: {
     subject: "Te quedan 2 días de Pro",
-    preview: "Después de esto, Insights y sub-sites se bloquean.",
+    preview: "Después de esto, Insights se bloquea.",
     eyebrow: "Tu trial termina pronto",
     title: "En 2 días perdés acceso a Insights",
-    body: "Tu prueba gratis está por terminar. Cuando expire, los bloques que excedan el límite free se van a ocultar de tu perfil público, tus sub-sites dejan de ser visibles para otros y Insights se bloquea. Si Pro te sirvió, este es el momento de quedarte. Si no, no pasa nada — tu perfil sigue funcionando en el plan free.",
+    body: "Tu prueba gratis está por terminar. Cuando expire, los bloques que excedan el límite free se van a ocultar de tu perfil público e Insights se bloquea. Si Pro te sirvió, este es el momento de quedarte. Si no, no pasa nada: tu perfil sigue funcionando en el plan free.",
     cta: "Quedarme en Pro",
     ctaHref: "https://huevsite.io/dashboard",
   },
@@ -74,7 +74,7 @@ export const FREE_TRIAL_EMAIL_COPY: Record<FreeTrialEmailStage, { subject: strin
     preview: "Todo lo que construiste con Pro sigue ahí, esperándote.",
     eyebrow: "Volvé cuando quieras",
     title: "Tu data sigue acumulándose",
-    body: "Aunque tu trial terminó, tu perfil sigue recibiendo visitas y nosotros seguimos trackeando todo. La diferencia es que ahora no podés verlo. Cuando quieras, podés volver a Pro y recuperar acceso a Insights, sub-sites, dominio custom y todos tus bloques. Nada se borró.",
+    body: "Aunque tu trial terminó, tu perfil sigue recibiendo visitas y nosotros seguimos trackeando todo. La diferencia es que ahora no podés verlo. Cuando quieras, podés volver a Pro y recuperar acceso a Insights, dominio custom y todos tus bloques. Nada se borró.",
     cta: "Reactivar Pro",
     ctaHref: "https://huevsite.io/dashboard",
   },

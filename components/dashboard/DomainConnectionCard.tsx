@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, CheckCircle2, Copy, Globe, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, Copy, Globe, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface DomainGuide {
   normalized: string;
@@ -425,7 +426,7 @@ export function DomainConnectionCard({
           >
             {verifying ? (
               <span className="inline-flex items-center gap-2">
-                <Loader2 size={14} className="animate-spin" />
+                <HuevSpinner size={14} />
                 {t("domainCard.verifying")}
               </span>
             ) : (

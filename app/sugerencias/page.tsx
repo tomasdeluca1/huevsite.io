@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { HuevLoader } from "@/components/ui/HuevLoader";
 
 type Row = {
   id: string;
@@ -42,14 +43,14 @@ export default function SuggestionsPage() {
       <Link href="/dashboard" className="text-sm text-white/45 hover:text-white">← Dashboard</Link>
       <h1 className="mt-8 text-3xl font-extrabold tracking-tight">Sugerencias</h1>
       <p className="mt-2 text-sm text-white/50">Propuestas de estructura para tu board. Nada se aplica solo.</p>
-      {loading && <p className="mt-8 text-sm text-white/40">Cargando…</p>}
+      {loading && <HuevLoader label="Cargando sugerencias" />}
       {!loading && !schemaReady && <p className="mt-8 text-sm text-white/55">Todavía no están activas.</p>}
       {!loading && schemaReady && incoming.length === 0 && <p className="mt-8 text-sm text-white/45">No tenés sugerencias.</p>}
       <ul className="mt-6 space-y-3">
         {incoming.map((row) => (
           <li key={row.id}>
             <Link href={`/sugerencias/${row.id}`} className="block rounded-2xl border border-white/10 px-4 py-3 hover:border-white/20">
-              <span className="block text-sm font-bold">{row.author?.name || row.author?.username || "Taste Master"}</span>
+              <span className="block text-sm font-bold">{row.author?.name || row.author?.username || "Un builder"}</span>
               <span className="mt-1 block text-xs text-white/40">{row.status === "pending" ? "Pendiente" : row.status === "applied" ? "Aplicada" : "Descartada"}</span>
             </Link>
           </li>

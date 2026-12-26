@@ -53,8 +53,9 @@ export async function GET(request: NextRequest) {
 
       let launchesQuery = supabase
         .from("blocks")
-        .select("id, user_id, sub_site_id, data, created_at", { count: "exact" })
+        .select("id, user_id, data, created_at", { count: "exact" })
         .eq("type", "project")
+        .is("sub_site_id", null)
         .order("created_at", { ascending: false });
 
       if (audience === "following" && followingIds.length > 0) {
@@ -68,32 +69,20 @@ export async function GET(request: NextRequest) {
       }
 
       const userIds = Array.from(new Set((launchBlocks || []).map((block: any) => block.user_id).filter(Boolean)));
-      const subSiteIds = Array.from(new Set((launchBlocks || []).map((block: any) => block.sub_site_id).filter(Boolean)));
 
-      const [{ data: profiles }, { data: subSites }] = await Promise.all([
-        userIds.length > 0
-          ? supabase
-              .from("profiles")
-              .select("id, username, name, image, accent_color, subscription_tier, pro_since")
-              .in("id", userIds)
-          : Promise.resolve({ data: [] as any[] }),
-        subSiteIds.length > 0
-          ? supabase
-              .from("sub_sites")
-              .select("id, slug, title, avatar_url")
-              .in("id", subSiteIds)
-          : Promise.resolve({ data: [] as any[] }),
-      ]);
+      const { data: profiles } = userIds.length > 0
+        ? await supabase
+            .from("profiles")
+            .select("id, username, name, image, accent_color, subscription_tier, pro_since")
+            .in("id", userIds)
+        : { data: [] as any[] };
 
       const profilesById = new Map((profiles || []).map((profile: any) => [profile.id, profile]));
-      const subSitesById = new Map((subSites || []).map((site: any) => [site.id, site]));
 
       const normalizedLaunches = (launchBlocks || [])
         .map((launch: any) => {
           const profile = profilesById.get(launch.user_id);
           if (!profile) return null;
-
-          const subSite = launch.sub_site_id ? subSitesById.get(launch.sub_site_id) : null;
 
           return {
             id: launch.id,
@@ -105,12 +94,6 @@ export async function GET(request: NextRequest) {
             metrics: launch.data?.metrics || "",
             stack: launch.data?.stack || [],
             user: profile,
-            subSite: subSite
-              ? {
-                  ...subSite,
-                  avatarUrl: subSite.avatar_url || "",
-                }
-              : null,
           };
         })
         .filter(Boolean);

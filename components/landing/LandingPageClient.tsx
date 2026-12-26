@@ -18,7 +18,7 @@ import { PricingTiers } from "@/components/landing/PricingTiers";
 import { ProShowcase } from "@/components/landing/ProShowcase";
 import { TestimonialsWall } from "@/components/landing/TestimonialsWall";
 import { User } from "@supabase/supabase-js";
-import { Activity, Compass, PlusCircle, Layout, Check, BookOpen, Globe, BarChart3, Loader2, ArrowRight, Sparkles, Zap, LayoutGrid, Eye, ChevronDown, ChevronUp, X, Trophy, TrendingUp, HeartHandshake, Rocket, ArrowBigUp, CalendarDays, ThumbsUp } from "lucide-react";
+import { Activity, Compass, PlusCircle, Layout, Check, BookOpen, Globe, BarChart3, ArrowRight, Sparkles, Zap, LayoutGrid, Eye, ChevronDown, ChevronUp, X, Trophy, TrendingUp, HeartHandshake, Rocket, ArrowBigUp, CalendarDays, ThumbsUp } from "lucide-react";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
 import type { Faq } from "@/lib/faq-service";
 import type { NetworkPulse, WinnerHistoryItem } from "@/lib/showcase-service";
@@ -38,6 +38,7 @@ import { withOutboundUtm } from "@/lib/outbound-utm";
 import { STUDIO_URL } from "@/lib/creator";
 import { AEO_FAQ, mergeFaqs } from "@/lib/aeo-faq";
 import type { Locale } from "@/lib/locale";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface LandingPageClientProps {
   showcaseData: any;
@@ -406,7 +407,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
                     className="min-w-0 flex-1 bg-transparent py-3 pr-1 text-sm font-mono text-white outline-none placeholder:text-white/25"
                   />
                   <span className="flex w-5 shrink-0 items-center justify-center">
-                    {claimStatus === "checking" && <Loader2 size={14} className="animate-spin text-white/40" />}
+                    {claimStatus === "checking" && <HuevSpinner size={14} className="text-white/40" />}
                     {claimStatus === "available" && <Check size={14} className="text-[var(--accent)]" />}
                     {(claimStatus === "taken" || claimStatus === "invalid") && <X size={14} className="text-red-400" />}
                   </span>

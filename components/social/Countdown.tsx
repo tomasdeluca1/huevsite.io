@@ -40,7 +40,7 @@ export function Countdown() {
     return () => clearInterval(interval);
   }, []);
 
-  if (!timeLeft) return <div className="font-mono text-sm tracking-widest text-[var(--accent)] animate-pulse">00d 00h 00m</div>;
+  if (!timeLeft) return <div className="font-mono text-sm tracking-widest text-[var(--text-dim)] huev-skeleton">00d 00h 00m</div>;
 
   return (
     <div className="font-mono text-sm tracking-widest text-[var(--accent)]">

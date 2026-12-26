@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquare, Send, X, Loader2, CheckCircle2 } from "lucide-react";
+import { MessageSquare, Send, X, CheckCircle2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { FileUpload } from "./FileUpload";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 export function FeedbackModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const t = useTranslations("dashboard");
@@ -153,7 +154,7 @@ export function FeedbackModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                   className="w-full py-5 rounded-2xl bg-white text-black font-black uppercase tracking-widest text-[10px] flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:grayscale group"
                 >
                   {loading ? (
-                    <Loader2 size={18} className="animate-spin" />
+                    <HuevSpinner size={18} />
                   ) : (
                     <>
                       <span>{t("feedback.submit")}</span>

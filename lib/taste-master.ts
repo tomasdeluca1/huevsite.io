@@ -46,7 +46,7 @@ export type SuggestionBlock = {
 };
 
 export function parsePitch(value: unknown): { ok: true; pitch: string } | { ok: false; error: string } {
-  if (typeof value !== "string") return { ok: false, error: "Contanos en un párrafo por qué querés ser Taste Master." };
+  if (typeof value !== "string") return { ok: false, error: "Contanos en un párrafo por qué querés sugerir estructuras." };
   const pitch = value.trim();
   if (pitch.length < PITCH_MIN) return { ok: false, error: `La postulación necesita al menos ${PITCH_MIN} caracteres.` };
   if (pitch.length > PITCH_MAX) return { ok: false, error: `La postulación puede tener hasta ${PITCH_MAX} caracteres.` };

@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, Loader2, Sparkles, ChevronRight } from "lucide-react";
+import { CheckCircle2, Sparkles, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 // ~30s de polling antes de mostrar el estado "delayed" (el webhook a veces tarda
 // o falla — sin esto la pantalla queda en spinner infinito).
@@ -96,10 +97,7 @@ export default function SuccessContent() {
                         exit={{ opacity: 0, scale: 0.95 }}
                         className="space-y-6"
                     >
-                        <div className="relative inline-block">
-                            <div className="absolute inset-0 bg-yellow-500/20 blur-3xl rounded-full" />
-                            <Loader2 className="w-16 h-16 text-yellow-500 animate-spin relative" />
-                        </div>
+                        <HuevSpinner size={64} tone="brand" className="mx-auto" />
                         <div className="space-y-2">
                             <h1 className="text-3xl font-bold tracking-tight">{t("processingTitle")}</h1>
                             <p className="text-zinc-400">
@@ -115,10 +113,7 @@ export default function SuccessContent() {
                         exit={{ opacity: 0, scale: 0.95 }}
                         className="space-y-6"
                     >
-                        <div className="relative inline-block">
-                            <div className="absolute inset-0 bg-yellow-500/10 blur-3xl rounded-full" />
-                            <Loader2 className="w-12 h-12 text-zinc-500 animate-spin relative" />
-                        </div>
+                        <HuevSpinner size={48} tone="brand" className="mx-auto" />
                         <div className="space-y-3">
                             <h1 className="text-3xl font-bold tracking-tight">{t("delayedTitle")}</h1>
                             <p className="text-zinc-400">

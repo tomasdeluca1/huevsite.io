@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
-  Loader2,
   Share2,
   Trophy,
   Archive,
@@ -11,6 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 type Action = {
   type: "general" | "non-pro" | "weekly" | "twitter-only";
@@ -129,7 +129,7 @@ export default function TwitterAdminPage() {
             className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold transition-all flex items-center gap-2 border border-white/5"
           >
             {postingLeaderboard ? (
-              <Loader2 size={12} className="animate-spin" />
+              <HuevSpinner size={12} />
             ) : (
               <Share2 size={12} />
             )}
@@ -163,7 +163,7 @@ export default function TwitterAdminPage() {
             className="px-4 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-xs font-bold transition-all flex items-center gap-2 border border-blue-500/20 text-blue-400"
           >
             {postingNonProLeaderboard ? (
-              <Loader2 size={12} className="animate-spin" />
+              <HuevSpinner size={12} />
             ) : (
               <Share2 size={12} />
             )}
@@ -197,7 +197,7 @@ export default function TwitterAdminPage() {
             className="px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-bold transition-all flex items-center gap-2 border border-cyan-500/20 text-cyan-400"
           >
             {postingLeaderboard ? (
-              <Loader2 size={12} className="animate-spin" />
+              <HuevSpinner size={12} />
             ) : (
               <Share2 size={12} />
             )}
@@ -233,7 +233,7 @@ export default function TwitterAdminPage() {
             className="px-4 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-xs font-bold transition-all flex items-center gap-2 border border-purple-500/20 text-purple-400"
           >
             {postingWeeklyReport ? (
-              <Loader2 size={12} className="animate-spin" />
+              <HuevSpinner size={12} />
             ) : (
               <Share2 size={12} />
             )}
@@ -293,7 +293,7 @@ export default function TwitterAdminPage() {
                 className="flex-[2] py-3 font-bold text-xs uppercase tracking-widest rounded-xl bg-[var(--accent)] text-black hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
               >
                 {isConfirming ? (
-                  <Loader2 size={14} className="animate-spin" />
+                  <HuevSpinner size={14} />
                 ) : (
                   <Share2 size={14} />
                 )}

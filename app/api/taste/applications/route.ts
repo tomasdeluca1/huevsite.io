@@ -73,7 +73,7 @@ export async function POST(request: Request) {
   }
   if (profileError || !profile) return NextResponse.json({ error: "No pudimos leer tu perfil." }, { status: 500 });
   if (profile.community_role === "taste_master") {
-    return NextResponse.json({ error: "Ya sos Taste Master." }, { status: 409 });
+    return NextResponse.json({ error: "Tu cuenta ya puede enviar sugerencias." }, { status: 409 });
   }
 
   const { data: pending } = await admin

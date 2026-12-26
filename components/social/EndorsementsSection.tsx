@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Loader2, Plus, MoreHorizontal, EyeOff, Eye, Trash2, Edit2 } from "lucide-react";
+import { X, Plus, MoreHorizontal, EyeOff, Eye, Trash2, Edit2 } from "lucide-react";
 import { createPortal } from "react-dom";
+import { HuevSkeleton, HuevSpinner } from "@/components/ui/HuevLoader";
 
 const PRESET_SKILLS = [
   "React", "TypeScript", "Next.js", "Node.js", "Python",
@@ -126,7 +127,7 @@ export function EndorsementsSection({ profileId, profileAccentColor, currentUser
       {loading ? (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-24 rounded-2xl bg-[var(--surface)] border border-[var(--border)] animate-pulse" />
+            <HuevSkeleton key={i} soft className="h-24 rounded-2xl border border-[var(--border)]" />
           ))}
         </div>
       ) : endorsements.length === 0 ? (
@@ -420,7 +421,7 @@ function EndorseModal({
               className="flex-1 py-3 rounded-2xl font-bold text-sm text-black flex items-center justify-center gap-2 transition-all"
               style={{ backgroundColor: skill.trim() ? accentColor : "var(--surface2)", opacity: loading ? 0.7 : 1 }}
             >
-              {loading ? <Loader2 size={16} className="animate-spin" /> : (editingEndorsement ? t('endorsements.saveChanges') : t('endorsements.submitComment'))}
+              {loading ? <HuevSpinner size={16} /> : (editingEndorsement ? t('endorsements.saveChanges') : t('endorsements.submitComment'))}
             </button>
           </div>
         </motion.div>

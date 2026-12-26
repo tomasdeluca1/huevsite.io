@@ -74,9 +74,9 @@ export function DashboardHome({ profile, pulse, visibleBlockCount, onEdit, onAdd
   return (
     <div className="mx-auto max-w-5xl space-y-6 md:space-y-8">
       <header>
-        <p className="mb-2 text-sm text-white/45">{t("tabHome")}</p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-white md:text-4xl">{t("homeWelcome", { name: profile.displayName || profile.username })}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-white/50">{t("homeIntro")}</p>
+        <p className="mb-2 text-sm text-white/60">{t("tabHome")}</p>
+        <h1 className="text-balance break-words text-3xl font-extrabold tracking-tight text-white md:text-4xl">{t("homeWelcome", { name: profile.displayName || profile.username })}</h1>
+        <p className="mt-2 text-pretty text-sm leading-relaxed text-white/60">{t("homeIntro")}</p>
       </header>
 
       <PendingSuggestionBanner />
@@ -90,24 +90,24 @@ export function DashboardHome({ profile, pulse, visibleBlockCount, onEdit, onAdd
               )}
               <div className="min-w-0">
                 <h2 className="text-lg font-bold text-white">{t("homeYourProfile")}</h2>
-                <p className="truncate font-mono text-xs text-white/45">huevsite.io/{profile.username}</p>
+                <p className="truncate font-mono text-xs text-white/60">huevsite.io/{profile.username}</p>
               </div>
             </div>
-            <button type="button" onClick={onEdit} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold sm:w-auto" style={{ background: profile.accentColor, color: ink }}>
+            <button type="button" onClick={onEdit} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold transition-[filter] hover:brightness-110 active:brightness-90 sm:w-auto" style={{ background: profile.accentColor, color: ink }}>
               <Pencil size={16} />{t("homeEditProfile")}<ArrowRight size={16} />
             </button>
             <div className="mt-6 grid grid-cols-3 border-t border-white/[0.08] pt-5">
               <button type="button" onClick={onOpenStats} className="min-w-0 text-left">
                 <span className="block text-2xl font-extrabold tabular-nums text-white">{pulse ? pulse.viewsWeek : "-"}</span>
-                <span className="text-xs text-white/45">{t("homeViewsWeek")}</span>
+                <span className="text-xs text-white/60">{t("homeViewsWeek")}</span>
               </button>
               <button type="button" onClick={onScoreInfo} className="min-w-0 border-l border-white/[0.08] pl-3 text-left">
                 <span className="block text-2xl font-extrabold tabular-nums text-[var(--accent)]">{profile.builderScore || 0}</span>
-                <span className="text-xs text-white/45">{t("homeScore")}</span>
+                <span className="text-xs text-white/60">{t("homeScore")}</span>
               </button>
               <div className="min-w-0 border-l border-white/[0.08] pl-3 text-left">
                 <span className="block text-2xl font-extrabold tabular-nums text-white">{complete ? Math.round(complete.ratio * 100) + "%" : "-"}</span>
-                <span className="text-xs text-white/45">{t("homeCompletion")}</span>
+                <span className="text-xs text-white/60">{t("homeCompletion")}</span>
               </div>
             </div>
           </section>
@@ -123,15 +123,15 @@ export function DashboardHome({ profile, pulse, visibleBlockCount, onEdit, onAdd
           </section>
 
           <section className="rounded-2xl border border-white/[0.08] p-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-white/40">{t("homeNext")}</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-white/60">{t("homeNext")}</p>
             <h2 className="mt-2 font-bold text-white">{top ? top.label : t("homeNextDone")}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-white/50">{top ? top.hint : t("homeNextDoneBody")}</p>
+            <p className="mt-1 text-pretty text-sm leading-relaxed text-white/60">{top ? top.hint : t("homeNextDoneBody")}</p>
             <button type="button" onClick={(event) => run(event.currentTarget)} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--accent)]">{ctaLabel(top?.action, t)}<ArrowRight size={14} /></button>
           </section>
 
           <nav aria-label={t("homeCommunity")} className="flex flex-wrap gap-x-5 gap-y-1">
             {[{ href: "/feed", label: "navBuildersHunt", Icon: Rocket }, { href: "/explore", label: "navExplore", Icon: Compass }, { href: "/leaderboard", label: "navRanking", Icon: Trophy }].map(({ href, label, Icon }) => (
-              <Link key={href} href={href} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-white/45 hover:text-white"><Icon size={14} />{td(label)}</Link>
+              <Link key={href} href={href} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-white/60 hover:text-white"><Icon size={14} />{td(label)}</Link>
             ))}
           </nav>
         </div>

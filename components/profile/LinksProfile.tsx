@@ -11,12 +11,6 @@ import { trackClick } from "@/components/analytics/AnalyticsTracker";
 import { ShareMenu } from "@/components/share/ShareMenu";
 import { cleanShareUrl, profileShareUrl } from "@/lib/share-utils";
 
-interface SubSiteLink {
-  id: string;
-  slug: string;
-  title: string;
-}
-
 interface Props {
   blocks: LayoutBlock[];
   globalStyle?: unknown;
@@ -28,8 +22,6 @@ interface Props {
   borderRadius?: string;
   userId?: string;
   preview?: boolean;
-  showEcosystem?: boolean;
-  subSites?: SubSiteLink[];
 }
 
 function SocialGlyph({ platform }: { platform: string }) {
@@ -150,8 +142,6 @@ export function LinksProfile({
   borderRadius = "1.5rem",
   userId,
   preview = false,
-  showEcosystem = false,
-  subSites = [],
 }: Props) {
   const t = useTranslations("profileLinks");
   const { buttons, socials } = buildLinksLayout(blocks, globalStyle);
@@ -159,7 +149,7 @@ export function LinksProfile({
   const heroFocus = (blocks.find((b) => b.type === "hero" && b.visible !== false) as { avatarFocus?: unknown } | undefined)?.avatarFocus;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const tShare = useTranslations("shared.share");
-  // En un dominio propio o un sub-site, el link a compartir es el que está abierto.
+  // En un dominio propio, el link a compartir es el que está abierto.
   const [shareUrl, setShareUrl] = useState(() => profileShareUrl(username));
   useEffect(() => {
     if (!preview) setShareUrl(cleanShareUrl(window.location.href));
@@ -347,23 +337,6 @@ export function LinksProfile({
       <div className="mt-6 flex flex-col gap-3">
         {buttons.map(renderButton)}
       </div>
-
-      {showEcosystem && subSites.length > 0 && (
-        <div className="mt-8">
-          <p className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-white/35">{t("also")}</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            {subSites.map((site) => (
-              <a
-                key={site.id}
-                href={preview ? undefined : `/${username}/${site.slug}`}
-                className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-3 text-sm font-bold text-white/80"
-              >
-                {site.title}
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
     </section>
   );
 }

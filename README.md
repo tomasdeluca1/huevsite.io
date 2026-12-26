@@ -77,7 +77,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ## Architecture
 
 A deeper architecture guide lives in [`CLAUDE.md`](./CLAUDE.md): request flow for public
-profiles, the builder/editor, sub-sites, the block save flow, scoring, and OG images.
+profiles, the builder/editor, the block save flow, scoring, and OG images.
 
 > **Note on the builder score:** the `recompute_builder_score` SQL function in
 > `supabase/migrations/` is a working reference formula. The production instance tunes

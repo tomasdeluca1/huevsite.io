@@ -9,11 +9,10 @@ import { useState, useEffect, useRef } from "react";
 
 interface Props {
   blocks: BlockData[];
-  isSubSite?: boolean;
   onAddTwitter?: () => void;
 }
 
-export function TwitterWarning({ blocks, isSubSite = false, onAddTwitter }: Props) {
+export function TwitterWarning({ blocks, onAddTwitter }: Props) {
   const t = useTranslations("dashboard");
   const [isVisible, setIsVisible] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
@@ -35,7 +34,7 @@ export function TwitterWarning({ blocks, isSubSite = false, onAddTwitter }: Prop
     (b as any).links?.some((l: any) => l.platform === 'twitter' && (l.url || l.handle))
   );
 
-  if (isSubSite || hasTwitter || isDismissed) return null;
+  if (hasTwitter || isDismissed) return null;
 
   return (
     <div className="relative md:absolute md:top-2 md:right-0 z-[1000]">

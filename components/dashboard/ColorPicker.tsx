@@ -23,16 +23,15 @@ export function ColorPicker({ value, onChange, subscriptionTier = "free" }: Prop
 
   return (
     <div className="space-y-4">
-      <div className="section-label !text-[9px] px-1">// {t("colorPicker.label")}</div>
-
-      {/* Horizontal Scrollable Presets */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 px-1 snap-x">
+      <div className="flex flex-wrap gap-2 px-1">
         {PRESET_COLORS.map((color) => (
           <button
             key={color}
             onClick={() => handlePreset(color)}
             title={color}
-            className="group relative h-11 w-11 shrink-0 rounded-xl border border-white/5 shadow-lg overflow-hidden snap-center transition-all hover:scale-110 active:scale-95 md:h-8 md:w-8 md:rounded-lg"
+            aria-label={color}
+            aria-pressed={displayed.toLowerCase() === color.toLowerCase()}
+            className="group relative h-11 w-11 shrink-0 rounded-xl border border-white/5 shadow-lg overflow-hidden transition-all hover:scale-110 active:scale-95 md:h-8 md:w-8 md:rounded-lg"
             style={{ backgroundColor: color }}
           >
             {displayed.toLowerCase() === color.toLowerCase() && (
@@ -51,7 +50,7 @@ export function ColorPicker({ value, onChange, subscriptionTier = "free" }: Prop
         ))}
 
         {/* Custom Color Selector (PRO ONLY) */}
-        <div className="relative w-8 h-8 shrink-0 snap-center">
+        <div className="relative h-11 w-11 shrink-0 md:h-8 md:w-8">
           <div
             className={`w-full h-full rounded-lg border border-white/5 flex items-center justify-center transition-all bg-[var(--surface2)] group/picker active:scale-95 ${subscriptionTier === 'pro' ? 'cursor-pointer hover:bg-[var(--surface)] hover:border-[var(--border-bright)]' : 'cursor-help opacity-60'
               }`}
@@ -66,13 +65,16 @@ export function ColorPicker({ value, onChange, subscriptionTier = "free" }: Prop
               <input
                 type="color"
                 value={value}
+                aria-label={t("colorPicker.customColor")}
                 onChange={(e) => onChange(e.target.value, true)}
                 className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
               />
             )}
             {subscriptionTier !== 'pro' && (
-              <div
-                className="absolute inset-0"
+              <button
+                type="button"
+                aria-label={t("colorPicker.customColorPro")}
+                className="absolute inset-0 rounded-lg"
                 onClick={() => alert(t("colorPicker.upgradeAlert"))}
               />
             )}
@@ -80,7 +82,7 @@ export function ColorPicker({ value, onChange, subscriptionTier = "free" }: Prop
         </div>
       </div>
 
-      <p className="text-[9px] text-[var(--text-muted)] font-mono px-1 opacity-60">
+      <p className="text-pretty px-1 text-[13px] text-white/60">
         {t("colorPicker.hint")}
       </p>
     </div>

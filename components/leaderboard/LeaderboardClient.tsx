@@ -4,8 +4,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Trophy, Crown, Loader2, ArrowRight } from "lucide-react";
-import { TasteMasterBadge } from "@/components/taste/TasteMasterBadge";
+import { Trophy, Crown, ArrowRight } from "lucide-react";
+import { HuevLoader, HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface LbProfile {
   id: string;
@@ -22,7 +22,6 @@ interface LbProfile {
   github_commits_year?: number;
   github_commits_month?: number;
   is_winner?: boolean;
-  community_role?: string | null;
 }
 
 const TABS = [
@@ -150,9 +149,7 @@ export function LeaderboardClient({ currentUserId }: { currentUserId?: string | 
       )}
 
       {isLoading ? (
-        <div className="py-20 flex justify-center text-[var(--text-muted)]">
-          <Loader2 size={32} className="animate-spin" />
-        </div>
+        <HuevLoader label={t("loading")} />
       ) : profiles.length === 0 ? (
         <div className="text-center py-20 text-[var(--text-dim)] font-mono text-sm border-y border-dashed border-[var(--border-bright)]">
           {t("empty")}
@@ -210,7 +207,7 @@ export function LeaderboardClient({ currentUserId }: { currentUserId?: string | 
                 className="btn btn-outline border-dashed text-sm font-mono hover:text-white disabled:opacity-50"
               >
                 {isFetchingMore ? (
-                  <span className="flex items-center gap-2"><Loader2 size={16} className="animate-spin" /> {t("loading")}</span>
+                  <span className="flex items-center gap-2"><HuevSpinner size={16} /> {t("loading")}</span>
                 ) : (
                   t("loadMore")
                 )}
@@ -277,7 +274,6 @@ function PodiumCard({
         <h3 className="text-base font-black tracking-tight text-white group-hover:text-[var(--accent)] transition-colors truncate max-w-full">
           {profile.name || profile.username}
         </h3>
-        {profile.community_role === "taste_master" && <TasteMasterBadge size="sm" className="mt-2" />}
 
         <div className="mt-4 flex items-baseline gap-1.5">
           <span className="text-3xl font-[950] tracking-tighter" style={{ color: accent }}>{value}</span>
@@ -327,7 +323,6 @@ function LeaderboardRow({
             {profile.name || profile.username}
           </h3>
           {profile.is_winner && <Trophy size={13} className="text-[var(--accent)] shrink-0" />}
-          {profile.community_role === "taste_master" && <TasteMasterBadge size="sm" />}
           {profile.pro_since && !profile.is_winner && (
             <span className="text-[8px] font-black tracking-widest text-amber-400/70 shrink-0">PRO</span>
           )}

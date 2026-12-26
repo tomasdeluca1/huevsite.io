@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, ChevronUp, Loader2, Rocket, Trophy, X } from "lucide-react";
+import { ArrowUpRight, ChevronUp, Rocket, Trophy, X } from "lucide-react";
 import type { LaunchFeedItem } from "@/lib/launch-service";
 import { weekLabel } from "@/lib/launch-week";
 import { safeHref } from "@/lib/safe-url";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface BuildWinnerData {
   week: string;
@@ -125,7 +126,7 @@ export function BuildOfTheWeekManager() {
 
       {loading && !data ? (
         <div className="flex justify-center py-12">
-          <Loader2 size={24} className="animate-spin text-[var(--accent)]" />
+          <HuevSpinner tone="brand" />
         </div>
       ) : data && data.launches.length === 0 ? (
         <p className="font-mono text-sm text-[var(--text-dim)]">No hubo lanzamientos en {data.week}.</p>
@@ -165,7 +166,7 @@ export function BuildOfTheWeekManager() {
                   }`}
                 >
                   {saving === launch.id ? (
-                    <Loader2 size={14} className="animate-spin" />
+                    <HuevSpinner size={14} />
                   ) : isWinner ? (
                     <><X size={14} /> Quitar</>
                   ) : (

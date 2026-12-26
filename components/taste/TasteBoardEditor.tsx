@@ -219,7 +219,7 @@ export function TasteBoardEditor({ username, displayName, accentColor, initial }
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 text-white lg:px-8">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-sm text-white/45">Taste Master</p>
+          <p className="text-sm text-white/45">Sugerencia</p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight">Estructura para @{username}</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/50">
             Reordená, redimensioná y ocultá bloques sobre la grilla de 4 columnas. El contenido queda bloqueado: {displayName} decide si aplica esta estructura.

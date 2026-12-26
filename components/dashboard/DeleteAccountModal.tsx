@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Loader2, Trash2, X } from "lucide-react";
+import { AlertTriangle, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface DeleteAccountModalProps {
   isOpen: boolean;
@@ -126,7 +127,7 @@ export function DeleteAccountModal({
                   disabled={!isMatch || isDeleting}
                   className="flex flex-[1.2] items-center justify-center gap-2 rounded-2xl bg-red-500 py-4 text-sm font-black text-white transition-all hover:bg-red-400 disabled:cursor-not-allowed disabled:bg-red-500/30 disabled:text-white/40"
                 >
-                  {isDeleting ? <Loader2 size={18} className="animate-spin" /> : <Trash2 size={18} />}
+                  {isDeleting ? <HuevSpinner size={18} /> : <Trash2 size={18} />}
                   {isDeleting ? t("deleteAccount.deleting") : t("deleteAccount.deleteForever")}
                 </button>
               </div>

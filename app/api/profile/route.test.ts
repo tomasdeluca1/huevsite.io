@@ -33,7 +33,6 @@ function getProfile(
         assert.equal(url.searchParams.get("id"), `eq.${user.id}`);
         return profileResponse(new Headers(init?.headers).get("Accept"));
       case "/rest/v1/blocks":
-      case "/rest/v1/sub_sites":
       case "/rest/v1/showcase_winners":
         return Response.json([]);
       default:

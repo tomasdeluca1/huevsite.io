@@ -1,11 +1,12 @@
 "use client";
 
-import { X, Loader2, Search } from "lucide-react";
+import { X, Search } from "lucide-react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface FollowUser {
   id: string;
@@ -117,7 +118,7 @@ export function FollowListModal({ isOpen, onClose, userId, type, accentColor }: 
           <div className="p-2 overflow-y-auto custom-scrollbar flex-1">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-12 gap-4 text-[var(--text-muted)]">
-                <Loader2 size={24} className="animate-spin" />
+                <HuevSpinner tone="brand" />
                 <span className="text-sm font-mono uppercase tracking-widest">{t('followList.loading')}</span>
               </div>
             ) : users.length === 0 ? (

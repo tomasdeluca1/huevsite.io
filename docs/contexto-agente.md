@@ -93,8 +93,8 @@ huevsite.io is a link-in-bio builder for builders/founders. Users build a public
 **Builder/Editor** (`/dashboard`):
 `app/dashboard/page.tsx` (single large client component ~1100 lines) holds all state. `DashboardSidebar` handles design controls and block management. `BlockEditorModal` handles per-block editing. Changes persist via `PATCH /api/profile` and `PUT/PATCH /api/blocks/[id]`.
 
-**Sub-sites** (`/[username]/[slug]`):
-Same architecture as profile pages but fetches via `profileService.getSubSiteProfile()`. Each sub-site has its own set of blocks scoped by `sub_site_id`.
+**Sub-sites** (`/[username]/[slug]`), retired:
+The feature is gone from the UI. The route only redirects to the profile (`lib/legacy-sub-site.ts`). `sub_sites` and the blocks with a `sub_site_id` stay in the database; reads of the main profile filter `sub_site_id IS NULL`. `lib/retired-blocks.ts` lists block types that are no longer rendered.
 
 ### Key Patterns
 

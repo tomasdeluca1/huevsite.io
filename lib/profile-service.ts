@@ -5,6 +5,7 @@ import { getProfileBadges } from './profile-badges';
 import { getFreeTrialState, hasProAccess } from './pro-access';
 import { getCurrentWeek, getWeekString } from './showcase-service';
 import { createServiceRoleClient } from './supabase/service-role';
+import { isRetiredBlockType } from './retired-blocks';
 import { sanitizeBlockData } from './safe-url';
 import { canonicalGithubUsername, readSocialLinks } from './social-url';
 
@@ -25,9 +26,9 @@ function getServerClient() {
   return createServiceRoleClient();
 }
 
-// Las dos lecturas públicas van envueltas en React cache().
+// La lectura pública va envuelta en React cache().
 //
-// Tanto /[username] como /[username]/[slug] llaman al service DOS veces por
+// /[username] llama al service DOS veces por
 // request: una desde generateMetadata y otra desde el componente de página.
 // Como el cliente de service-role fuerza `cache: "no-store"` (necesario: sin
 // eso Next se quedaba con el badge del ganador BDLS pegado entre requests),
@@ -37,7 +38,7 @@ function getServerClient() {
 // cache() memoriza por request, no entre requests: elimina la query duplicada
 // sin reintroducir el bug de datos viejos que motivó el no-store.
 
-// Columnas nuevas de la vista mobile (blocks) y del ecosistema (profiles).
+// Columnas nuevas de la vista mobile (blocks).
 // Siempre se piden con intento optimista + reintento legacy: si la migración
 // 20261028000000 todavía no se aplicó, el SELECT falla y, sin fallback,
 // getProfile devolvería null y TODOS los perfiles darían 404.
@@ -51,16 +52,16 @@ export const profileService = {
     const PROFILE_COLS = 'id, username, name, tagline, image, github_handle, accent_color, border_radius, subscription_tier, pro_since, extra_blocks_from_share, twitter_share_unlocked, builder_score, ai_credits, custom_domain, referral_code, referred_by, pro_referrals_count, referral_reward_expires_at, is_onboarding_test_user, is_profile_verified, has_good_reputation, is_top_matchmaker, free_trial_claimed_at, free_trial_started_at, free_trial_ends_at, free_trial_last_insights_viewed_at, newsletter_subscribed, updated_at';
 
     // Intentamos traer las columnas más nuevas (published_board para board
-    // presets, show_ecosystem para el interruptor de ecosistema). Si alguna no
+    // presets, profile_layout y link_box_style para el modo Links). Si alguna no
     // está migrada aún, el select falla y bajamos de a un escalón: primero solo
     // published_board (para no perder el filtro de board si lo único pendiente
-    // es show_ecosystem), y por último el legacy sin ninguna. Así el deploy
+    // es el modo Links), y por último el legacy sin ninguna. Así el deploy
     // nunca rompe las páginas públicas antes de aplicar la migración.
     let profile: any = null;
     let profileError: any = null;
     ({ data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select(PROFILE_COLS + ', published_board, show_ecosystem, profile_layout, link_box_style')
+      .select(PROFILE_COLS + ', published_board, profile_layout, link_box_style')
       .eq('username', username)
       .single());
     if (profileError) {
@@ -106,7 +107,6 @@ export const profileService = {
       { data: blocks, error: blocksError },
       { data: userWinnerData },
       { data: latestWinnerData },
-      { data: subSites, error: subSitesError }
     ] = await Promise.all([
       fetchMainBlocks(),
       supabase
@@ -133,37 +133,7 @@ export const profileService = {
         .order('week', { ascending: false })
         .limit(1)
         .maybeSingle(),
-      supabase
-        .from('sub_sites')
-        .select('id, title, description, slug, avatar_url, source_url, created_at')
-        .eq('user_id', profile.id)
-        .order('created_at', { ascending: false })
     ]);
-
-    let subSitesWithAvatar = (subSites || []).map(s => ({
-      ...s,
-      avatarUrl: s.avatar_url || null,
-      sourceUrl: s.source_url || null
-    }));
-
-    if (subSitesWithAvatar.length > 0) {
-      const subSiteIds = subSitesWithAvatar.map(s => s.id);
-      const { data: subSiteBlocks } = await supabase
-        .from('blocks')
-        .select('sub_site_id, data')
-        .in('sub_site_id', subSiteIds)
-        .eq('type', 'hero');
-        
-      if (subSiteBlocks) {
-        subSitesWithAvatar = subSitesWithAvatar.map(s => {
-          const hero = subSiteBlocks.find(b => b.sub_site_id === s.id);
-          return {
-            ...s,
-            avatarUrl: s.avatarUrl || hero?.data?.avatarUrl || null
-          };
-        });
-      }
-    }
 
     const transformed = profileService._transformProfile(profile, blocks || []);
     transformed.blocks = transformed.blocks.map((block: any) =>
@@ -171,7 +141,6 @@ export const profileService = {
         ? { ...block, avatarUrl: profile.image || "" }
         : block
     ) as BlockData[];
-    transformed.subSites = subSitesWithAvatar;
     transformed.isWinner =
       !!userWinnerData &&
       !!latestWinnerData &&
@@ -196,123 +165,9 @@ export const profileService = {
       if (transformed.blocks.length > effectiveLimit) {
         transformed.blocks = transformed.blocks.slice(0, effectiveLimit);
       }
-      // Sub-sites are a Pro feature — hide from public view
-      transformed.subSites = [];
     }
 
     return transformed;
-  }),
-
-  getSubSiteProfile: cache(async (username: string, slug: string): Promise<ProfileData | null> => {
-    const supabase = getServerClient();
-
-    // show_ecosystem con reintento legacy (ver nota en getProfile).
-    const SUB_PROFILE_COLS = 'id, username, name, tagline, image, github_handle, accent_color, border_radius, subscription_tier, pro_since, extra_blocks_from_share, twitter_share_unlocked, builder_score, ai_credits, custom_domain, referral_code, referred_by, pro_referrals_count, referral_reward_expires_at, is_onboarding_test_user, is_profile_verified, has_good_reputation, is_top_matchmaker, free_trial_claimed_at, free_trial_started_at, free_trial_ends_at, free_trial_last_insights_viewed_at, newsletter_subscribed, updated_at';
-    let profile: any = null;
-    let profileError: any = null;
-    ({ data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select(SUB_PROFILE_COLS + ', show_ecosystem, profile_layout, link_box_style')
-      .eq('username', username)
-      .single());
-    if (profileError) {
-      ({ data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select(SUB_PROFILE_COLS)
-        .eq('username', username)
-        .single());
-    }
-
-    if (profileError || !profile) return null;
-
-    // Check if subsite exists
-    const { data: subSite, error: subSiteError } = await supabase
-      .from('sub_sites')
-      .select('id, title, description, slug, avatar_url, source_url')
-      .eq('user_id', profile.id)
-      .eq('slug', slug)
-      .single();
-
-    if (subSiteError || !subSite) return null;
-
-    const [
-      { data: blocks, error: blocksError },
-      { data: subSites }
-    ] = await Promise.all([
-      (async () => {
-        const build = (cols: string) =>
-          supabase
-            .from('blocks')
-            .select(cols)
-            .eq('user_id', profile.id)
-            .eq('sub_site_id', subSite.id)
-            .eq('visible', true)
-            .order('order', { ascending: true });
-        const res: any = await build(BLOCK_COLS);
-        return res.error ? ((await build(BLOCK_COLS_LEGACY)) as any) : res;
-      })(),
-      supabase
-        .from('sub_sites')
-        .select('id, title, description, slug, avatar_url, source_url, created_at')
-        .eq('user_id', profile.id)
-        .order('created_at', { ascending: false })
-    ]);
-
-    if (blocksError) return null;
-
-    const transformed = profileService._transformProfile(profile, blocks || []);
-    transformed.badges = getProfileBadges(profile, {
-      blockCount: transformed.blocks.length,
-      hasWonBuilderOfTheWeek: false,
-      blocks: transformed.blocks,
-    });
-
-    let subSitesWithAvatar = (subSites || []).map(s => ({
-      ...s,
-      avatarUrl: s.avatar_url || null,
-      sourceUrl: s.source_url || null
-    }));
-
-    if (subSitesWithAvatar.length > 0) {
-      const subSiteIds = subSitesWithAvatar.map(s => s.id);
-      const { data: subSiteBlocks } = await supabase
-        .from('blocks')
-        .select('sub_site_id, data')
-        .in('sub_site_id', subSiteIds)
-        .eq('type', 'hero');
-
-      if (subSiteBlocks) {
-        subSitesWithAvatar = subSitesWithAvatar.map(s => {
-          const hero = subSiteBlocks.find(b => b.sub_site_id === s.id);
-          return {
-            ...s,
-            avatarUrl: s.avatarUrl || hero?.data?.avatarUrl || null
-          };
-        });
-      }
-    }
-
-    // Customization for subsite:
-    return {
-      ...transformed,
-      displayName: subSite.title,
-      tagline: subSite.description || transformed.tagline,
-      avatarUrl: subSite.avatar_url || transformed.avatarUrl,
-      blocks: transformed.blocks.map((block: any) =>
-        block.type === 'hero'
-          ? { ...block, avatarUrl: subSite.avatar_url || "" }
-          : block
-      ) as BlockData[],
-      subSites: subSitesWithAvatar,
-      subSiteId: subSite.id,
-      sourceUrl: subSite.source_url || null,
-      parentProfile: {
-        username: profile.username,
-        displayName: (profile as any).name || profile.username,
-        avatarUrl: (profile as any).image || null,
-        tagline: (profile as any).tagline || null,
-      }
-    };
   }),
 
   _transformProfile(profile: any, blocks: any[]): ProfileData {
@@ -354,12 +209,9 @@ export const profileService = {
       borderRadius: profile.border_radius || '1.5rem',
       profileLayout: parseProfileLayout(profile.profile_layout),
       linkBoxStyle: parseLinkBoxStyle(profile.link_box_style),
-      // Pre-migración la columna no viene: undefined => true (comportamiento actual).
-      showEcosystem: profile.show_ecosystem !== false,
       isOnboardingTestUser: profile.is_onboarding_test_user || false,
       newsletterSubscribed: profile.newsletter_subscribed === true,
-      subSites: [], // Initially empty, filled by API if needed
-      blocks: (blocks || []).map(b => {
+      blocks: (blocks || []).filter(b => !isRetiredBlockType(b.type)).map(b => {
         // Lo guardado antes del filtro de escritura (o por otra vía) no llega al HTML público
         // con un javascript: adentro.
         const { id, type, order, col_span, row_span, visible, ...data } = sanitizeBlockData(b.data || {});

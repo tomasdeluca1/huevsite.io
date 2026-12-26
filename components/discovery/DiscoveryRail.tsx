@@ -14,6 +14,7 @@ import { SUBMIT_BUILD_HREF } from "@/lib/launch-submission";
 import { buildBoostCheckoutUrl } from "@/lib/lemon-checkout-url";
 import { launchShareUrl } from "@/lib/share-utils";
 import { trackEvent } from "@/lib/track";
+import { HuevSkeleton } from "@/components/ui/HuevLoader";
 
 interface RailBuilder { username: string; name: string; image: string | null }
 
@@ -169,9 +170,9 @@ export function DiscoveryRail({
 
       {!data && !failed &&
         [0, 1, 2].map((i) => (
-          <div key={i} aria-hidden className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 motion-safe:animate-pulse">
-            <div className="mb-3 h-3 w-24 rounded bg-white/[0.08]" />
-            <div className="h-10 w-full rounded bg-white/[0.05]" />
+          <div key={i} aria-hidden className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <HuevSkeleton className="mb-3 h-3 w-24 rounded" />
+            <HuevSkeleton soft className="h-10 w-full rounded" />
           </div>
         ))}
 

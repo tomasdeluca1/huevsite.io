@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { UserPlus, UserMinus, Loader2 } from "lucide-react";
+import { UserPlus, UserMinus } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Props {
   profileId: string;
@@ -54,7 +55,7 @@ export function FollowButton({ profileId, initialIsFollowing, accentColor, onTog
       }
     >
       {loading ? (
-        <Loader2 size={15} className="animate-spin" />
+        <HuevSpinner size={15} />
       ) : isFollowing ? (
         <><UserMinus size={15} /> {t('follow.following')}</>
       ) : (

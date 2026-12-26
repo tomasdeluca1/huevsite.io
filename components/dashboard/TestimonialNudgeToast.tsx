@@ -55,17 +55,19 @@ export function TestimonialNudgeToast({ username }: { username?: string }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 40, scale: 0.95 }}
           transition={{ type: "spring", damping: 24, stiffness: 280 }}
-          className="fixed z-[9000] bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 sm:max-w-sm"
+          // En el celular va arriba de la barra de secciones, y siempre debajo de los modales (z 220+).
+          className="fixed z-[140] bottom-[calc(72px+env(safe-area-inset-bottom,0px))] left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm md:bottom-6"
           role="status"
         >
-          <div className="relative rounded-2xl border border-[var(--accent)]/30 bg-[var(--surface)] shadow-2xl shadow-black/40 p-4 pr-10 overflow-hidden">
+          <div className="relative rounded-2xl border border-[var(--accent)]/30 bg-[var(--surface)] shadow-2xl shadow-black/40 p-4 pr-12 overflow-hidden">
             <div
               className="absolute -top-16 -right-16 w-40 h-40 rounded-full opacity-[0.12] blur-3xl pointer-events-none"
               style={{ backgroundColor: "var(--accent)" }}
             />
             <button
               onClick={dismiss}
-              className="absolute top-2.5 right-2.5 p-1 rounded-lg text-[var(--text-muted)] hover:text-white hover:bg-white/5 transition-colors"
+              type="button"
+              className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-white/65 hover:text-white hover:bg-white/5 transition-colors"
               aria-label={t("testimonialNudge.close")}
             >
               <X size={15} />
@@ -87,7 +89,7 @@ export function TestimonialNudgeToast({ username }: { username?: string }) {
                 <Link
                   href="/testimonio"
                   onClick={dismiss}
-                  className="inline-flex items-center gap-1.5 mt-3 text-xs font-bold text-black bg-[var(--accent)] hover:brightness-110 transition-all px-3.5 py-2 rounded-xl group"
+                  className="inline-flex min-h-11 items-center gap-1.5 mt-3 text-[13px] font-bold text-black bg-[var(--accent)] hover:brightness-110 transition-all px-4 rounded-xl group"
                 >
                   {t("testimonialNudge.cta")}
                   <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />

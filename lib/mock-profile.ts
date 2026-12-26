@@ -7,8 +7,6 @@ export const MOCK_PROFILE: ProfileData = {
   accentColor: "#C8FF00",
   extraBlocksFromShare: 0,
   twitterShareUnlocked: false,
-  showEcosystem: true,
-  subSites: [],
   blocks: [
     {
       id: "hero-1",

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  Loader2,
   Save,
   CheckCircle2,
   AlertCircle,
@@ -24,6 +23,7 @@ import {
   EyeOff,
   RotateCw,
 } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Interview {
   id: string;
@@ -393,7 +393,7 @@ Cualquier duda me escribís. ¡Gracias por el tiempo! 🙌`;
   if (loading || !interview) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="animate-spin text-[var(--accent)]" />
+        <HuevSpinner tone="brand" />
       </div>
     );
   }
@@ -489,7 +489,7 @@ Cualquier duda me escribís. ¡Gracias por el tiempo! 🙌`;
           className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--accent)] text-black text-sm font-bold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
         >
           {saving ? (
-            <Loader2 size={14} className="animate-spin" />
+            <HuevSpinner size={14} />
           ) : (
             <Save size={14} />
           )}
@@ -514,7 +514,7 @@ Cualquier duda me escribís. ¡Gracias por el tiempo! 🙌`;
             title="Volver a generar el contenido AI desde las respuestas del builder"
           >
             {regenerating ? (
-              <Loader2 size={14} className="animate-spin" />
+              <HuevSpinner size={14} />
             ) : (
               <RotateCw size={14} />
             )}
@@ -742,7 +742,7 @@ Cualquier duda me escribís. ¡Gracias por el tiempo! 🙌`;
                   }
                 >
                   {togglingPublic ? (
-                    <Loader2 size={12} className="animate-spin" />
+                    <HuevSpinner size={12} />
                   ) : interview.story_video_is_public ? (
                     <Eye size={12} />
                   ) : (
@@ -756,7 +756,7 @@ Cualquier duda me escribís. ¡Gracias por el tiempo! 🙌`;
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/5 border border-red-500/20 text-xs font-mono text-red-400/80 hover:bg-red-500/10 hover:text-red-400 transition-colors"
                 >
                   {deletingVideo ? (
-                    <Loader2 size={12} className="animate-spin" />
+                    <HuevSpinner size={12} />
                   ) : (
                     <Trash2 size={12} />
                   )}
@@ -783,7 +783,7 @@ Cualquier duda me escribís. ¡Gracias por el tiempo! 🙌`;
               <div className="rounded-2xl overflow-hidden border border-white/10 bg-black aspect-[9/16] max-w-xs mx-auto">
                 {videoPlaybackLoading && !videoPlaybackUrl && (
                   <div className="w-full h-full flex items-center justify-center">
-                    <Loader2 size={20} className="animate-spin text-[var(--accent)]" />
+                    <HuevSpinner size={20} tone="brand" />
                   </div>
                 )}
                 {videoPlaybackUrl && (

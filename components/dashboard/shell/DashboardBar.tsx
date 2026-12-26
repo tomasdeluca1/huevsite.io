@@ -1,11 +1,12 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { BarChart3, ExternalLink, Home, LayoutGrid, Lock, Rocket, Settings2, Share2 } from "lucide-react";
 import { getContrastColor } from "@/lib/profile-types";
 import { Logo } from "@/components/brand/Logo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { FOCUS_RING } from "@/components/ui/classes";
 import { useKeyboardInset } from "./useKeyboardInset";
 
 export type DashboardTab = "home" | "profile" | "stats" | "settings";
@@ -61,7 +62,7 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
         <button
           type="button"
           onClick={() => onTab("home")}
-          className="grid min-h-11 shrink-0 place-items-center rounded-xl px-1"
+          className={`grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl px-1 ${FOCUS_RING}`}
           aria-label={t("tabHome")}
         >
           <Logo className="h-5 w-auto self-center" />
@@ -95,7 +96,7 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
           href={profilePath}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-[13px] font-bold text-white md:hidden"
+          className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-[13px] font-bold text-white transition-colors active:bg-white/[0.08] md:hidden ${FOCUS_RING}`}
         >
           <ExternalLink size={15} />
           {t("homeView")}
@@ -137,7 +138,7 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
           ref={shareButtonRef}
           onClick={(event) => onShare(event.currentTarget)}
           aria-label={t("share")}
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-extrabold md:px-4"
+          className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-extrabold transition-[filter] hover:brightness-110 active:brightness-90 md:px-4 ${FOCUS_RING}`}
           style={{ background: accentColor, color: ink }}
         >
           <Share2 size={15} strokeWidth={2.4} />
@@ -149,24 +150,32 @@ export function DashboardBar({ tab, onTab, statsLocked, saveState, profilePath, 
 }
 
 // En el celular las secciones van abajo, al alcance del pulgar. El aviso de
-// guardado flota justo encima para que se vea sin cazar un texto de 11px.
+// guardado flota justo encima para que se vea sin cazar un texto de 11px, y se va
+// solo cuando ya guardó: fijo taparía el board. Un error se queda.
 export function MobileTabBar({ tab, onTab, statsLocked, accentColor, saveState }: Pick<BarProps, "tab" | "onTab" | "statsLocked" | "accentColor" | "saveState">) {
   const t = useTranslations("dashboard.shell");
   const inset = useKeyboardInset();
   const keyboardOpen = inset > 0;
+  const [savedSeen, setSavedSeen] = useState(false);
+  useEffect(() => {
+    setSavedSeen(false);
+    if (saveState !== "saved") return;
+    const timer = setTimeout(() => setSavedSeen(true), 2000);
+    return () => clearTimeout(timer);
+  }, [saveState]);
   const saveLabel = saveState === "error" ? t("saveError") : saveState === "saving" ? t("saving") : t("saved");
   const ink = getContrastColor(accentColor);
 
   return (
     <>
-      {saveState !== "idle" && !keyboardOpen && (
+      {saveState !== "idle" && !savedSeen && !keyboardOpen && (
         <div
           role="status"
-          className="fixed inset-x-3 z-[240] md:hidden"
+          className="pointer-events-none fixed inset-x-3 z-[140] flex justify-center md:hidden"
           style={{ bottom: "calc(72px + env(safe-area-inset-bottom, 0px))" }}
         >
           <div
-            className={`flex min-h-11 items-center justify-center rounded-2xl border px-4 text-[14px] font-extrabold shadow-[0_12px_40px_rgba(0,0,0,0.45)] ${
+            className={`flex min-h-9 items-center justify-center rounded-full border px-4 text-[13px] font-extrabold shadow-[0_12px_40px_rgba(0,0,0,0.45)] ${
               saveState === "error"
                 ? "border-red-400/40 bg-[#3a1212] text-red-100"
                 : saveState === "saving"
@@ -194,8 +203,8 @@ export function MobileTabBar({ tab, onTab, statsLocked, accentColor, saveState }
                 type="button"
                 onClick={() => onTab(id)}
                 aria-current={active ? "page" : undefined}
-                className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[10px] font-bold leading-none"
-                style={{ color: active ? accentColor : "rgba(255,255,255,0.45)" }}
+                className={`flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[11px] font-bold leading-none transition-colors active:bg-white/[0.06] ${FOCUS_RING} focus-visible:!-outline-offset-2`}
+                style={{ color: active ? accentColor : "rgba(255,255,255,0.6)" }}
               >
                 <span className="relative">
                   <Icon size={20} strokeWidth={active ? 2.4 : 2} />

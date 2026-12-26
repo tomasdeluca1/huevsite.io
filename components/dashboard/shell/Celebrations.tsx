@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Share2, Trophy, X } from "lucide-react";
 import type { ProfileData } from "@/lib/profile-types";
-import { BADGE_CATALOG } from "@/lib/profile-badges";
+import { BADGE_CATALOG, visibleBadges } from "@/lib/profile-badges";
 import { CountUp } from "./CountUp";
 
 // Umbral del showcase de la home (lib/score-service: builder_score >= 300).
@@ -67,7 +67,7 @@ export function Celebrations({ profile, onShare }: Props) {
 
   // Badges: los que no estaban la última vez que entraste. La primera vez solo
   // se guardan, para no festejar de golpe lo que ya tenías.
-  const badgeKeys = (profile.badges || []).map((b) => b.key).filter((k) => !TRANSIENT_BADGES.has(k));
+  const badgeKeys = visibleBadges(profile.badges).map((b) => b.key).filter((k) => !TRANSIENT_BADGES.has(k));
   const badgeSig = badgeKeys.slice().sort().join(",");
   useEffect(() => {
     const storageKey = `huevsite_seen_badges_${profile.id}`;

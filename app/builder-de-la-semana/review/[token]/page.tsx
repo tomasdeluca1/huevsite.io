@@ -8,7 +8,6 @@ import LocaleToggle from "@/components/LocaleToggle";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  Loader2,
   CheckCircle2,
   AlertCircle,
   FileText,
@@ -24,6 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface VideoInfo {
   uploadedAt: string | null;
@@ -352,7 +352,7 @@ export default function BuilderReviewPage() {
       <main className="flex-1 px-6 py-16 md:py-20 max-w-3xl mx-auto w-full">
         {state.type === "loading" && (
           <div className="text-center py-32">
-            <Loader2 className="w-8 h-8 animate-spin text-[#C8FF00] mx-auto mb-4" />
+            <HuevSpinner size={32} tone="brand" className="mx-auto mb-4" />
             <p className="text-zinc-500 text-sm font-mono">{t("review.loading")}</p>
           </div>
         )}
@@ -369,7 +369,7 @@ export default function BuilderReviewPage() {
 
         {state.type === "not_ready" && (
           <div className="text-center py-32">
-            <Loader2 className="w-8 h-8 text-[#C8FF00] mx-auto mb-4" />
+            <HuevSpinner size={32} tone="brand" className="mx-auto mb-4" />
             <h1 className="text-2xl font-extrabold mb-2">{t("review.notReadyTitle")}</h1>
             <p className="text-zinc-500 text-sm max-w-md mx-auto">
               {t("review.notReadyBody")}
@@ -515,7 +515,7 @@ export default function BuilderReviewPage() {
                   <div className="rounded-2xl overflow-hidden border border-white/10 bg-black aspect-[9/16] max-w-sm mx-auto">
                     {videoPlaybackLoading && !videoPlaybackUrl && (
                       <div className="w-full h-full flex items-center justify-center">
-                        <Loader2 className="animate-spin text-[#C8FF00]" />
+                        <HuevSpinner tone="brand" />
                       </div>
                     )}
                     {videoPlaybackUrl && (
@@ -552,7 +552,7 @@ export default function BuilderReviewPage() {
                       className="flex items-center gap-1.5 text-red-400/70 hover:text-red-400 disabled:opacity-40 transition-colors"
                     >
                       {deletingVideo ? (
-                        <Loader2 size={12} className="animate-spin" />
+                        <HuevSpinner size={12} />
                       ) : (
                         <Trash2 size={12} />
                       )}
@@ -585,7 +585,7 @@ export default function BuilderReviewPage() {
                   )}
                   {videoUpload.type === "uploading" && (
                     <>
-                      <Video className="w-6 h-6 mx-auto mb-3 text-[#C8FF00] animate-pulse" />
+                      <HuevSpinner tone="brand" className="mx-auto mb-3" />
                       <div className="text-sm font-bold text-white mb-3">
                         {t("review.video.uploading")}
                       </div>
@@ -704,7 +704,7 @@ export default function BuilderReviewPage() {
 
               {submitting && !result && (
                 <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10 mb-8 text-center">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#C8FF00] mx-auto mb-3" />
+                  <HuevSpinner tone="brand" className="mx-auto mb-3" />
                   <p className="text-sm text-zinc-300">
                     {t("review.actions.working")}
                   </p>
@@ -734,7 +734,7 @@ export default function BuilderReviewPage() {
                       className="flex-1 flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-[#C8FF00] text-black font-bold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                     >
                       {submitting ? (
-                        <Loader2 size={16} className="animate-spin" />
+                        <HuevSpinner size={16} />
                       ) : (
                         <Check size={16} />
                       )}

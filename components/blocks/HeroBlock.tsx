@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { BadgeCheck, Trophy } from "lucide-react";
 import { HeroBlockData, ProfileBadge, getContrastColor } from "@/lib/profile-types";
 import { useBlockPreview } from "@/lib/block-preview-context";
+import { visibleBadges } from "@/lib/profile-badges";
 import { BadgeItem } from "@/components/profile/BadgeItem";
 import { avatarFocusStyle } from "@/lib/avatar-focus";
 
@@ -29,6 +30,7 @@ export function HeroBlock({ data, accentColor, subscriptionTier, isWinner = fals
   const location = data.location || "";
   const avatarUrl = data.avatarUrl || "";
   const rowSpan = (data as any).row_span || 2;
+  const shownBadges = visibleBadges(badges);
   const showBio = data.showBio !== false && !!data.description;
 
   // Bio en celular: 2 líneas + "ver más" que expande en el lugar. El botón solo aparece si
@@ -180,9 +182,9 @@ export function HeroBlock({ data, accentColor, subscriptionTier, isWinner = fals
           {/* Badges: solo en escritorio. En celular el hero muestra identidad y nada
               más; los logros son una fila de círculos de colores que compite con el
               nombre en una pantalla angosta. Se oculta con CSS, no se saca del DOM. */}
-          {badges.length > 0 && (
+          {shownBadges.length > 0 && (
             <div className="mb-2 md:mb-4 hidden md:flex items-end gap-3">
-              {badges.map((badge) => (
+              {shownBadges.map((badge) => (
                 <BadgeItem key={badge.key} badge={badge} earned size="sm" />
               ))}
             </div>

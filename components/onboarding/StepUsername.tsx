@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { type OnboardingState } from "@/lib/onboarding-types";
-import { Loader2, Check, AlertCircle } from "lucide-react";
+import { Check, AlertCircle } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface StepUsernameProps {
   state: OnboardingState;
@@ -114,7 +115,7 @@ export function StepUsername({ state, onChange, onFinish, creating = false, erro
             />
           </div>
           <div className="absolute right-6 top-1/2 -translate-y-1/2">
-            {checking && <Loader2 className="animate-spin text-[var(--text-dim)]" size={20} />}
+            {checking && <HuevSpinner size={20} className="text-[var(--text-dim)]" />}
             {!checking && available === true && <Check className="text-[var(--accent)]" size={24} style={{ color: accent }} />}
             {!checking && available === false && <AlertCircle className="text-red-500" size={24} />}
           </div>
@@ -159,7 +160,7 @@ export function StepUsername({ state, onChange, onFinish, creating = false, erro
           cursor: canFinish && !creating ? 'pointer' : 'not-allowed'
         }}
       >
-        {creating && <Loader2 className="animate-spin" size={20} />}
+        {creating && <HuevSpinner size={20} />}
         {creating ? t("usernameCreating") : canFinish ? t("usernamePublish") : t("usernameChooseAvailable")}
       </button>
 

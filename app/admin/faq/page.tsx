@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Plus, Trash2, ChevronUp, ChevronDown, Eye, EyeOff, Loader2, Save } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, ChevronUp, ChevronDown, Eye, EyeOff, Save } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Faq {
   id: string;
@@ -139,12 +140,12 @@ export default function AdminFaqPage() {
           disabled={adding || !newQ.trim() || !newA.trim()}
           className="btn btn-accent mt-3 !py-2.5 !px-5 inline-flex items-center gap-2 disabled:opacity-40"
         >
-          {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Agregar
+          {adding ? <HuevSpinner size={14} /> : <Plus size={14} />} Agregar
         </button>
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-16"><Loader2 className="animate-spin text-[var(--accent)]" /></div>
+        <div className="flex justify-center py-16"><HuevSpinner tone="brand" /></div>
       ) : faqs.length === 0 ? (
         <p className="text-[var(--text-muted)] text-sm text-center py-12">No hay preguntas todavía.</p>
       ) : (
@@ -183,7 +184,7 @@ export default function AdminFaqPage() {
                       <button onClick={() => remove(f.id)} disabled={busyId === f.id} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs font-mono text-red-400 hover:bg-red-500/20 disabled:opacity-40 ml-auto">
                         <Trash2 size={12} /> Borrar
                       </button>
-                      {busyId === f.id && <Loader2 size={14} className="animate-spin text-[var(--text-muted)]" />}
+                      {busyId === f.id && <HuevSpinner size={14} className="text-[var(--text-muted)]" />}
                     </div>
                   </div>
                 </div>

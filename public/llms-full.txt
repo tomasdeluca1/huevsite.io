@@ -135,7 +135,7 @@ Herramientas:
 
 Reglas de oro para armar un board:
 - Jerarquía: hero siempre arriba (idealmente 4x2); un proyecto estrella grande (2x2 o 4x2); después prueba social, stack, métricas, links y contacto.
-- Tamaños: building, github y media 2x2; proyectos secundarios, stack, social, writing, achievement, custom y collab 2x1; metric, community, certification y cv 1x1; ecosystem 4x2.
+- Tamaños: building, github y media 2x2; proyectos secundarios, stack, social, writing, achievement, custom y collab 2x1; metric, community, certification y cv 1x1.
 - Ritmo: combiná tamaños y tipos. Evitá filas idénticas de tarjetas 1x1 o 2x1 y no repitas el mismo tipo 4 veces seguidas.
 - Estantes de 4 columnas, sin huecos huérfanos. Anchos 1, 2 o 4.
 - 6 a 12 bloques visibles con contenido real. Menos de 4 se ve vacío; más de 14 es ruido. Cero placeholders.

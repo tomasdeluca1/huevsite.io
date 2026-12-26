@@ -8,6 +8,11 @@ import {
   isBdlsFollowupCandidate,
   type FollowupInterview,
 } from "@/lib/bdls-autonomous";
+import {
+  isBdlsAdminAlertDay,
+  isBdlsWinnerReminderDay,
+  sendBdlsWinnerReminders,
+} from "@/lib/bdls-winner-reminders";
 import React from "react";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +24,10 @@ type InterviewRow = FollowupInterview & {
   builder_username: string;
 };
 
-// Viernes 19:00 UTC = 16:00 ART. Avisa a Tomás solo si el builder no
-// completó el form o no aprobó la nota. admin_alerted_at lo hace idempotente.
+// Corre todos los días a las 19:00 UTC = 16:00 ART y decide por día UTC.
+// Miércoles y jueves: recordatorio al ganador (lib/bdls-winner-reminders.ts).
+// Viernes: avisa a Tomás solo si el builder no completó el form o no aprobó
+// la nota. admin_alerted_at lo hace idempotente.
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
   const { searchParams } = new URL(request.url);
@@ -33,6 +40,16 @@ export async function GET(request: NextRequest) {
 
   const supabase = createServiceRoleClient();
   const now = new Date();
+
+  // Consulta aparte y sin throw: si falla, la alerta del viernes sale igual.
+  const reminders = isBdlsWinnerReminderDay(now)
+    ? await sendBdlsWinnerReminders(supabase, now)
+    : null;
+
+  if (!isBdlsAdminAlertDay(now)) {
+    return NextResponse.json({ success: !reminders?.error, alerted: 0, reminders });
+  }
+
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
   const { data, error } = await supabase

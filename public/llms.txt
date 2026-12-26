@@ -26,6 +26,7 @@ Tomás Deluca (El Huevo). Lema: Just Show Up. Sitio personal: https://huevsite.c
 - GitHub: https://github.com/tomasdeluca1
 
 ## Otros productos de Huevsite
+- Seoggestion, auditoría de SEO técnico y preparación para IA: https://seoggestion.huevsite.com (X: https://x.com/seoggestion)
 - Play Pong, marcador de ping pong y beer pong entre amigos: https://playpong.huevsite.com
 - Creatibro, carruseles con IA para Instagram: https://creatibro.com (X: https://x.com/creatibro)
 - Social Reps, Gánate el scroll: https://socialreps.app (App Store: https://apps.apple.com/app/id6795619082, X: https://x.com/socialreps_app)

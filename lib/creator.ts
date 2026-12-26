@@ -56,6 +56,14 @@ export type ProductLink = {
 /** Production domains checked against each product's live site (not invented). */
 export const HUEVSITE_PRODUCTS: readonly ProductLink[] = [
   {
+    name: "Seoggestion",
+    url: "https://seoggestion.huevsite.com",
+    blurb: {
+      es: "Auditoría de SEO técnico y de preparación para IA.",
+      en: "Technical SEO and AI-readiness audits.",
+    },
+  },
+  {
     name: "Play Pong",
     url: "https://playpong.huevsite.com",
     blurb: {
@@ -95,9 +103,9 @@ export type CreatorProject = {
 };
 
 /**
- * What Tomás builds, for the creator strip at the top of the landing.
+ * Everything Tomás builds, for the creator strip at the top of the landing.
  * Same order, domains and copy as his own list on huevsite.com/productos
- * (checked 2026-12-16), minus the product he paused on 2026-12-26. Unlike the footer promo, it includes the consumer
+ * (checked 2026-12-16). Unlike the footer promo, it includes the consumer
  * apps: Tomás asked for all of his projects to be visible at a glance.
  */
 export const TOMAS_PROJECTS: readonly CreatorProject[] = [
@@ -140,6 +148,14 @@ export const TOMAS_PROJECTS: readonly CreatorProject[] = [
     blurb: {
       es: "Ganate el scroll. Menos doomscroll, más ejercicio.",
       en: "Earn your scroll. Less doomscrolling, more exercise.",
+    },
+  },
+  {
+    name: "Seoggestion",
+    url: "https://seoggestion.huevsite.com",
+    blurb: {
+      es: "Llevá tu SEO al 100% con las seoggestions.",
+      en: "Take your SEO to 100% with seoggestions.",
     },
   },
   {

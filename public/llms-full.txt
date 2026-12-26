@@ -44,6 +44,7 @@ Ranking por Builder Score, y un board para quien busca talento con proyectos rea
 
 ## Quién lo hace y la familia de productos
 Tomás Deluca (El Huevo), builder argentino. Lema: Just Show Up. Huevsite Studio (https://huevsite.studio) hace diseño, desarrollo y SEO técnico.
+- Seoggestion: https://seoggestion.huevsite.com
 - Play Pong: https://playpong.huevsite.com
 - Creatibro: https://creatibro.com
 - Social Reps: https://socialreps.app

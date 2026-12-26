@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { AEO_FAQ } from "./aeo-faq";
+import { HUEVSITE_PRODUCTS, TOMAS_PROJECTS } from "./creator";
 import {
   SPONSORS,
   SPONSOR_BY_PLACEMENT,
@@ -38,15 +40,57 @@ test("the landing drops the slot's section padding when it is not sold", () => {
   assert.match(read("../components/landing/LandingPageClient.tsx"), /\{sponsorForPlacement\("landing_mid"\) && \(/);
 });
 
-test("Seoggestion is gone from the code and the messages", () => {
+/** The only files that may name Seoggestion: it's one of Tomás's products, not a sponsor. */
+const PRODUCT_FILES = ["lib/aeo-faq.ts", "lib/creator.ts"];
+
+const SPONSOR_FREE = [
+  "lib/sponsors.ts",
+  "lib/cross-promo.ts",
+  "components/sponsors/",
+  "components/dashboard/",
+  "components/promo/",
+  "components/seo/HuevsiteFamily.tsx",
+  "app/dashboard/",
+  "app/feed/",
+  "app/explore/",
+  "messages/",
+];
+
+const mentions = (text: string) => text.match(/seoggestion/gi)?.length ?? 0;
+
+test("Seoggestion only appears as a product, never as a sponsor", () => {
   const files = ["app", "components", "lib", "messages"].flatMap((dir) =>
     (readdirSync(new URL("../" + dir, import.meta.url), { recursive: true }) as string[])
       .map((file) => dir + "/" + file)
-      .filter((file) => statSync(new URL("../" + file, import.meta.url)).isFile()));
-  const offenders = files
-    .filter((file) => /\.(tsx?|json)$/.test(file) && !/\.test\.tsx?$/.test(file))
-    .filter((file) => /seoggestion/i.test(read("../" + file)));
-  assert.deepEqual(offenders, []);
+      .filter((file) => statSync(new URL("../" + file, import.meta.url)).isFile()))
+    .filter((file) => /\.(tsx?|json)$/.test(file) && !/\.test\.tsx?$/.test(file));
+  const named = files.filter((file) => mentions(file + read("../" + file)) > 0).sort();
+  assert.deepEqual(named, PRODUCT_FILES);
+
+  // If one of these paths is renamed, the list has to follow it.
+  for (const path of SPONSOR_FREE) {
+    const scanned = files.filter((file) => file.startsWith(path));
+    assert.ok(scanned.length > 0, path);
+    assert.deepEqual(scanned.filter((file) => named.includes(file)), [], path);
+  }
+});
+
+test("the allowed Seoggestion mentions are product entries and the products FAQ, nothing else", () => {
+  const products = [...HUEVSITE_PRODUCTS, ...TOMAS_PROJECTS].filter((product) => product.name === "Seoggestion");
+  assert.equal(products.length, 2);
+  // Clean product URL: no sponsor UTMs baked in.
+  for (const product of products) assert.equal(product.url, "https://seoggestion.huevsite.com");
+  assert.equal(mentions(read("./creator.ts")), mentions(JSON.stringify(products)));
+
+  const answers = [
+    AEO_FAQ.es.items.find((item) => item.q === "¿Qué otros productos hace Tomás Deluca?"),
+    AEO_FAQ.en.items.find((item) => item.q === "What else has Tomás Deluca built?"),
+  ].map((item) => item?.a ?? "");
+  for (const answer of answers) {
+    assert.ok(mentions(answer) > 0);
+    assert.equal(/utm_|sponsor|patrocin|publicidad/i.test(answer), false, answer);
+  }
+  assert.equal(mentions(read("./aeo-faq.ts")), mentions(answers.join(" ")));
 });
 
 test("a future external sponsor keeps its own URL params and gets the sponsor UTM set", () => {

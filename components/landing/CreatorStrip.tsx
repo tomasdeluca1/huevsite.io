@@ -93,8 +93,7 @@ export function CreatorStrip() {
               </li>
             );
           })}
-          {/* Ocupa lo que queda de la última fila, para no dejar celdas vacías. */}
-          <li className="col-span-2 min-w-0 sm:col-span-3 lg:col-span-2">
+          <li className="min-w-0">
             <CrossPromoLink
               href={crossPromoHref("productos")}
               target="productos"

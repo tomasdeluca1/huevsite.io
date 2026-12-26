@@ -70,13 +70,14 @@ export function followupPendingStep(
   return row.form_submitted_at ? "review" : "form";
 }
 
-export function isBdlsFollowupCandidate(
-  row: FollowupInterview,
+// Pendiente del lado del builder: falta el form, o le mandamos la nota y no la
+// aprobó. Lo comparten la alerta a Tomás y los recordatorios al ganador.
+export function isBdlsBuilderPending(
+  row: Omit<FollowupInterview, "admin_alerted_at">,
   now: Date = new Date(),
   windowDays = BDLS_FOLLOWUP_WINDOW_DAYS
 ): boolean {
   if (row.status === "published" || row.status === "expired") return false;
-  if (row.admin_alerted_at) return false;
 
   const stamp = row.invited_at || row.created_at;
   if (!stamp) return false;
@@ -87,8 +88,21 @@ export function isBdlsFollowupCandidate(
   return Boolean(row.builder_review_sent_at && !row.builder_approved_at);
 }
 
+export function isBdlsFollowupCandidate(
+  row: FollowupInterview,
+  now: Date = new Date(),
+  windowDays = BDLS_FOLLOWUP_WINDOW_DAYS
+): boolean {
+  if (row.admin_alerted_at) return false;
+  return isBdlsBuilderPending(row, now, windowDays);
+}
+
 export function bdlsSiteUrl(): string {
   return process.env.NEXT_PUBLIC_SITE_URL || "https://huevsite.io";
+}
+
+export function bdlsFormUrl(token: string): string {
+  return `${bdlsSiteUrl()}/builder-de-la-semana/${token}`;
 }
 
 export function bdlsReviewUrl(token: string): string {

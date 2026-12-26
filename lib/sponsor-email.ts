@@ -1,4 +1,4 @@
-import { sponsorUrl, type Sponsor } from "@/lib/sponsor";
+import { sponsorUrl, weeklySponsorHref, type Sponsor } from "@/lib/sponsor";
 
 function escapeHtml(text: string) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -6,7 +6,7 @@ function escapeHtml(text: string) {
 }
 
 export function sponsorEmailHtml(sponsor: Sponsor): string {
-  const website = sponsorUrl(sponsor.website_url);
+  const website = weeklySponsorHref(sponsor, "newsletter_weekly_sponsor");
   const logo = sponsorUrl(sponsor.logo_url);
   if (!website || !logo) return "";
   return `<div style="margin:20px 0;padding:18px;border:1px solid #515e26;border-radius:14px;background:#1b2110;color:#fff">

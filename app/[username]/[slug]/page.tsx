@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { profileService } from "@/lib/profile-service";
 import { ProfileGrid } from "@/components/profile/ProfileGrid";
 import { notFound, redirect } from "next/navigation";
@@ -8,6 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 
 import { headers } from "next/headers";
 import { AnalyticsTracker } from "@/components/analytics/AnalyticsTracker";
+import { getLocale } from "@/lib/locale";
+import { pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
 import { Logo } from "@/components/brand/Logo";
 
@@ -15,43 +18,23 @@ interface Props {
     params: { username: string; slug: string };
 }
 
-const OG_IMAGE_VERSION = "20260318a";
+const OG_IMAGE_VERSION = "20261226a";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { username, slug } = await params;
     const profile = await profileService.getSubSiteProfile(username, slug);
 
-    if (!profile) return { title: "Sub-site no encontrado | huevsite.io" };
+    const t = await getTranslations("profile");
+    if (!profile) return { title: t("metaSubSiteNotFound") };
 
-    const pageUrl = `${SITE_URL}/${username}/${slug}`;
-    const ogImageUrl = `${SITE_URL}/api/og/${username}/${slug}?v=${OG_IMAGE_VERSION}`;
-
-    return {
-        title: `${profile.displayName} | @${username} | huevsite.io`,
-        description: profile.tagline,
-        alternates: {
-            canonical: pageUrl,
-        },
-        openGraph: {
-            title: `${profile.displayName} | @${username}`,
-            description: profile.tagline,
-            url: pageUrl,
-            images: [
-                {
-                    url: ogImageUrl,
-                    width: 1200,
-                    height: 630,
-                    alt: `${profile.displayName} sub-site cover on huevsite.io`,
-                },
-            ],
-        },
-        twitter: {
-            card: "summary_large_image",
-            title: `${profile.displayName} | @${username}`,
-            description: profile.tagline,
-            images: [ogImageUrl],
-        },
-    };
+    const identity = { name: profile.displayName, username };
+    return pageMetadata({
+        path: `/${username}/${slug}`,
+        title: t("metaSubSiteTitle", identity),
+        description: profile.tagline || t("metaSubSiteDescription", identity),
+        locale: await getLocale(),
+        image: `${SITE_URL}/api/og/${encodeURIComponent(username)}/${encodeURIComponent(slug)}?v=${OG_IMAGE_VERSION}`,
+    });
 }
 
 export default async function SubSitePage({ params }: Props) {
@@ -111,7 +94,7 @@ export default async function SubSitePage({ params }: Props) {
                 {ownerLostPro && isOwner && (
                     <div className="relative z-20 max-w-3xl mx-auto mb-8 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-200">
                         <span className="font-bold">Solo vos podés ver este sub-site.</span>{" "}
-                        Los sub-sites son una feature Pro — mientras tu plan sea free, los visitantes
+                        Los sub-sites son una feature Pro: mientras tu plan sea free, los visitantes
                         van a ser redirigidos a tu perfil principal.{" "}
                         <Link href="/dashboard" className="underline underline-offset-4 font-bold hover:text-amber-100">
                             Reactivá Pro para publicarlo de nuevo →

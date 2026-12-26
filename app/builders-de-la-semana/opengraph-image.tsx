@@ -1,92 +1,61 @@
-import { ImageResponse } from "next/og";
-import {
-  OG_SIZE, OG_CONTENT_TYPE, ACCENT, TEXT_DIM, TEXT_MUTED,
-  OgFrame, Eyebrow, FooterCTA, AvatarCircle, Card, truncate,
-  fetchRecentWinners, BrandFallback,
-} from "@/lib/og/shared";
+import { BRAND } from "@/lib/brand";
 import { LAUREL_DATA_URI } from "@/lib/og/laurel-data";
+import { renderOg } from "@/lib/og/render";
+import {
+  FitText, Mono, OG_SIZE, OG_CONTENT_TYPE, ON_ACCENT, OgCopy, OgPage, PANEL_WIDTH, Photo,
+  fetchRecentWinners, inlineImage, proxiedImageUrl, type RecentWinner,
+} from "@/lib/og/shared";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
-export const alt = "Builders de la Semana — el salón de la fama de huevsite.io";
+export const alt = "Builders de la Semana: el salón de la fama de huevsite.io";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
-// "2026-W23" -> "Semana 23"
+const TILE = PANEL_WIDTH / 3;
+const HERO_HEIGHT = 372;
+const NAME_HEIGHT = OG_SIZE.height - HERO_HEIGHT - TILE;
+
+// "2026-W23" -> "semana 23"
 function weekLabel(week: string): string {
   const m = week?.match(/W?0*(\d+)\s*$/);
-  return m ? `Semana ${m[1]}` : week || "";
+  return m ? `semana ${m[1]}` : week || "";
 }
 
-function Laurel({ width = 132 }: { width?: number }) {
-  // Full brand wreath (inlined data-URI). Keeps the 260×146 source aspect.
-  const height = Math.round((width * 146) / 260);
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={LAUREL_DATA_URI} width={width} height={height} style={{ width, height, display: "flex" }} alt="" />;
+type Portrait = RecentWinner & { photo: string | null };
+
+/** El último ganador en grande y los tres anteriores abajo. */
+function Winners({ latest, previous }: { latest: Portrait; previous: Portrait[] }) {
+  const nameOf = (winner: Portrait) => winner.user.name || winner.user.username;
+  const full = previous.length === 3;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+      <Photo src={latest.photo} name={nameOf(latest)} width={PANEL_WIDTH} height={full ? HERO_HEIGHT : HERO_HEIGHT + TILE} />
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", height: NAME_HEIGHT, padding: "0 28px", background: BRAND.color.accent }}>
+        <FitText text={nameOf(latest)} width={PANEL_WIDTH - 56} maxLines={1} max={40} min={26} color={ON_ACCENT} lineHeight={1.05} />
+        <Mono size={20} color={ON_ACCENT}>{weekLabel(latest.week)}</Mono>
+      </div>
+      {full ? (
+        <div style={{ display: "flex" }}>
+          {previous.map((winner) => <Photo key={winner.week} src={winner.photo} name={nameOf(winner)} width={TILE} height={TILE} />)}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
-export default async function Image() {
-  try {
-    const winners = (await fetchRecentWinners(4)).slice(0, 4);
-    const headline = "El salón de la fama de los builders.";
-    const sub = "Cada semana la comunidad nomina y corona al que más shippeó. Estos son los ganadores.";
-
-    const left = (
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 22 }}>
-        <Laurel width={132} />
-        <div
-          style={{
-            fontSize: 58, lineHeight: 1.02, fontWeight: 900, letterSpacing: "-0.045em",
-            display: "flex", flexWrap: "wrap", color: "white", maxWidth: 540,
-          }}
-        >
-          {headline}
-        </div>
-        <div style={{ fontSize: 22, lineHeight: 1.42, color: TEXT_DIM, display: "flex", flexWrap: "wrap", maxWidth: 520, fontWeight: 500 }}>
-          {sub}
-        </div>
-      </div>
+export default function Image() {
+  return renderOg(async () => {
+    const winners = await fetchRecentWinners(4);
+    const [latest, ...previous] = await Promise.all(winners.map(async (winner, i) => ({
+      ...winner,
+      photo: await inlineImage(i === 0 ? proxiedImageUrl(winner.user.image, PANEL_WIDTH, HERO_HEIGHT) : proxiedImageUrl(winner.user.image, TILE, TILE)),
+    })));
+    return (
+      <OgPage label="Salón de la fama" path="builders-de-la-semana" panel={latest ? <Winners latest={latest} previous={previous} /> : null}>
+        <img src={LAUREL_DATA_URI} width={121} height={68} alt="" style={{ width: 121, height: 68 }} />
+        <OgCopy reserve={94} headline="Builders" accent="de la Semana." sub="La comunidad nomina y elige al que más shippeó. Acá están todos." />
+      </OgPage>
     );
-
-    const body = winners.length ? (
-      <div style={{ display: "flex", flex: 1, width: "100%", gap: 44, alignItems: "center" }}>
-        {left}
-        <Card accent={ACCENT} width={440}>
-          {winners.map((w) => (
-            <div key={w.user.username} style={{ display: "flex", alignItems: "center", gap: 16 }}>
-              <AvatarCircle url={w.user.image} name={w.user.name || w.user.username} size={56} accent={ACCENT} />
-              <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-                <span style={{ fontSize: 22, fontWeight: 900, color: "white", display: "flex" }}>
-                  {truncate(w.user.name || w.user.username, 16)}
-                </span>
-                <span style={{ fontSize: 15, fontWeight: 700, color: ACCENT, display: "flex" }}>
-                  {weekLabel(w.week)}
-                </span>
-              </div>
-              <span style={{ fontSize: 13, fontWeight: 700, color: TEXT_MUTED, letterSpacing: "0.08em", display: "flex" }}>
-                @{truncate(w.user.username, 12)}
-              </span>
-            </div>
-          ))}
-        </Card>
-      </div>
-    ) : (
-      <div style={{ display: "flex", flex: 1, width: "100%", alignItems: "center" }}>{left}</div>
-    );
-
-    return new ImageResponse(
-      <OgFrame
-        eyebrow={<Eyebrow label="Salón de la fama" />}
-        footer={<FooterCTA cta="Ver el salón" hint="huevsite.io/builders-de-la-semana" />}
-      >
-        {body}
-      </OgFrame>,
-      { ...size }
-    );
-  } catch {
-    return new ImageResponse(
-      <BrandFallback label="Builders de la Semana — el salón de la fama de huevsite.io" />,
-      { ...size }
-    );
-  }
+  }, { fallback: "Builders de la Semana: el salón de la fama de huevsite.io." });
 }

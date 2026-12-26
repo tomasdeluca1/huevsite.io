@@ -29,7 +29,6 @@ export function ProjectTracker({ blocks, onUpdateBlock, onEdit, onAddProject, on
   const t = useTranslations("dashboard.projects");
   const [addOpen, setAddOpen] = useState(false);
   const [launchTarget, setLaunchTarget] = useState<{ id: string; title: string } | null>(null);
-  const [launchedToast, setLaunchedToast] = useState(false);
 
   const allProjects = blocks.filter((b): b is ProjectBlockData => b.type === "project");
   const projects = allProjects.filter((p) => !p.archived);
@@ -66,17 +65,7 @@ export function ProjectTracker({ blocks, onUpdateBlock, onEdit, onAddProject, on
         isPro={subscriptionTier === "pro"}
         accentColor={accentColor}
         onClose={() => setLaunchTarget(null)}
-        onLaunched={() => {
-          setLaunchTarget(null);
-          setLaunchedToast(true);
-          setTimeout(() => setLaunchedToast(false), 4000);
-        }}
       />
-      {launchedToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-black text-black shadow-2xl">
-          {t("launchedToast")}
-        </div>
-      )}
     </>
   );
 

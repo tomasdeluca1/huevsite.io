@@ -29,7 +29,7 @@ const FEATURES = [
   "Insights: quién te visitó y qué miró",
   "Tu propio dominio",
   "Hasta 22 bloques en tu grid (en free son 5)",
-  "Launches ilimitados y siempre destacados en Builders Hunt",
+  "1 lanzamiento por semana, siempre destacado en Builders Hunt (en free, 1 por mes)",
   "Más visibilidad en el feed, el showcase y el ranking",
   "Acceso anticipado a las features nuevas, antes que nadie",
   "Soporte personalizado, directo conmigo",

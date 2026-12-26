@@ -1,4 +1,5 @@
 import { addWeeks, currentLaunchWeek, launchWeekStart } from "@/lib/launch-week";
+import { weeklySponsorUtm, withOutboundUtm, type WeeklySponsorPlacement } from "@/lib/outbound-utm";
 import { safeHref } from "@/lib/safe-url";
 
 export const SPONSOR_PRICE_USD = 50;
@@ -40,6 +41,11 @@ export function sponsorUrl(value: unknown) {
   }
 }
 
+/** Link al sitio del sponsor de la semana, con UTM. "" si la URL no es válida. */
+export function weeklySponsorHref(sponsor: Pick<Sponsor, "website_url">, placement: WeeklySponsorPlacement) {
+  return withOutboundUtm(sponsorUrl(sponsor.website_url), weeklySponsorUtm(placement), { fallback: "" });
+}
+
 export function parseSponsor(fields: Record<string, unknown>): Sponsor | null {
   const name = typeof fields.company_name === "string" ? fields.company_name.trim() : "";
   const tagline = typeof fields.tagline === "string" ? fields.tagline.trim() : "";
@@ -51,5 +57,5 @@ export function parseSponsor(fields: Record<string, unknown>): Sponsor | null {
 }
 
 export function sponsorPlainText(sponsor: Sponsor) {
-  return `Sponsor de la semana: ${sponsor.company_name}\n${sponsor.tagline}\n${sponsorUrl(sponsor.website_url)}`;
+  return `Sponsor de la semana: ${sponsor.company_name}\n${sponsor.tagline}\n${weeklySponsorHref(sponsor, "newsletter_weekly_sponsor")}`;
 }

@@ -67,7 +67,7 @@ Herramientas, siempre sobre el perfil propio:
 - `list_my_projects`, `create_project`, `update_project`.
 - `delete_project`: solo borra si le pasás `confirm: true`.
 - `post_update`: publica un avance de build in public.
-- `announce_launch`: mete un proyecto en Builders Hunt. Free: uno por mes.
+- `announce_launch`: mete un proyecto en Builders Hunt. Un producto por builder por semana. Free: uno por mes.
 - `sync_from_github`: refresca las stats de los bloques de GitHub que ya existen. No crea el bloque.
 
 Reglas de oro para un board:

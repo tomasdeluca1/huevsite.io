@@ -130,7 +130,7 @@ Herramientas:
 - `list_my_projects`, `create_project`, `update_project`.
 - `delete_project`: exige `confirm: true`.
 - `post_update`: publica un avance de build in public. Cuenta para el cron de avances de builders, salvo el eco de un proyecto creado hace menos de dos horas.
-- `announce_launch`: lanza un proyecto en Builders Hunt. Free: uno por mes. Programar una semana futura es Pro. El proyecto necesita un link http(s).
+- `announce_launch`: lanza un proyecto en Builders Hunt. Un producto por builder por semana (lunes a domingo, UTC). Free: uno por mes. Programar una semana futura es Pro. El proyecto necesita un link http(s).
 - `sync_from_github`: refresca stats de bloques de GitHub que ya están en el perfil. No crea el bloque.
 
 Reglas de oro para armar un board:

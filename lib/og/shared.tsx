@@ -1,43 +1,44 @@
 /* Shared toolkit for next/og (edge) OpenGraph images.
  *
  * Single source of visual language for every social-share image on huevsite —
- * home, profile, blog, leaderboard, explore, feed/Builders Hunt, etc. Every
- * page OG composes these primitives so the whole discovery family reads as one
- * brand. Los colores NO se escriben acá: salen de `lib/brand.ts`, la misma tabla
- * que usa el CSS del producto, para que una pieza compartida y la página a la
- * que lleva sean del mismo color. `scripts/verify-brand-tokens.js` falla si este
- * archivo vuelve a tener un hex propio.
+ * profile, blog, leaderboard, explore, feed/Builders Hunt, etc. The layout is
+ * editorial: a big headline on the brand black, and a full-bleed panel on the
+ * right with the real data of the page. Lime marks one thing per image. Los
+ * colores NO se escriben acá: salen de `lib/brand.ts`, la misma tabla que usa el
+ * CSS del producto, para que una pieza compartida y la página a la que lleva
+ * sean del mismo color. `scripts/verify-brand-tokens.js` falla si este archivo o
+ * cualquier imagen OG vuelve a tener un hex propio.
  *
  * Hardening rules baked in here:
- *  - Satori (the edge renderer) can't decode webp/avif, so every remote avatar
- *    goes through safeAvatarUrl, which re-encodes to JPEG at a fixed size via a
- *    proxy. AvatarCircle falls back to a monogram when there's no usable URL, so
- *    a missing/foreign-host avatar never produces a broken image.
+ *  - Satori (the edge renderer) can't decode webp/avif, so every remote image
+ *    goes through proxiedImageUrl, which re-encodes to JPEG at a fixed size, and
+ *    then through inlineImage: a photo that doesn't load becomes a monogram,
+ *    never a broken image.
+ *  - Text never overflows: titles go through FitText (lib/og/text.ts), which
+ *    measures with the real glyph widths.
  *  - All data fetchers swallow errors and return null/[] — an OG route must
- *    never 500 or social crawlers report the image as unreachable. Callers
- *    additionally wrap render in try/catch and fall back to BrandFallback.
- *  - No custom font fetch: we ride Satori's bundled sans so a font-CDN hiccup
- *    can't break the image.
+ *    never 500 or social crawlers report the image as unreachable. Routes render
+ *    with renderOg (lib/og/render.tsx), which falls back to BrandFallback.
  *
  * JSX-returning helpers (not React components) — fine for ImageResponse.
  */
 
+import type { ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
-import { getContrastColor } from "@/lib/profile-types";
 import { hiResFaviconUrl } from "@/lib/favicon";
 import { isPublicProjectBlock } from "@/lib/avances-builders";
 import { LOGO_DATA_URI, LOGO_HEIGHT, LOGO_WIDTH } from "@/lib/og/logo-data";
+import { fitText, TRACKING, type FitOptions } from "@/lib/og/text";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_CONTENT_TYPE = "image/png";
 
-export const ACCENT = BRAND.color.accent;
-export const SURFACE = BRAND.color.surface;
-export const BORDER = BRAND.color.border;
-export const TEXT_DIM = BRAND.color.textDim;
-export const TEXT_MUTED = BRAND.color.textMuted;
-// El gris del isotipo es casi exactamente el blanco al 30% que había acá.
-export const TEXT_FAINT = BRAND.color.slate;
+export const DISPLAY_FONT = "Bricolage";
+export const MONO_FONT = "JetBrainsMono";
+
+const C = BRAND.color;
+/** Texto sobre el lima. */
+export const ON_ACCENT = C.bg;
 
 export function truncate(text: string, max: number) {
   if (!text) return "";
@@ -45,61 +46,61 @@ export function truncate(text: string, max: number) {
   return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`;
 }
 
-// Satori on edge doesn't decode webp/avif. Route remote avatars through a free
+// Satori on edge doesn't decode webp/avif. Route remote images through a free
 // image proxy that re-encodes to jpeg at a fixed size, with width/height pinned
 // so Satori never has to probe the image dimensions.
+export function proxiedImageUrl(src: string | null | undefined, w: number, h: number, align?: "top"): string | null {
+  if (!src || !/^https?:\/\//i.test(src)) return null;
+  return `https://images.weserv.nl/?url=${encodeURIComponent(src)}&w=${w * 2}&h=${h * 2}&fit=cover${align ? `&a=${align}` : ""}&output=jpg`;
+}
+
 export function safeAvatarUrl(src: string | null | undefined, size: number): string | null {
-  if (!src || !src.startsWith("http")) return null;
-  const encoded = encodeURIComponent(src);
-  return `https://images.weserv.nl/?url=${encoded}&w=${size * 2}&h=${size * 2}&fit=cover&output=jpg`;
+  return proxiedImageUrl(src, size, size);
 }
 
-// Flat brand black. The frame never takes a page accent: a user color (or the
-// Builder-of-the-Week color) is a detail inside a card, not a wash over the image.
-export function rootStyle() {
-  return {
-    width: "100%",
-    height: "100%",
-    display: "flex",
-    flexDirection: "column" as const,
-    padding: "54px 64px",
-    color: BRAND.color.textStrong,
-    background: BRAND.color.bg,
-    position: "relative" as const,
-  };
+/** A token at the given opacity, as #rrggbbaa. */
+export function withAlpha(hex: string, alpha: number): string {
+  return `${hex}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
 }
 
-// Faint technical dot grid. A dot texture, not a colored halo.
-export function Texture() {
+/* ---------- Type ---------- */
+
+type FitTextProps = FitOptions & {
+  text: string;
+  /** Second part of a headline, in lime on its own line: the phrase that matters. */
+  accent?: string;
+  color?: string;
+  weight?: 400 | 800;
+  align?: "left" | "center";
+};
+
+/** Text that always fits its box: see lib/og/text.ts. */
+export function FitText({ text, accent, color = C.textStrong, weight = 800, align = "left", lineHeight = 0.98, ...box }: FitTextProps) {
+  const { size, lines } = fitText(accent ? [text, accent] : text, { ...box, lineHeight });
   return (
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        display: "flex",
-        backgroundImage:
-          "radial-gradient(rgba(255,255,255,0.05) 1.4px, transparent 1.4px)",
-        backgroundSize: "34px 34px",
-      }}
-    />
+    <div style={{ display: "flex", flexDirection: "column", width: box.width, flexShrink: 0 }}>
+      {lines.flatMap((paragraph, p) => paragraph.map((line, i) => (
+        <div
+          key={`${p}-${i}`}
+          style={{
+            display: "flex",
+            justifyContent: align === "center" ? "center" : "flex-start",
+            fontSize: size,
+            fontWeight: weight,
+            lineHeight,
+            letterSpacing: size * TRACKING,
+            color: p === 0 ? color : C.accent,
+          }}
+        >
+          {line}
+        </div>
+      )))}
+    </div>
   );
 }
 
-export function InnerBorder() {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top: 22,
-        left: 22,
-        right: 22,
-        bottom: 22,
-        border: `1px solid ${BORDER}`,
-        borderRadius: 30,
-        display: "flex",
-      }}
-    />
-  );
+export function Mono({ children, size = 20, color = C.textDim }: { children: ReactNode; size?: number; color?: string }) {
+  return <div style={{ display: "flex", fontFamily: MONO_FONT, fontWeight: 700, fontSize: size, lineHeight: 1.3, color }}>{children}</div>;
 }
 
 // The lockup file, measured by height (same rule as components/brand/Logo).
@@ -117,283 +118,217 @@ export function OgLogo({ height = 40 }: { height?: number } = {}) {
   );
 }
 
-export function Eyebrow({ label, accent = ACCENT }: { label: string; accent?: string }) {
+/** "huevsite.io/" apagado y el resto en blanco: la parte que hay que recordar. */
+export function OgPath({ path, size = 22 }: { path: string; size?: number }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 11,
-        padding: "9px 16px 9px 14px",
-        borderRadius: 999,
-        background: `${accent}1c`,
-        border: `1px solid ${accent}59`,
-      }}
-    >
-      <div style={{ width: 9, height: 9, borderRadius: 999, background: accent, display: "flex" }} />
-      <span
+    <Mono size={size} color={C.textMuted}>
+      huevsite.io{path ? "/" : ""}
+      <span style={{ display: "flex", color: C.textStrong }}>{path}</span>
+    </Mono>
+  );
+}
+
+/* ---------- Layout ---------- */
+
+export const PANEL_WIDTH = 432;
+/** Ancho útil de la columna de texto con y sin panel. */
+export const COPY_WIDTH = 1200 - PANEL_WIDTH - 64 - 48;
+export const FULL_WIDTH = 1200 - 64 * 2;
+
+/** The frame of every image: logo and section on top, copy, URL at the bottom, panel on the right. */
+export function OgPage({ label, path, panel, footer, children }: { label?: string; path: string; panel?: ReactNode; footer?: ReactNode; children: ReactNode }) {
+  return (
+    <div style={{ width: "100%", height: "100%", display: "flex", background: C.bg, color: C.textStrong, fontFamily: DISPLAY_FONT }}>
+      <div
         style={{
-          color: accent,
-          fontSize: 14,
-          fontWeight: 900,
-          letterSpacing: "0.2em",
-          textTransform: "uppercase",
           display: "flex",
+          flexDirection: "column",
+          flex: 1,
+          height: "100%",
+          padding: panel ? "52px 48px 48px 64px" : "52px 64px 48px",
         }}
       >
-        {label}
-      </span>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <OgLogo height={34} />
+          {label ? <Mono size={18}>{label}</Mono> : null}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", gap: COPY_GAP }}>{children}</div>
+        {footer ?? <OgPath path={path} />}
+      </div>
+      {panel ? (
+        <div style={{ display: "flex", flexDirection: "column", width: PANEL_WIDTH, height: "100%", flexShrink: 0, overflow: "hidden", background: C.surface }}>
+          {panel}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-export function AvatarCircle({
-  url,
-  name,
-  size: avatarSize,
-  accent,
-  radius,
-}: {
-  url: string | null | undefined;
-  name: string;
-  size: number;
-  accent: string;
-  radius?: number;
-}) {
-  const r = radius ?? 999;
-  const proxied = safeAvatarUrl(url, avatarSize);
-  if (proxied) {
-    return (
-      <img
-        src={proxied}
-        width={avatarSize}
-        height={avatarSize}
-        style={{ width: avatarSize, height: avatarSize, borderRadius: r, objectFit: "cover", border: `4px solid ${accent}` }}
-      />
-    );
+// Alto útil entre el logo y el pie, con aire arriba y abajo.
+const COPY_HEIGHT = 400;
+const COPY_GAP = 26;
+const SUB = { maxLines: 3, max: 28, min: 22, lineHeight: 1.32 };
+
+/** Headline + one line of context. `reserve` is the height taken by whatever goes above it. */
+export function OgCopy({ headline, accent, sub, width = COPY_WIDTH, max = 92, maxLines = 4, reserve = 0 }: { headline: string; accent?: string; sub?: string; width?: number; max?: number; maxLines?: number; reserve?: number }) {
+  const subBox = { ...SUB, width: Math.min(width, 760) };
+  const fitted = sub ? fitText(sub, subBox) : null;
+  const subHeight = fitted ? fitted.lines.flat().length * fitted.size * SUB.lineHeight + COPY_GAP : 0;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: COPY_GAP }}>
+      <FitText text={headline} accent={accent} width={width} maxLines={maxLines} max={max} min={44} maxHeight={COPY_HEIGHT - subHeight - reserve} />
+      {sub ? <FitText text={sub} {...subBox} weight={400} color={C.textDim} /> : null}
+    </div>
+  );
+}
+
+/* ---------- Panels ---------- */
+
+/** A photo, or the initial when there isn't one. `src` must come from inlineImage. */
+export function Photo({ src, name, width, height, radius = 0 }: { src: string | null | undefined; name: string; width: number; height: number; radius?: number }) {
+  if (src) {
+    return <img src={src} width={width} height={height} alt="" style={{ width, height, borderRadius: radius, objectFit: "cover", flexShrink: 0 }} />;
   }
   return (
     <div
       style={{
-        width: avatarSize,
-        height: avatarSize,
-        borderRadius: r,
+        width,
+        height,
+        flexShrink: 0,
+        borderRadius: radius,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: `linear-gradient(135deg, ${accent} 0%, ${accent}aa 100%)`,
-        color: getContrastColor(accent),
-        fontSize: Math.round(avatarSize * 0.42),
-        fontWeight: 900,
-        border: `4px solid ${accent}`,
+        background: C.surface2,
+        color: C.accent,
+        fontSize: Math.round(Math.min(width, height) * 0.5),
+        fontWeight: 800,
       }}
     >
-      {(name || "?").charAt(0).toUpperCase()}
+      {(Array.from(name.trim())[0] || "?").toUpperCase()}
     </div>
   );
 }
 
-export function FooterCTA({
-  cta = "Empezá gratis",
-  hint = "huevsite.io/tuusuario",
-  accent = ACCENT,
-}: {
-  cta?: string;
-  hint?: string;
-  accent?: string;
-}) {
+export type PanelRow = { title: string; meta?: string; image?: string | null; round?: boolean; trail?: string };
+
+/** A ranked list that fills the panel. The first row is the lime one. */
+export function PanelRows({ rows, ranked = false }: { rows: PanelRow[]; ranked?: boolean }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingTop: 22,
-        borderTop: `1px solid ${BORDER}`,
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          padding: "13px 24px",
-          borderRadius: 14,
-          background: accent,
-          color: getContrastColor(accent),
-          fontSize: 16,
-          fontWeight: 900,
-          letterSpacing: "-0.01em",
-        }}
-      >
-        {cta}
-      </div>
-      <span
-        style={{
-          color: TEXT_MUTED,
-          fontSize: 14,
-          fontWeight: 700,
-          letterSpacing: "0.2em",
-          textTransform: "uppercase",
-          display: "flex",
-        }}
-      >
-        {hint}
-      </span>
+    <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+      {rows.map((row, i) => {
+        const first = i === 0;
+        const hasImage = row.image !== undefined;
+        const width = PANEL_WIDTH - 56 - (ranked ? 36 : 0) - (hasImage ? 92 : 0) - (row.trail ? 84 : 0);
+        return (
+          <div
+            key={i}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flex: 1,
+              padding: "0 28px",
+              background: first ? C.accent : C.surface,
+              borderTop: i > 1 ? `1px solid ${C.borderBright}` : "none",
+            }}
+          >
+            {ranked ? (
+              <div style={{ display: "flex", width: 36 }}>
+                <Mono size={22} color={first ? ON_ACCENT : C.textMuted}>{i + 1}</Mono>
+              </div>
+            ) : null}
+            {hasImage ? (
+              <div style={{ display: "flex", width: 92 }}>
+                <Photo src={row.image} name={row.title} width={72} height={72} radius={row.round ? 999 : 16} />
+              </div>
+            ) : null}
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, width }}>
+              <FitText text={row.title} width={width} maxLines={hasImage ? 2 : 3} max={hasImage ? 28 : 30} min={22} color={first ? ON_ACCENT : C.textStrong} lineHeight={1.08} />
+              {row.meta ? <Mono size={17} color={first ? ON_ACCENT : C.textMuted}>{truncate(row.meta, Math.floor(width / 10.4))}</Mono> : null}
+            </div>
+            {row.trail ? (
+              <div style={{ display: "flex", width: 84, justifyContent: "flex-end" }}>
+                <Mono size={26} color={first ? ON_ACCENT : C.textStrong}>{row.trail}</Mono>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-export function OgFrame({
-  eyebrow,
-  footer,
-  children,
-}: {
-  eyebrow?: any;
-  footer?: any;
-  children: any;
-}) {
-  return (
-    <div style={rootStyle()}>
-      <Texture />
-      <InnerBorder />
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", position: "relative", zIndex: 1 }}>
-        <OgLogo />
-        {eyebrow ?? null}
-      </div>
-      <div style={{ display: "flex", flex: 1, width: "100%", marginTop: 30, position: "relative", zIndex: 1 }}>{children}</div>
-      {footer ? <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column" }}>{footer}</div> : null}
-    </div>
-  );
-}
+export type PanelFigure = { value: string; note: string; accent?: boolean };
 
-// Full-width hero body: big headline + subtitle (for static / single-column OGs).
-export function HeroBody({ headline, sub }: { headline: string; sub: string }) {
+/** One to three figures stacked, each with its own field. For pages whose point is a number. */
+export function PanelFigures({ figures }: { figures: PanelFigure[] }) {
+  const max = [230, 170, 104][figures.length - 1] ?? 104;
   return (
-    <div style={{ flex: 1, width: "100%", display: "flex", flexDirection: "column", justifyContent: "center", gap: 26, maxWidth: 1010 }}>
-      <div
-        style={{
-          fontSize: 78,
-          lineHeight: 1.0,
-          fontWeight: 900,
-          letterSpacing: "-0.05em",
-          display: "flex",
-          flexWrap: "wrap",
-          color: "white",
-        }}
-      >
-        {headline}
-      </div>
-      <div
-        style={{
-          fontSize: 25,
-          lineHeight: 1.4,
-          color: TEXT_DIM,
-          display: "flex",
-          flexWrap: "wrap",
-          maxWidth: 800,
-          fontWeight: 500,
-        }}
-      >
-        {sub}
-      </div>
-    </div>
-  );
-}
-
-// Two-column body: copy on the left, an arbitrary visual on the right.
-export function SplitBody({ headline, sub, right }: { headline: string; sub: string; right: any }) {
-  return (
-    <div style={{ display: "flex", flex: 1, width: "100%", gap: 44, alignItems: "center" }}>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 22 }}>
+    <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+      {figures.map((figure, i) => (
         <div
+          key={i}
           style={{
-            fontSize: 60,
-            lineHeight: 1.02,
-            fontWeight: 900,
-            letterSpacing: "-0.045em",
             display: "flex",
-            flexWrap: "wrap",
-            color: "white",
-            maxWidth: 560,
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: 10,
+            flex: 1,
+            padding: "0 36px",
+            background: figure.accent ? C.accent : C.surface,
           }}
         >
-          {headline}
+          <FitText text={figure.value} width={PANEL_WIDTH - 72} maxLines={1} max={max} min={56} color={figure.accent ? ON_ACCENT : C.textStrong} lineHeight={0.95} />
+          <FitText text={figure.note} width={PANEL_WIDTH - 72} maxLines={2} max={28} min={22} color={figure.accent ? ON_ACCENT : C.textDim} lineHeight={1.18} />
         </div>
-        <div
-          style={{ fontSize: 22, lineHeight: 1.42, color: TEXT_DIM, display: "flex", flexWrap: "wrap", maxWidth: 540, fontWeight: 500 }}
-        >
-          {sub}
-        </div>
-      </div>
-      {right}
+      ))}
     </div>
   );
 }
 
-// Glass card used for the right-hand panel in split layouts (winner, ranking…).
-export function Card({ accent = ACCENT, width, children }: { accent?: string; width: number; children: any }) {
+/** A big square photo with a caption field under it. */
+export function PanelPortrait({ src, name, caption, accent = false, children }: { src: string | null; name: string; caption?: ReactNode; accent?: boolean; children?: ReactNode }) {
   return (
-    <div
-      style={{
-        width,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        padding: 28,
-        borderRadius: 28,
-        background: "rgba(255,255,255,0.05)",
-        border: `1px solid ${accent}40`,
-        gap: 18,
-      }}
-    >
-      {children}
+    <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+      <Photo src={src} name={name} width={PANEL_WIDTH} height={PANEL_WIDTH} />
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", flex: 1, padding: "0 32px", background: accent ? C.accent : C.surface }}>
+        {children ?? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <FitText text={name} width={PANEL_WIDTH - 64} maxLines={2} max={44} min={26} color={accent ? ON_ACCENT : C.textStrong} lineHeight={1.02} />
+            {caption ? <Mono size={20} color={accent ? ON_ACCENT : C.textMuted}>{caption}</Mono> : null}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-// Last-resort branded image for dynamic API OG routes: any unrecoverable error
-// (DB down, bad data, proxy hiccup) renders this instead of a 500/blank, so a
-// shared link never previews as broken.
+// Upvote triangle as inline SVG: Satori renders the classic border-triangle
+// trick as a filled rectangle, and the font has no ▲.
+export function Triangle({ width, color }: { width: number; color: string }) {
+  const height = Math.round(width * 0.72);
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <path d={`M${width / 2} 0 L${width} ${height} L0 ${height} Z`} fill={color} />
+    </svg>
+  );
+}
+
+// Last-resort branded image: any unrecoverable error (DB down, bad data, proxy
+// hiccup) renders this instead of a 500/blank, so a shared link never previews
+// as broken.
 export function BrandFallback({ label }: { label?: string } = {}) {
   return (
-    <div style={rootStyle()}>
-      <Texture />
-      <InnerBorder />
-      <div style={{ display: "flex", position: "relative", zIndex: 1 }}>
-        <OgLogo />
-      </div>
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          gap: 22,
-          position: "relative",
-          zIndex: 1,
-          maxWidth: 920,
-        }}
-      >
-        <div
-          style={{
-            fontSize: 74,
-            lineHeight: 1.02,
-            fontWeight: 900,
-            letterSpacing: "-0.05em",
-            display: "flex",
-            flexWrap: "wrap",
-            color: "white",
-          }}
-        >
-          Construí tu reputación como builder.
-        </div>
-        <div style={{ fontSize: 25, lineHeight: 1.4, color: TEXT_DIM, display: "flex", flexWrap: "wrap", maxWidth: 820, fontWeight: 500 }}>
-          {label || "Proyectos, métricas reales y endorsements. Que te vean shippeando, no diciendo."}
-        </div>
-      </div>
-      <div style={{ position: "relative", zIndex: 1, display: "flex" }}>
-        <FooterCTA cta="Empezá gratis" hint="huevsite.io" />
-      </div>
-    </div>
+    <OgPage path="">
+      <OgCopy
+        headline="Construí tu reputación"
+        accent="como builder."
+        sub={label || "Proyectos, métricas reales y endorsements. Que te vean shippeando, no diciendo."}
+        width={920}
+        max={112}
+        maxLines={3}
+      />
+    </OgPage>
   );
 }
 
@@ -470,6 +405,8 @@ export type LaunchOg = {
   title: string;
   description: string;
   imageUrl: string | null;
+  /** The image is a favicon, not a screenshot: too small to fill the frame. */
+  isIcon: boolean;
   upvotes: number;
   week: string;
   username: string;
@@ -515,6 +452,7 @@ export async function fetchLaunchOg(launchId: string): Promise<LaunchOg | null> 
       title: d.title || "Proyecto",
       description: d.description || "",
       imageUrl,
+      isIcon: d.imageMode === "favicon",
       upvotes: launch.upvote_count || 0,
       week: launch.launch_week,
       username: prof.username,
@@ -523,6 +461,44 @@ export async function fetchLaunchOg(launchId: string): Promise<LaunchOg | null> 
     };
   } catch {
     return null;
+  }
+}
+
+export type TopLaunch = { title: string; username: string; upvotes: number; imageUrl: string | null };
+
+/** The most voted products on Builders Hunt, for the /feed OG. */
+export async function fetchTopLaunches(n: number): Promise<TopLaunch[]> {
+  const c = restCreds();
+  if (!c) return [];
+  const get = async (path: string) => {
+    const res = await fetch(`${c.baseUrl}/rest/v1/${path}`, { headers: c.headers, cache: "no-store" });
+    return res.ok ? ((await res.json()) as any[]) : [];
+  };
+  try {
+    // Se piden de más: un bloque o un perfil borrado no puede dejar un hueco.
+    const launches = await get(`project_launches?select=block_id,user_id,upvote_count&order=upvote_count.desc.nullslast,launched_at.desc&limit=${n * 2}`);
+    if (launches.length === 0) return [];
+    const ids = (key: string) => Array.from(new Set(launches.map((row) => row[key]))).join(",");
+    const [blocks, profiles] = await Promise.all([
+      get(`blocks?id=in.(${ids("block_id")})&select=id,data`),
+      get(`profiles?id=in.(${ids("user_id")})&select=id,username`),
+    ]);
+    const blockById = new Map(blocks.map((b) => [b.id, b.data || {}]));
+    const nameById = new Map(profiles.map((p) => [p.id, p.username]));
+    return launches
+      .filter((row) => blockById.get(row.block_id)?.title && nameById.get(row.user_id))
+      .slice(0, n)
+      .map((row) => {
+        const d = blockById.get(row.block_id);
+        return {
+          title: d.title,
+          username: nameById.get(row.user_id),
+          upvotes: row.upvote_count || 0,
+          imageUrl: d.imageMode === "favicon" ? hiResFaviconUrl(d.link, d.faviconUrl) || null : d.imageUrl || null,
+        };
+      });
+  } catch {
+    return [];
   }
 }
 
@@ -689,6 +665,11 @@ export async function inlineImages(urls: string[], timeoutMs = 8000, concurrency
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, urls.length) }, worker));
   return results.filter((r): r is string => Boolean(r));
+}
+
+/** Una imagen remota como data URI, o null si no carga a tiempo. */
+export async function inlineImage(url: string | null, timeoutMs = 3500): Promise<string | null> {
+  return url ? inlineOne(url, timeoutMs) : null;
 }
 
 async function inlineOne(url: string, timeoutMs: number): Promise<string | null> {

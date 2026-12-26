@@ -1,5 +1,6 @@
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { currentLaunchWeek, compareWeeks } from "@/lib/launch-week";
+import { isWeeklyLimitReached, weeklyLaunchQuota, type LaunchSlot, type WeeklyQuota } from "@/lib/launch-limit";
 import { hiResFaviconUrl } from "@/lib/favicon";
 import { parseLaunchSort, sortLaunches, type LaunchSort } from "@/lib/launch-sort";
 
@@ -189,8 +190,39 @@ export async function getMonthTopLaunches(
     }));
 }
 
+/** Los lanzamientos de un builder desde `week` en adelante (Pro puede tener programados). */
+async function getLaunchSlots(userId: string, week: string): Promise<LaunchSlot[]> {
+  const { data, error } = await createServiceRoleClient()
+    .from("project_launches")
+    .select("id, launch_week, launched_at")
+    .eq("user_id", userId)
+    .gte("launch_week", week);
+  if (error) {
+    if (isMissingTable(error)) return [];
+    throw error;
+  }
+  return (data || []) as LaunchSlot[];
+}
+
+/** El plan que cuenta para lanzar: el trial y el Pro por referidos no cambian el cupo. */
+export async function getLaunchPlanIsPro(userId: string): Promise<boolean> {
+  const { data } = await createServiceRoleClient()
+    .from("profiles")
+    .select("subscription_tier, pro_since")
+    .eq("id", userId)
+    .maybeSingle();
+  return data?.subscription_tier === "pro" || !!data?.pro_since;
+}
+
+/** El lugar semanal del builder en Build of the Week, para que la UI lo sepa de entrada. */
+export async function getWeeklyQuota(userId: string, week = currentLaunchWeek()): Promise<WeeklyQuota> {
+  const [launches, isPro] = await Promise.all([getLaunchSlots(userId, week), getLaunchPlanIsPro(userId)]);
+  return weeklyLaunchQuota(launches, { week, isPro });
+}
+
 export type CreateLaunchResult =
   | { ok: true; launchId: string }
+  | { ok: false; error: "weekly_limit"; quota: WeeklyQuota }
   | {
       ok: false;
       error: "not_owner" | "no_link" | "already_launched" | "monthly_limit" | "missing_table";
@@ -224,7 +256,11 @@ export async function createLaunch(
   if (existingError && !isMissingTable(existingError)) throw existingError;
   if (existing && existing.length > 0) return { ok: false, error: "already_launched" };
 
-  // Free tier: 1 launch per calendar month (any project). Pro is unlimited.
+  // Build of the Week: 1 product per builder per week, on every plan.
+  const quota = weeklyLaunchQuota(await getLaunchSlots(userId, week), { week, isPro });
+  if (isWeeklyLimitReached(quota)) return { ok: false, error: "weekly_limit", quota };
+
+  // Free tier: also 1 launch per calendar month (any project).
   if (!isPro) {
     const now = new Date();
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();

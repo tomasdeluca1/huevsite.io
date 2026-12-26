@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import LocaleToggle from "@/components/LocaleToggle";
 import { getLocale } from "@/lib/locale";
-import { canonical, keywordsFor } from "@/lib/seo";
+import { keywordsFor, pageMetadata } from "@/lib/seo";
 import {
   ArrowRight,
   CheckCircle2,
@@ -17,19 +17,13 @@ import { Logo } from "@/components/brand/Logo";
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("referrals");
   const locale = await getLocale();
-  return {
+  return pageMetadata({
+    path: "/referrals",
     title: t("metaTitle"),
     description: t("metaDescription"),
+    locale,
     keywords: keywordsFor("referrals", locale),
-    alternates: { canonical: canonical("/referrals") },
-    openGraph: {
-      title: t("metaTitle"),
-      description: t("metaDescription"),
-      url: canonical("/referrals"),
-      type: "website",
-      siteName: "huevsite.io",
-    },
-  };
+  });
 }
 
 const dashboardReferralsHref = "/dashboard?scrollTo=referrals";

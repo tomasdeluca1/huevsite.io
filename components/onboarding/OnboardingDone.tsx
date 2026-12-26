@@ -5,7 +5,9 @@ import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { type OnboardingState } from "@/lib/onboarding-types";
 import Link from "next/link";
-import { Share2, Twitter, LineChart } from "lucide-react";
+import { LineChart } from "lucide-react";
+import { ShareActionBar } from "@/components/share/ShareActionBar";
+import { profileShareUrl } from "@/lib/share-utils";
 import { trackEvent, getStoredHeroVariant } from "@/lib/track";
 
 interface OnboardingDoneProps {
@@ -16,7 +18,6 @@ interface OnboardingDoneProps {
 
 export function OnboardingDone({ state, onContinue, yearlyCheckoutHref }: OnboardingDoneProps) {
   const t = useTranslations("onboarding");
-  const [copied, setCopied] = useState(false);
   const accent = state.accentColor;
 
   // Funnel end-point: reaching this screen = huevsite published. The stored
@@ -41,16 +42,6 @@ export function OnboardingDone({ state, onContinue, yearlyCheckoutHref }: Onboar
   }, []);
   const displayName = state.linktreeData?.displayName || state.githubData?.name || state.username || "builder";
   const firstName = displayName.split(" ")[0] || "builder";
-
-  const copyLink = () => {
-    navigator.clipboard.writeText(`huevsite.io/${state.username}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-    `${t("doneTweetText")} https://huevsite.io/${state.username}`
-  )}`;
 
   return (
     <div className="landing min-h-screen bg-[var(--bg)] flex items-center justify-center p-6 relative overflow-hidden font-display">
@@ -99,16 +90,14 @@ export function OnboardingDone({ state, onContinue, yearlyCheckoutHref }: Onboar
         </div>
 
         {/* URL Card */}
-        <div 
-          className="w-full bg-black/40 border rounded-2xl p-5 mb-10 group cursor-pointer transition-all hover:bg-black/60"
+        <div
+          className="w-full bg-black/40 border rounded-2xl p-5 mb-10"
           style={{ borderColor: `${accent}30` }}
-          onClick={copyLink}
         >
-          <div className="text-[10px] font-mono text-[var(--text-muted)] uppercase tracking-widest mb-2 flex justify-between">
-            <span>{t("donePublicUrl")}</span>
-            {copied && <span style={{ color: accent }}>{t("doneCopied")}</span>}
+          <div className="text-[10px] font-mono text-[var(--text-muted)] uppercase tracking-widest mb-2 text-left">
+            {t("donePublicUrl")}
           </div>
-          <div className="text-xl font-mono tracking-tight">
+          <div className="text-left text-xl font-mono tracking-tight [overflow-wrap:anywhere]">
             <span className="text-[var(--text-dim)]">huevsite.io/</span>
             <span style={{ color: accent }} className="font-bold">{state.username}</span>
           </div>
@@ -124,22 +113,12 @@ export function OnboardingDone({ state, onContinue, yearlyCheckoutHref }: Onboar
             {t("doneViewProfile")} <LineChart size={20} />
           </Link>
 
-          <div className="grid grid-cols-2 gap-3">
-            <a
-              href={tweetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 p-4 rounded-2xl bg-[var(--surface2)] border border-[var(--border-bright)] text-sm font-bold hover:bg-[var(--surface)] transition-all"
-            >
-              <Twitter size={18} /> {t("doneTweet")}
-            </a>
-            <button
-              onClick={copyLink}
-              className="flex items-center justify-center gap-2 p-4 rounded-2xl bg-[var(--surface2)] border border-[var(--border-bright)] text-sm font-bold hover:bg-[var(--surface)] transition-all"
-            >
-              <Share2 size={18} /> {t("doneShare")}
-            </button>
-          </div>
+          <ShareActionBar
+            url={profileShareUrl(state.username)}
+            title={displayName}
+            text={t("doneTweetText")}
+            onShare={(channel) => trackEvent("profile_share_click", { source: "onboarding", channel })}
+          />
 
           {yearlyCheckoutHref && (
             <a href={yearlyCheckoutHref} className="ou-next !py-3 !flex !justify-center">

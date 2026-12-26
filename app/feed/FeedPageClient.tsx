@@ -1,21 +1,25 @@
 "use client";
 
 import { useEffect, useState, useRef, Suspense, useMemo } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import LocaleToggle from "@/components/LocaleToggle";
-import { BadgeCheck, Loader2, Activity as ActivityIcon, ArrowUpRight, Users, UserPlus, ChevronUp, AlertCircle, Rocket, Share2 } from "lucide-react";
+import { BadgeCheck, Loader2, Activity as ActivityIcon, ArrowUpRight, Users, UserPlus, ChevronUp, AlertCircle, CalendarClock, Rocket } from "lucide-react";
+import { formatLaunchDate, isWeeklyLimitReached, type WeeklyQuota } from "@/lib/launch-limit";
 import { parseLaunchShareParams } from "@/lib/launch-share";
 import { parseLaunchSort, type LaunchSort } from "@/lib/launch-sort";
 import { trackEvent } from "@/lib/track";
-import { withHuevsiteUtm } from "@/lib/utm";
+import { buildersHuntHref } from "@/lib/outbound-utm";
+import { launchShareUrl } from "@/lib/share-utils";
+import { ShareMenu } from "@/components/share/ShareMenu";
 import { trackClick } from "@/components/analytics/AnalyticsTracker";
 import { DiscoveryRail } from "@/components/discovery/DiscoveryRail";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
-import { sponsorUrl, type Sponsor } from "@/lib/sponsor";
+import { BuildOfTheWeek } from "@/components/discovery/BuildOfTheWeek";
+import { sponsorUrl, weeklySponsorHref, type Sponsor } from "@/lib/sponsor";
 
 type FeedT = ReturnType<typeof useTranslations>;
 
@@ -172,8 +176,9 @@ function ActivityGroup({ group, index }: { group: Activity[]; index: number }) {
   );
 }
 
-function FeedContent() {
+function FeedContent({ showBuildOfTheWeek }: { showBuildOfTheWeek: boolean }) {
   const t = useTranslations("feed");
+  const locale = useLocale();
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -196,11 +201,11 @@ function FeedContent() {
   const [launchRetry, setLaunchRetry] = useState(0);
   const [votedIds, setVotedIds] = useState<string[]>([]);
   const [sponsor, setSponsor] = useState<Sponsor | null>(null);
+  const [weeklyQuota, setWeeklyQuota] = useState<WeeklyQuota | null>(null);
   const [stackFilter, setStackFilter] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
-  const [shareToast, setShareToast] = useState(false);
   const highlightDone = useRef(false);
   const supabase = createClient();
 
@@ -237,6 +242,7 @@ function FeedContent() {
           setLaunches(data.launches);
           setVotedIds(data.votedIds ?? []);
           setSponsor(data.sponsor ?? null);
+          setWeeklyQuota(data.weeklyQuota ?? null);
           setTotalPages(1);
         } else {
           const typeParam = filterType !== "all" ? `&type=${filterType}` : "";
@@ -355,26 +361,6 @@ function FeedContent() {
     );
   }, [sharedLaunchId, loading, tab, launches]);
 
-  const shareLaunch = async (launch: any) => {
-    const url = `${window.location.origin}/feed?launch=${launch.id}`;
-    trackEvent("launch_share_click", { launchId: launch.id });
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title: launch.title, url });
-        return;
-      } catch {
-        /* user cancelled — fall through to copy */
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setShareToast(true);
-      setTimeout(() => setShareToast(false), 2500);
-    } catch {
-      /* clipboard unavailable */
-    }
-  };
-
   const stackChips = useMemo(() => {
     const freq = new Map<string, number>();
     launches.forEach((l: any) => (l.stack || []).forEach((s: string) => freq.set(s, (freq.get(s) || 0) + 1)));
@@ -391,11 +377,11 @@ function FeedContent() {
     >
       <DiscoveryHeader currentUserId={currentUserId} />
       <div className="max-w-[1440px] mx-auto w-full px-6 lg:px-10 py-10 flex flex-col lg:flex-row gap-6 items-start">
-      <div className="flex-1 min-w-0">
+      <div className="w-full min-w-0 flex-1">
       <header className="mb-8 max-w-2xl">
         <div className="section-label mb-2">{t("sectionLabel")}</div>
-        <h1 className="text-4xl font-extrabold tracking-tighter">{t("title")}</h1>
-        <p className="mt-3 text-sm leading-relaxed text-[var(--text-dim)]">
+        <h1 className="text-balance text-4xl font-extrabold tracking-tighter">{t("title")}</h1>
+        <p className="mt-3 text-pretty text-sm leading-relaxed text-[var(--text-dim)]">
           {t("subtitle")}
         </p>
       </header>
@@ -411,6 +397,31 @@ function FeedContent() {
           </button>
         ))}
       </div>
+
+        {tab === "launches" && <BuildOfTheWeek enabled={showBuildOfTheWeek} />}
+
+        {tab === "launches" && !showBuildOfTheWeek && (
+          <p className="mb-5 max-w-2xl text-pretty text-sm leading-relaxed text-[var(--text-dim)]">
+            <span className="font-bold text-white">{t("buildOfTheWeek")}.</span> {t("buildOfTheWeekRule")}
+          </p>
+        )}
+
+        {tab === "launches" && weeklyQuota?.nextAvailableAt && isWeeklyLimitReached(weeklyQuota) && (
+          <div className="mb-5 flex flex-wrap items-center gap-x-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5">
+            <p className="flex min-w-0 flex-1 basis-64 items-center gap-2.5 py-1.5 text-pretty text-sm leading-relaxed text-white/80">
+              <CalendarClock size={16} className="shrink-0 text-[var(--accent)]" aria-hidden />
+              <span>{t("weeklySlotUsed", { date: formatLaunchDate(weeklyQuota.nextAvailableAt, locale) })}</span>
+            </p>
+            {weeklyQuota.existingLaunchId && (
+              <a
+                href={`#launch-${weeklyQuota.existingLaunchId}`}
+                className="inline-flex min-h-11 items-center rounded-lg text-sm font-bold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+              >
+                {t("weeklySlotView")}
+              </a>
+            )}
+          </div>
+        )}
 
         {tab === "activity" && (
         <div className="mt-4 mb-6 flex gap-2">
@@ -513,25 +524,27 @@ function FeedContent() {
 
           {sponsor && sponsorUrl(sponsor.website_url) && (
             <a
-              href={sponsorUrl(sponsor.website_url)}
+              href={weeklySponsorHref(sponsor, "feed_weekly_sponsor")}
               target="_blank"
               rel="sponsored noopener noreferrer"
-              className="flex items-center gap-4 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/[0.05] p-4 hover:border-[var(--accent)]/60"
+              className="flex items-center gap-4 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/[0.05] p-4 transition-colors hover:border-[var(--accent)]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             >
               {sponsorUrl(sponsor.logo_url) && (
                 <img src={sponsorUrl(sponsor.logo_url)} alt="" className="h-12 w-12 rounded-lg bg-white/5 object-contain" />
               )}
               <div className="min-w-0 flex-1">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--accent)]">Sponsor de la semana</p>
+                <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--accent)]">{t("weeklySponsorLabel")}</p>
                 <p className="mt-1 break-words font-bold text-white">{sponsor.company_name}</p>
                 <p className="break-words text-sm text-zinc-400">{sponsor.tagline}</p>
               </div>
               <ArrowUpRight size={18} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
             </a>
           )}
-          <Link href="/feed/sponsor" className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white">
-            Sponsoreá Builders Hunt <ArrowUpRight size={13} aria-hidden="true" />
-          </Link>
+          {!showBuildOfTheWeek && (
+            <Link href="/feed/sponsor" className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white">
+              {t("buildOfTheWeekSponsor")} <ArrowUpRight size={13} aria-hidden="true" />
+            </Link>
+          )}
 
           {stackChips.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -601,7 +614,7 @@ function FeedContent() {
                     }${highlightId === launch.id ? " launch-highlight" : ""}`}
                   >
                     <div className="flex flex-col items-center justify-center w-6 sm:w-7 shrink-0">
-                      <span className="text-sm font-black text-[var(--text-muted)]">
+                      <span className="text-sm font-black tabular-nums text-[var(--text-muted)]">
                         {rank}
                       </span>
                     </div>
@@ -643,7 +656,7 @@ function FeedContent() {
                           <>
                             <span>•</span>
                             <a
-                              href={withHuevsiteUtm(launch.link, "feed")}
+                              href={buildersHuntHref(launch.link)}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => launch.userId && launch.blockId && trackClick(launch.userId, launch.blockId)}
@@ -676,16 +689,16 @@ function FeedContent() {
                         title={t("upvote")}
                       >
                         <ChevronUp size={16} />
-                        <span className="text-xs font-black">{launch.upvoteCount || 0}</span>
+                        <span className="text-xs font-black tabular-nums">{launch.upvoteCount || 0}</span>
                       </button>
-                      <button
-                        onClick={() => shareLaunch(launch)}
-                        className="flex items-center justify-center rounded-xl border border-white/10 py-1.5 text-white/40 transition-all hover:text-white hover:border-white/30"
-                        title={t("shareLaunch")}
-                        aria-label={t("shareLaunch")}
-                      >
-                        <Share2 size={13} />
-                      </button>
+                      <ShareMenu
+                        url={launchShareUrl(launch.id)}
+                        title={launch.title}
+                        text={t("shareLaunchText", { title: launch.title })}
+                        label={t("shareLaunchLabel", { title: launch.title })}
+                        onShare={(channel) => trackEvent("launch_share_click", { launchId: launch.id, channel })}
+                        className="flex min-h-11 w-full items-center justify-center rounded-xl border border-white/10 text-white/60 transition-colors hover:border-white/30 hover:text-white active:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      />
                     </div>
                   </div>
                 );
@@ -748,11 +761,6 @@ function FeedContent() {
         weekLaunches={launches.map((l: any) => ({ id: l.id, userId: l.userId, title: l.title, upvoteCount: l.upvoteCount, featured: !!l.featured }))}
       />
       </div>
-      {shareToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-black text-black shadow-2xl">
-          {t("shareLaunchCopied")}
-        </div>
-      )}
     </div>
   );
 }
@@ -808,10 +816,10 @@ function FeedSkeleton() {
   );
 }
 
-export default function FeedPageClient() {
+export default function FeedPageClient({ showBuildOfTheWeek }: { showBuildOfTheWeek: boolean }) {
   return (
     <Suspense fallback={<FeedSkeleton />}>
-      <FeedContent />
+      <FeedContent showBuildOfTheWeek={showBuildOfTheWeek} />
     </Suspense>
   );
 }

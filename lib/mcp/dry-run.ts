@@ -109,7 +109,7 @@ export function dryRunStore(real: McpStore): DryRunStore {
     },
     async createLaunch() {
       // announce_launch no acepta dry_run: las reglas de lanzamiento viven en la
-      // base (cupo mensual, semana repetida) y simularlas daría un sí que puede ser un no.
+      // base (cupo semanal y mensual) y simularlas daría un sí que puede ser un no.
       throw new Error("dry_run no simula lanzamientos");
     },
     async syncGithub() {

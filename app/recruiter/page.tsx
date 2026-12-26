@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import { getLocale } from '@/lib/locale';
 import { SITE_URL } from '@/lib/site-url';
-import { canonical, keywordsFor } from '@/lib/seo';
+import { keywordsFor, ogImageUrl, pageMetadata } from '@/lib/seo';
 import { safeJsonLd } from '@/lib/json-ld';
 import { breadcrumbLd, collectionPageLd } from '@/lib/structured-data';
 import Link from 'next/link';
@@ -80,16 +80,14 @@ async function getTalent(): Promise<RecruiterTalent[]> {
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations('recruiter');
     const locale = await getLocale();
-    const title = t('metaTitle');
-    const description = t('metaDescription');
-    return {
-        title,
-        description,
+    return pageMetadata({
+        path: '/recruiter',
+        title: t('metaTitle'),
+        description: t('metaDescription'),
+        locale,
         keywords: keywordsFor('recruiter', locale),
-        alternates: { canonical: canonical('/recruiter') },
-        openGraph: { title, description, url: canonical('/recruiter'), type: 'website', siteName: 'huevsite.io' },
-        twitter: { card: 'summary_large_image', title, description },
-    };
+        image: ogImageUrl('/'),
+    });
 }
 
 export default async function RecruiterDashboard() {

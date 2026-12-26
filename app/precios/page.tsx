@@ -8,7 +8,7 @@ import { parseHeroVariant } from "@/lib/checkout-intent";
 import { HERO_VARIANT_KEY } from "@/lib/track";
 import LocaleToggle from "@/components/LocaleToggle";
 import { getLocale } from "@/lib/locale";
-import { canonical, keywordsFor } from "@/lib/seo";
+import { canonical, keywordsFor, pageMetadata } from "@/lib/seo";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, pricingLd } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
@@ -24,18 +24,15 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata() {
   const t = await getTranslations("pricing");
   const locale = await getLocale();
-  const title = t("pageMetaTitle");
-  const description = t("pageMetaDescription");
-  return {
-    title,
-    description,
+  // The page carries utm_* through to checkout: the canonical keeps every
+  // campaign variant collapsed into one indexed URL.
+  return pageMetadata({
+    path: "/precios",
+    title: t("pageMetaTitle"),
+    description: t("pageMetaDescription"),
+    locale,
     keywords: keywordsFor("pricing", locale),
-    // The page carries utm_* through to checkout — canonical keeps every
-    // campaign variant collapsed into one indexed URL.
-    alternates: { canonical: canonical("/precios") },
-    openGraph: { title, description, url: canonical("/precios"), type: "website", siteName: "huevsite.io" },
-    twitter: { card: "summary_large_image", title, description },
-  };
+  });
 }
 
 export default async function PreciosPage({

@@ -5,10 +5,9 @@ import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { ProjectBlockData, ProjectStatus } from "@/lib/profile-types";
 import { getLaunchCountdownDays } from "@/lib/project-lifecycle";
-import { withHuevsiteUtm } from "@/lib/utm";
+import { profileProjectHref } from "@/lib/outbound-utm";
 import { hiResFaviconUrl } from "@/lib/favicon";
 import { ExternalLink } from "lucide-react";
-import { safeHref } from "@/lib/safe-url";
 
 interface Props {
   data: ProjectBlockData;
@@ -59,8 +58,7 @@ export function ProjectBlock({ data, accentColor }: Props) {
   // Vista media: la imagen ocupa el bloque, como Media, y el link queda visible.
   // Sin foto igual se muestra: título + link, sin el preview de código.
   if (data.display === "media") {
-    const href = link !== "#" ? safeHref(withHuevsiteUtm(link, "profile"), "") : "";
-    const liveHref = href && href !== "#" ? href : "";
+    const liveHref = link !== "#" ? profileProjectHref(link, "project_media", "") : "";
     const Wrapper = liveHref ? "a" : "div";
     const host = liveHref ? linkHost(liveHref) : "";
     return (
@@ -189,7 +187,7 @@ export function ProjectBlock({ data, accentColor }: Props) {
 
           {link !== "#" && (
             <a
-              href={withHuevsiteUtm(link, "profile")}
+              href={profileProjectHref(link, "project_card")}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest hover:translate-x-1 transition-transform"

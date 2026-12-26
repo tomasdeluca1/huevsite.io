@@ -9,7 +9,7 @@ import { claudeConfig, cursorConfig, cursorInstallLink, tokenConfig, vscodeConfi
 import { MCP_TOOL_NAMES } from "@/lib/mcp/tools";
 import { safeJsonLd } from "@/lib/json-ld";
 import { getLocale } from "@/lib/locale";
-import { canonical } from "@/lib/seo";
+import { canonical, pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
 import { breadcrumbLd, ORGANIZATION_ID, PERSON_ID } from "@/lib/structured-data";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
@@ -19,11 +19,11 @@ const MCP_URL = `${SITE_URL}/api/mcp`;
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("mcpDocs");
   const locale = await getLocale();
-  const title = t("metaTitle");
-  const description = t("metaDescription");
-  return {
-    title,
-    description,
+  return pageMetadata({
+    path: "/mcp",
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    locale,
     keywords: [
       "mcp huevsite",
       t("keywordConnectAgent"),
@@ -35,23 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
       t("keywordUpdateProfile"),
       "Tomás Deluca",
     ],
-    alternates: { canonical: canonical("/mcp") },
-    openGraph: {
-      title,
-      description,
-      url: canonical("/mcp"),
-      type: "website",
-      siteName: "huevsite.io",
-      locale: locale === "en" ? "en_US" : "es_AR",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      site: "@huevsite_io",
-      creator: "@huevsite_io",
-    },
-  };
+  });
 }
 
 export default async function McpDocsPage() {

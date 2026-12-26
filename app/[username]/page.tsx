@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { profileService } from "@/lib/profile-service";
 import { ProfileGrid } from "@/components/profile/ProfileGrid";
 import { notFound } from "next/navigation";
@@ -20,7 +21,7 @@ import { SITE_URL } from "@/lib/site-url";
 import { safeJsonLd } from "@/lib/json-ld";
 import { PERSON_ID, PERSON_SAME_AS, PERSON_URL, TOMAS_USERNAME } from "@/lib/creator";
 import { breadcrumbLd, profilePageLd } from "@/lib/structured-data";
-import { keywordsFor } from "@/lib/seo";
+import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/locale";
 import { Logo } from "@/components/brand/Logo";
 import { LinksProfile } from "@/components/profile/LinksProfile";
@@ -36,16 +37,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;
   const profile = await profileService.getProfile(username);
 
-  if (!profile) return { title: "Usuario no encontrado | huevsite.io" };
+  const t = await getTranslations("profile");
+  if (!profile) return { title: t("metaNotFound") };
 
   const heroBlock = profile.blocks.find(b => b.type === 'hero');
   const rawTagline = (heroBlock as any)?.tagline || profile.tagline || '';
-  const tagline = rawTagline || 'Builder en huevsite.io';
 
   const ogImageVersion = profile.ogImageVersion || "botw-none-default";
   // Use a winner-aware cache buster so social crawlers fetch a fresh OG image
   // when the current Builder of the Week changes and the badge state flips.
-  const ogImageUrl = `${SITE_URL}/api/og/${username}?v=${encodeURIComponent(ogImageVersion)}`;
+  const ogImageUrl = `${SITE_URL}/api/og/${encodeURIComponent(profile.username)}?v=${encodeURIComponent(ogImageVersion)}`;
 
   // Build a title (~50-60 chars) and description (~110-160 chars) so social
   // previews aren't flagged as too short. Lead with the name + a descriptor.
@@ -53,14 +54,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`;
   const displayName = profile.displayName || profile.username;
   const roles = Array.isArray((profile as any).roles) ? (profile as any).roles.filter(Boolean) : [];
-  const hasRealTagline = Boolean(rawTagline);
-  const descriptor = hasRealTagline
-    ? rawTagline
-    : roles.length
-      ? roles.slice(0, 2).join(" · ")
-      : "Builder en huevsite.io";
+  const descriptor = rawTagline || (roles.length ? roles.slice(0, 2).join(" · ") : t("metaFallbackDescriptor"));
 
-  const baseTitle = `${displayName} — ${descriptor}`;
+  const baseTitle = `${displayName}: ${descriptor}`;
   // Keep the title around 50-60 chars: enrich short ones with @handle + brand.
   const ogTitle = clamp(
     baseTitle.length >= 50
@@ -69,10 +65,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     66
   );
   // Keep the description around 110-160 chars.
+  const identity = { name: displayName, username: profile.username };
   const ogDescription = clamp(
-    hasRealTagline
-      ? `${rawTagline} · Conocé los proyectos, el stack, las métricas y los logros de ${displayName} (@${profile.username}) en huevsite.io.`
-      : `Conocé los proyectos, el stack, las métricas y los logros de ${displayName} (@${profile.username}) en huevsite.io — el perfil para builders que muestran lo que shippean.`,
+    rawTagline ? t("metaDescriptionWithTagline", { tagline: rawTagline, ...identity }) : t("metaDescription", identity),
     160
   );
 
@@ -85,9 +80,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .flatMap((b) => ((b as any)?.items ?? (b as any)?.data?.items ?? []) as string[])
     .filter((item): item is string => typeof item === "string" && item.length > 0);
 
-  return {
+  return pageMetadata({
+    path: `/${profile.username}`,
     title: ogTitle,
     description: ogDescription,
+    locale,
     keywords: [
       ...keywordsFor("profile", locale),
       displayName,
@@ -95,29 +92,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ...roles.slice(0, 4),
       ...Array.from(new Set(stackItems)).slice(0, 10),
     ].filter(Boolean),
-    alternates: {
-      canonical: `${SITE_URL}/${profile.username}`,
-    },
-    openGraph: {
-      title: ogTitle,
-      description: ogDescription,
-      url: `${SITE_URL}/${profile.username}`,
-      images: [
-        {
-          url: ogImageUrl,
-          width: 1200,
-          height: 630,
-          alt: `${displayName} (@${profile.username}) en huevsite.io`,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: ogTitle,
-      description: ogDescription,
-      images: [ogImageUrl],
-    },
-  };
+    image: ogImageUrl,
+    imageAlt: t("metaImageAlt", identity),
+  });
 }
 
 export default async function ProfilePage({ params, searchParams }: Props) {

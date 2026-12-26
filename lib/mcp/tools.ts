@@ -1,6 +1,7 @@
 import { isValidCountry } from "@/lib/countries";
 import { isCreateEcho, isPublicProjectBlock } from "@/lib/avances-builders";
-import { compareWeeks, currentLaunchWeek } from "@/lib/launch-week";
+import { compareWeeks, currentLaunchWeek, launchWeekStart } from "@/lib/launch-week";
+import { weeklyLimitMessage } from "@/lib/launch-limit";
 import { runDryRun } from "@/lib/mcp/dry-run";
 import { applyPatch, boardBlocks, layoutView, planTidy, type LayoutPatch } from "@/lib/mcp/layout";
 import { effectiveBlockLimit, launchPlanIsPro } from "@/lib/mcp/limits";
@@ -410,12 +411,15 @@ export async function announceLaunch(store: McpStore, userId: string, raw: unkno
   if ("ok" in profile) return profile;
   const isPro = launchPlanIsPro(profile);
   const week = parsed.data.week || currentLaunchWeek();
+  // 2026-W99 pasa el regex pero no existe: compareWeeks lo daría por la semana actual.
+  if (!launchWeekStart(week)) return toolError("invalid", "Esa semana no existe. Usá el formato 2026-W05.");
   const cmp = compareWeeks(week, currentLaunchWeek());
   if (cmp < 0) return toolError("past_week", "No se puede lanzar en una semana que ya pasó.");
   if (cmp > 0 && !isPro) return toolError("pro_required", "Programar un lanzamiento futuro es una función Pro.");
 
   const result = await store.createLaunch(parsed.data.project_id, userId, week, isPro);
   if (!result.ok) {
+    if (result.error === "weekly_limit") return toolError(result.error, weeklyLimitMessage(result.quota));
     const messages: Record<string, string> = {
       not_owner: "No encontramos ese proyecto en tu perfil, o no es un bloque de proyecto.",
       no_link: "El proyecto necesita un link http(s) para lanzarse.",
@@ -606,7 +610,7 @@ export const MCP_TOOLS: Array<{
   },
   {
     name: "announce_launch",
-    description: "Lanza un proyecto en Builders Hunt, en la semana actual o en una futura si el plan es Pro. Free: un lanzamiento por mes calendario. El proyecto necesita un link http(s).",
+    description: "Lanza un proyecto en Builders Hunt, en la semana actual o en una futura si el plan es Pro. Build of the Week es una competencia semanal: un producto por builder por semana (lunes a domingo, UTC). Free: además, un lanzamiento por mes calendario. El proyecto necesita un link http(s).",
     inputSchema: announceLaunchInputSchema,
     handler: (store, userId, args) => announceLaunch(store, userId, args),
   },

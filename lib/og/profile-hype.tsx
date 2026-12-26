@@ -6,7 +6,7 @@
  *   photo     circle d=210 centered (600, 252)        -> y 147..357
  *   badges    arc r=162 above the photo, -150..-30deg -> top >= 60
  *   stickers  BOTW (bottom-left) + SCORE ticket (bottom-right), end y <= 384
- *   name      y 420.., @user pill right under it
+ *   name      y 428.., fitted to two lines, @user pill right under it
  *
  * Satori rules respected: every multi-child div is display:flex, gradients
  * carry an explicit angle, no CSS filters, every glyph that the fonts lack
@@ -14,25 +14,15 @@
  * (the earlier 1100-dot SVG grain cost ~3s per render).
  */
 import { ProfileBadge, ProfileData } from "@/lib/profile-types";
+import { BADGE_VISUALS } from "@/lib/badge-visuals";
+import { BRAND } from "@/lib/brand";
 import { BadgeIcon } from "@/lib/og/badge-icons";
-import { OgLogo, truncate } from "@/lib/og/shared";
+import { DISPLAY_FONT, FitText, MONO_FONT, OgLogo, truncate, withAlpha } from "@/lib/og/shared";
 
-export const LIME = "#C8FF00";
-export const INK = "#050505";
-
-// Same brand gradients as BADGE_VISUALS in components/profile/BadgeItem.tsx,
-// keyed by every ProfileBadgeKey in lib/profile-types.ts.
-export const BADGE_OG_VISUALS: Record<string, { bg: string }> = {
-  profile_complete: { bg: "linear-gradient(135deg, #3b82f6, #6366f1, #8b5cf6)" },
-  active_this_week: { bg: "linear-gradient(135deg, #10b981, #34d399, #6ee7b7)" },
-  twitter_connected: { bg: "linear-gradient(135deg, #1d9bf0, #0ea5e9, #38bdf8)" },
-  github_linked: { bg: "linear-gradient(135deg, #6e7681, #8b949e, #c9d1d9)" },
-  multi_block: { bg: "linear-gradient(135deg, #a855f7, #7c3aed, #6366f1)" },
-  rising_builder: { bg: "linear-gradient(135deg, #f59e0b, #f97316, #ef4444)" },
-  builder_of_the_week: { bg: "linear-gradient(135deg, #f59e0b, #fbbf24, #fde68a)" },
-  premium: { bg: "linear-gradient(135deg, #84cc16, #C8FF00, #bef264)" },
-  ambassador: { bg: "linear-gradient(135deg, #ec4899, #a855f7, #d946ef)" },
-};
+const LIME = BRAND.color.accent;
+const INK = BRAND.color.bg;
+const lime = (alpha: number) => withAlpha(LIME, alpha);
+const ink = (alpha: number) => withAlpha(INK, alpha);
 
 export type RealStat = { label: string; value: number };
 
@@ -55,16 +45,8 @@ const CY = 252;
 const PHOTO = 210;
 const ORBIT = 162;
 const BADGE = 60;
+const NAME_WIDTH = 550;
 const HALO = BADGE + 28 + 4;
-
-function nameSize(name: string) {
-  const n = name.length;
-  if (n <= 10) return 82;
-  if (n <= 14) return 70;
-  if (n <= 18) return 58;
-  if (n <= 22) return 50;
-  return 44; // long names wrap to 2 lines at most (550px box)
-}
 
 function Rays({ count = 40 }: { count?: number }) {
   const R = 760;
@@ -76,7 +58,7 @@ function Rays({ count = 40 }: { count?: number }) {
   return (
     <svg width={1200} height={630} viewBox="0 0 1200 630" style={{ position: "absolute", left: 0, top: 0 }}>
       {pts.map((p, i) => (
-        <polygon key={i} points={p} fill="rgba(200,255,0,0.075)" />
+        <polygon key={i} points={p} fill={lime(0.075)} />
       ))}
     </svg>
   );
@@ -106,10 +88,10 @@ function StarIcon({ size = 20, color = INK }: { size?: number; color?: string })
 }
 
 function GlowBadge({ badge, size }: { badge: ProfileBadge; size: number }) {
-  const v = BADGE_OG_VISUALS[badge.key];
+  const v = BADGE_VISUALS[badge.key];
   const halo = size + 28;
   return (
-    <div style={{ width: halo, height: halo, display: "flex", alignItems: "center", justifyContent: "center", backgroundImage: `radial-gradient(circle at ${halo / 2}px ${halo / 2}px, rgba(200,255,0,0.55) 0%, rgba(200,255,0,0.18) 55%, rgba(5,5,5,0) 72%)` }}>
+    <div style={{ width: halo, height: halo, display: "flex", alignItems: "center", justifyContent: "center", backgroundImage: `radial-gradient(circle at ${halo / 2}px ${halo / 2}px, ${lime(0.55)} 0%, ${lime(0.18)} 55%, ${ink(0)} 72%)` }}>
     <div style={{ display: "flex", padding: 2, borderRadius: 999, background: LIME }}>
     <div
       style={{
@@ -119,7 +101,7 @@ function GlowBadge({ badge, size }: { badge: ProfileBadge; size: number }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: v?.bg || "linear-gradient(135deg, #3f3f46, #71717a)",
+        background: v?.bg || BRAND.color.slate,
         border: `4px solid ${INK}`,
       }}
     >
@@ -150,8 +132,8 @@ function StatSticker({ stat, side, rotate }: { stat: RealStat; side: "left" | "r
         boxShadow: `0 0 0 3px ${LIME}`,
       } as any}
     >
-      <span style={{ display: "flex", fontFamily: "JetBrainsMono", fontSize: 60, fontWeight: 700, color: INK, lineHeight: 1 }}>{stat.value}</span>
-      <span style={{ display: "flex", marginTop: 6, fontFamily: "JetBrainsMono", fontSize: 15, fontWeight: 700, color: INK, letterSpacing: "0.14em", textTransform: "uppercase" }}>{stat.label}</span>
+      <span style={{ display: "flex", fontFamily: MONO_FONT, fontSize: 60, fontWeight: 700, color: INK, lineHeight: 1 }}>{stat.value}</span>
+      <span style={{ display: "flex", marginTop: 6, fontFamily: MONO_FONT, fontSize: 15, fontWeight: 700, color: INK, letterSpacing: "0.14em", textTransform: "uppercase" }}>{stat.label}</span>
     </div>
   );
 }
@@ -164,34 +146,33 @@ export type ProfileHypeProps = {
   avatarSrc: string | null;
   badges: ProfileBadge[];
   stats: RealStat[];
-  fontLoaded: boolean;
 };
 
-export function ProfileHypeCard({ username, displayName, score, isWinner, avatarSrc, badges, stats, fontLoaded }: ProfileHypeProps) {
+export function ProfileHypeCard({ username, displayName, score, isWinner, avatarSrc, badges, stats }: ProfileHypeProps) {
   const orbit = badges.slice(0, 5);
   const angles = orbit.length === 1 ? [-90] : orbit.map((_, i) => -150 + (120 / (orbit.length - 1)) * i);
-  const name = truncate(displayName, 34);
+  const name = displayName.trim() || username;
   const leftStat = stats.find((s) => s.label === "Proyectos") || stats[0];
   const rightStat = stats.find((s) => s !== leftStat && s.label === "Stars") || stats.find((s) => s !== leftStat);
-  const handle = truncate(username, 24);
+  const handle = truncate(username, 34);
 
   return (
-    <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: INK, fontFamily: fontLoaded ? "Bricolage" : "sans-serif" }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: INK, fontFamily: DISPLAY_FONT }}>
       <Rays />
       {/* grain: one tiled dot layer (cheap, replaces the per-dot SVG) */}
       <div style={{ position: "absolute", left: 0, top: 0, width: 1200, height: 630, display: "flex", backgroundImage: "radial-gradient(rgba(255,255,255,0.10) 1px, transparent 1px)", backgroundSize: "23px 19px" }} />
 
       <Starburst outer={166} inner={142} points={22} stroke={LIME} rotate={4} />
       <Starburst outer={150} inner={126} points={20} fill={LIME} />
-      <div style={{ position: "absolute", left: CX - 260, top: CY - 260, width: 520, height: 520, display: "flex", backgroundImage: "radial-gradient(circle at 260px 260px, rgba(200,255,0,0.45) 0%, rgba(200,255,0,0.12) 40%, rgba(5,5,5,0) 70%)" }} />
+      <div style={{ position: "absolute", left: CX - 260, top: CY - 260, width: 520, height: 520, display: "flex", backgroundImage: `radial-gradient(circle at 260px 260px, ${lime(0.45)} 0%, ${lime(0.12)} 40%, ${ink(0)} 70%)` }} />
 
       {/* photo */}
-      <div style={{ position: "absolute", left: CX - PHOTO / 2, top: CY - PHOTO / 2, width: PHOTO, height: PHOTO, display: "flex", borderRadius: 999, border: `7px solid ${INK}`, background: "#111" }}>
+      <div style={{ position: "absolute", left: CX - PHOTO / 2, top: CY - PHOTO / 2, width: PHOTO, height: PHOTO, display: "flex", borderRadius: 999, border: `7px solid ${INK}`, background: BRAND.color.surface }}>
         {avatarSrc ? (
           <img src={avatarSrc} width={PHOTO - 14} height={PHOTO - 14} style={{ width: PHOTO - 14, height: PHOTO - 14, borderRadius: 999, objectFit: "cover" }} />
         ) : (
-          <div style={{ width: PHOTO - 14, height: PHOTO - 14, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", background: "#111", color: LIME, fontSize: 110, fontWeight: 900 }}>
-            {(name.charAt(0) || "?").toUpperCase()}
+          <div style={{ width: PHOTO - 14, height: PHOTO - 14, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", background: BRAND.color.surface, color: LIME, fontSize: 110, fontWeight: 900 }}>
+            {(Array.from(name)[0] || "?").toUpperCase()}
           </div>
         )}
       </div>
@@ -220,20 +201,18 @@ export function ProfileHypeCard({ username, displayName, score, isWinner, avatar
 
       {/* score ticket */}
       <div style={{ position: "absolute", left: 688, top: 300, width: 150, display: "flex", flexDirection: "column", alignItems: "center", padding: "8px 0 6px", background: INK, border: `3px solid ${LIME}`, borderRadius: 16, transform: "rotate(8deg)" }}>
-        <span style={{ display: "flex", fontFamily: "JetBrainsMono", fontSize: 13, fontWeight: 700, color: LIME, letterSpacing: "0.22em" }}>SCORE</span>
-        <span style={{ display: "flex", fontFamily: "JetBrainsMono", fontSize: score >= 10000 ? 36 : 46, fontWeight: 700, color: "white", lineHeight: 1 }}>{score}</span>
+        <span style={{ display: "flex", fontFamily: MONO_FONT, fontSize: 13, fontWeight: 700, color: LIME, letterSpacing: "0.22em" }}>SCORE</span>
+        <span style={{ display: "flex", fontFamily: MONO_FONT, fontSize: score >= 10000 ? 36 : 46, fontWeight: 700, color: "white", lineHeight: 1 }}>{score}</span>
       </div>
 
       {/* dark backdrop so rays never cross the name (small gradient = cheap) */}
-      <div style={{ position: "absolute", left: 260, top: 380, width: 680, height: 230, display: "flex", backgroundImage: "radial-gradient(ellipse at 340px 115px, rgba(5,5,5,0.95) 0%, rgba(5,5,5,0.85) 45%, rgba(5,5,5,0) 70%)" }} />
+      <div style={{ position: "absolute", left: 260, top: 380, width: 680, height: 230, display: "flex", backgroundImage: `radial-gradient(ellipse at 340px 115px, ${ink(0.95)} 0%, ${ink(0.85)} 45%, ${ink(0)} 70%)` }} />
 
       {/* name + handle */}
-      <div style={{ position: "absolute", left: 325, top: 420, width: 550, display: "flex", flexDirection: "column", alignItems: "center" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", maxWidth: 550, justifyContent: "center", textAlign: "center", fontSize: nameSize(name), fontWeight: 900, color: "white", letterSpacing: "-0.035em", lineHeight: 1 }}>
-          {name}
-        </div>
-        <div style={{ display: "flex", marginTop: 12, alignItems: "center", padding: "6px 16px", borderRadius: 999, background: "rgba(5,5,5,0.85)", border: `2px solid ${LIME}` }}>
-          <span style={{ display: "flex", fontFamily: "JetBrainsMono", fontSize: 22, fontWeight: 700, color: LIME }}>@{handle}</span>
+      <div style={{ position: "absolute", left: CX - NAME_WIDTH / 2, top: 428, width: NAME_WIDTH, display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <FitText text={name} width={NAME_WIDTH} maxLines={2} max={80} min={40} maxHeight={104} align="center" />
+        <div style={{ display: "flex", marginTop: 12, alignItems: "center", padding: "6px 16px", borderRadius: 999, background: ink(0.85), border: `2px solid ${LIME}` }}>
+          <span style={{ display: "flex", fontFamily: MONO_FONT, fontSize: 22, fontWeight: 700, color: LIME }}>@{handle}</span>
         </div>
       </div>
 
@@ -242,8 +221,8 @@ export function ProfileHypeCard({ username, displayName, score, isWinner, avatar
       <div style={{ position: "absolute", left: 64, top: 62, display: "flex" }}>
         <OgLogo height={30} />
       </div>
-      <div style={{ position: "absolute", right: 64, top: 66, display: "flex", fontFamily: "JetBrainsMono", fontSize: 16, fontWeight: 700, color: LIME, letterSpacing: "0.12em" }}>
-        HUEVSITE.IO/{truncate(username, 14).toUpperCase()}
+      <div style={{ position: "absolute", right: 64, top: 66, display: "flex", fontFamily: MONO_FONT, fontSize: 16, fontWeight: 700, color: LIME, letterSpacing: "0.12em" }}>
+        HUEVSITE.IO/{truncate(username, 26).toUpperCase()}
       </div>
     </div>
   );

@@ -33,6 +33,7 @@ import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 import { SponsoredSlot } from "@/components/sponsors/SponsoredSlot";
 import { CrossPromoLink } from "@/components/promo/CrossPromoLink";
 import { crossPromoHref, referralHref } from "@/lib/cross-promo";
+import { withOutboundUtm } from "@/lib/outbound-utm";
 import { STUDIO_URL } from "@/lib/creator";
 import { AEO_FAQ, mergeFaqs } from "@/lib/aeo-faq";
 import type { Locale } from "@/lib/locale";
@@ -346,7 +347,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
 
         {/* Insignia oficial de Premios Tech.La 2026: tal cual la mandaron (sin cambiar colores ni proporciones). */}
         <a
-          href="https://www.premiostech.la/"
+          href={withOutboundUtm("https://www.premiostech.la/", { medium: "referral", campaign: "premios_techla", content: "landing_badge" })}
           target="_blank"
           rel="noopener noreferrer"
           className="block"

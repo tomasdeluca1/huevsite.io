@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { StackBlockData, CommunityBlockData, WritingBlockData } from "@/lib/profile-types";
 import { useBlockPreview } from "@/lib/block-preview-context";
+import { profileLinkHref } from "@/lib/outbound-utm";
 
 export function StackBlock({ data, accentColor }: { data: StackBlockData; accentColor: string }) {
   const items = data.items || [];
@@ -44,7 +45,7 @@ export function CommunityBlock({ data, accentColor }: { data: CommunityBlockData
 
   const formatUrl = (url?: string) => {
     if (!url) return "#";
-    return url.startsWith("http") ? url : `https://${url}`;
+    return profileLinkHref(url.startsWith("http") ? url : `https://${url}`, "community");
   };
 
   return (
@@ -95,7 +96,7 @@ export function WritingBlock({ data, accentColor }: { data: WritingBlockData; ac
 
   const getValidUrl = (url?: string) => {
     if (!url || url === "#") return "#";
-    return url.startsWith("http") ? url : `https://${url}`;
+    return profileLinkHref(url.startsWith("http") ? url : `https://${url}`, "writing");
   };
 
   return (
@@ -120,7 +121,7 @@ export function WritingBlock({ data, accentColor }: { data: WritingBlockData; ac
                   onClick={() => {
                     if (isPreview) return;
                     if (hasInternalContent) setReadingPost(post);
-                    else if (validUrl !== "#") window.open(validUrl, '_blank');
+                    else if (validUrl !== "#") window.open(validUrl, '_blank', 'noopener,noreferrer');
                   }}
                   className="writing-post block transition-all p-4 hover:bg-white/[0.03] rounded-2xl border border-transparent hover:border-white/5 mb-3 group/post"
                   style={{ cursor: isPreview ? 'default' : 'pointer' }}
@@ -176,7 +177,7 @@ export function WritingBlock({ data, accentColor }: { data: WritingBlockData; ac
                   <div className="text-xs font-bold text-white opacity-40 uppercase tracking-widest">{t('writing.publishedOn')}</div>
                 </div>
                 {readingPost.link && readingPost.link !== "#" && (
-                  <a href={getValidUrl(readingPost.link)} target="_blank" className="text-xs font-bold uppercase tracking-widest hover:text-white transition-colors" style={{ color: accentColor }}>
+                  <a href={getValidUrl(readingPost.link)} target="_blank" rel="noopener noreferrer" className="text-xs font-bold uppercase tracking-widest hover:text-white transition-colors" style={{ color: accentColor }}>
                     {t('writing.viewSource')}
                   </a>
                 )}

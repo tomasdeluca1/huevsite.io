@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, Globe, Link2, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { buildLinksLayout, type LayoutBlock } from "@/lib/link-layout";
@@ -8,6 +8,8 @@ import { avatarFocusStyle } from "@/lib/avatar-focus";
 import type { LinkBoxStyle } from "@/lib/profile-layout";
 import { getContrastColor } from "@/lib/profile-types";
 import { trackClick } from "@/components/analytics/AnalyticsTracker";
+import { ShareMenu } from "@/components/share/ShareMenu";
+import { cleanShareUrl, profileShareUrl } from "@/lib/share-utils";
 
 interface SubSiteLink {
   id: string;
@@ -101,6 +103,17 @@ function SocialGlyph({ platform }: { platform: string }) {
   return <Globe size={20} aria-hidden />;
 }
 
+const SHARE_BUTTON = "grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white text-black";
+
+function ShareGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M12 16V4M12 4l-4 4M12 4l4 4" />
+      <path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" />
+    </svg>
+  );
+}
+
 function HardShell({
   accent,
   radius,
@@ -145,33 +158,18 @@ export function LinksProfile({
   // El encuadre de la foto vive en el hero; la vista links usa el mismo.
   const heroFocus = (blocks.find((b) => b.type === "hero" && b.visible !== false) as { avatarFocus?: unknown } | undefined)?.avatarFocus;
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [copied, setCopied] = useState(false);
+  const tShare = useTranslations("shared.share");
+  // En un dominio propio o un sub-site, el link a compartir es el que está abierto.
+  const [shareUrl, setShareUrl] = useState(() => profileShareUrl(username));
+  useEffect(() => {
+    if (!preview) setShareUrl(cleanShareUrl(window.location.href));
+  }, [preview]);
   const ink = getContrastColor(accentColor);
   const pillRadius = "999px";
 
   const onActivate = (blockId: string) => {
     if (preview || !userId) return;
     trackClick(userId, blockId);
-  };
-
-  const share = async () => {
-    if (preview) return;
-    const url = typeof window !== "undefined" ? window.location.href : `https://huevsite.io/${username}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ url, title: displayName || username });
-        return;
-      }
-    } catch {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      /* clipboard blocked */
-    }
   };
 
   const renderButton = (button: (typeof buttons)[number]) => {
@@ -288,17 +286,21 @@ export function LinksProfile({
   return (
     <section className="mx-auto w-full max-w-[440px] px-1 pb-8 pt-2 text-center">
       <div className="mb-4 flex justify-end">
-        <button
-          type="button"
-          onClick={share}
-          className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white text-black"
-          aria-label={copied ? t("copied") : t("share")}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="M12 16V4M12 4l-4 4M12 4l4 4" />
-            <path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" />
-          </svg>
-        </button>
+        {preview ? (
+          <span className={SHARE_BUTTON} aria-hidden>
+            <ShareGlyph />
+          </span>
+        ) : (
+          <ShareMenu
+            url={shareUrl}
+            title={displayName || username}
+            text={tShare("shareMessage", { name: displayName || `@${username}` })}
+            label={t("share")}
+            className={`${SHARE_BUTTON} transition-colors hover:bg-white/90 active:bg-white/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
+          >
+            <ShareGlyph />
+          </ShareMenu>
+        )}
       </div>
 
       <div className="mx-auto mb-4 h-24 w-24 overflow-hidden rounded-full border-2 border-white/80 bg-white/10">

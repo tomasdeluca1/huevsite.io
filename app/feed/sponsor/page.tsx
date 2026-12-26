@@ -1,5 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { getLocale } from "@/lib/locale";
+import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { currentLaunchWeek, launchWeekStart, weekLabel } from "@/lib/launch-week";
 import { sponsorWeeks, SPONSOR_PRICE_USD } from "@/lib/sponsor";
@@ -10,11 +13,17 @@ import { SponsorForm } from "./SponsorForm";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Sponsoreá Builders Hunt | huevsite.io",
-  description: "Un sponsor por semana en Builders Hunt y en la newsletter de huevsite.",
-  alternates: { canonical: "/feed/sponsor" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("feed");
+  const locale = await getLocale();
+  return pageMetadata({
+    path: "/feed/sponsor",
+    title: t("sponsorMetaTitle"),
+    description: t("sponsorMetaDescription"),
+    locale,
+    keywords: keywordsFor("feed", locale),
+  });
+}
 
 export default async function SponsorPage({ searchParams }: { searchParams: { checkout?: string } }) {
   const weeks = sponsorWeeks();

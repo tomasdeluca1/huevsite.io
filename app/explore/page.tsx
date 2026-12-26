@@ -2,16 +2,14 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
 import { getLocale } from "@/lib/locale";
 import { SITE_URL } from "@/lib/site-url";
 import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, collectionPageLd } from "@/lib/structured-data";
-import LocaleToggle from "@/components/LocaleToggle";
 import { ExploreClient } from "@/components/explore/ExploreClient";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
-import { HallOfFameButton } from "@/components/discovery/HallOfFameButton";
+import { PAGE_SHELL, SECONDARY_BUTTON } from "@/components/ui/classes";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 import { SponsoredSlot } from "@/components/sponsors/SponsoredSlot";
@@ -35,10 +33,8 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+export default async function ExplorePage() {
   const supabase = await createClient();
-  const params = await searchParams;
-  const fromDashboard = params.from === "dashboard";
 
   // Fetch profiles that have a username set, order by created_at latest
   const { data: profiles, error } = await supabase
@@ -101,32 +97,26 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <DiscoveryHeader currentUserId={user?.id ?? null} />
-      <HallOfFameButton />
 
-      {/* HERO (full-width; gradient lives on the page wrapper so it never cuts) */}
-      <header className="relative py-12 px-6 text-center">
-        <div className="max-w-3xl mx-auto relative z-10">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--surface2)] border border-[var(--border-bright)] text-[var(--accent)] text-xs font-mono mb-6 justify-center">
-            <Sparkles size={14} /> {t("badge", { count: totalRegistered })}
+      <main className={`${PAGE_SHELL} flex-1 pb-24 pt-8 md:pt-10`}>
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+          <div className="min-w-0 max-w-2xl">
+            <p className="section-label !mb-2 tabular-nums">{t("badge", { count: totalRegistered })}</p>
+            <h1 className="text-balance text-3xl font-extrabold tracking-tighter sm:text-4xl">
+              {t("titlePrefix")}{" "}
+              <span className="text-[var(--text-muted)] line-through decoration-[var(--accent)]">{t("titleStrikethrough")}</span>{" "}
+              {t("titleSuffix")}
+            </h1>
+            <p className="mt-3 text-pretty text-sm leading-relaxed text-[var(--text-dim)]">{t("subtitle")}</p>
           </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tighter mb-4">
-            {t("titlePrefix")}
-            <br />
-            <span className="text-[var(--text-muted)] line-through mr-2 inline-block -rotate-1 decoration-[var(--accent)] text-4xl md:text-6xl">
-              {t("titleStrikethrough")}
-            </span>
-            {t("titleSuffix")}
-          </h1>
-          <p className="text-base md:text-lg text-[var(--text-dim)] max-w-xl mx-auto leading-relaxed">
-            {t("subtitle")}
-          </p>
-        </div>
-      </header>
-
-      {/* GRID (full-width, no rail) */}
-      <main className="flex-1 px-6 md:px-10 pb-32 max-w-[1440px] mx-auto w-full pt-4">
+          <Link href="/builders-de-la-semana" className={SECONDARY_BUTTON}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/badge/laurel-dark.png" alt="" className="h-5 w-auto" />
+            {t("winnerBadge")}
+          </Link>
+        </header>
         <ExploreClient initialTotal={totalRegistered} />
-        <SponsoredSlot placement="explore_feed" className="mt-16 max-md:mr-12" />
+        <SponsoredSlot placement="explore_feed" className="mt-16" />
       </main>
 
       <HuevsiteFamily />
@@ -137,7 +127,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <Logo className="h-5 w-auto opacity-70" />
           <div className="text-xs text-[var(--text-dim)]">{t("footerTagline")}</div>
         </div>
-        <div className="flex gap-6">
+        <div className="flex flex-wrap justify-center gap-x-6 gap-y-3">
           {/* Crawlable entry point into the server-rendered directory. /explore
               renders its own list client-side, so this is the only link a
               non-JS crawler can follow from here into the builder profiles. */}

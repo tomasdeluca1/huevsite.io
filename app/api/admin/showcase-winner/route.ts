@@ -3,6 +3,7 @@ import { getAdminClient } from "@/lib/admin-auth";
 import { postBuilderOfTheWeek } from "@/lib/twitter";
 import { postBuilderOfTheWeekLinkedIn } from "@/lib/linkedin";
 import { resolveXHandles } from "@/lib/twitter-utils";
+import { scoreService } from "@/lib/score-service";
 import { processManualShowcaseWinner } from "@/lib/bdls-content-pipeline";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
       // Si ya existe, lo quitamos
       await supabase.from("showcase_winners").delete().eq("user_id", userId).eq("week", week);
       console.log(`[showcase-winner] REMOVED winner ${userId} from ${week}`);
+      await scoreService.recomputeScore(userId);
       return NextResponse.json({ success: true, action: 'removed' });
     } else {
       // Si no existe, lo agregamos
@@ -49,6 +51,7 @@ export async function POST(request: NextRequest) {
         throw error;
       }
       console.log(`[showcase-winner] ADDED winner ${userId} for ${week}`, data);
+      await scoreService.recomputeScore(userId);
 
       // Entrevista + WinnerEmail, igual que el cron. Si ya había
       // invitación activa, processWinnerForWeek la reusa.
@@ -142,7 +145,8 @@ export async function DELETE(request: NextRequest) {
   const week = searchParams.get("week");
   if (!week) return NextResponse.json({ error: "week requerida" }, { status: 400 });
 
-  await supabase.from("showcase_winners").delete().eq("week", week);
+  const { data: removed } = await supabase.from("showcase_winners").delete().eq("week", week).select("user_id");
+  await Promise.all((removed ?? []).map((row) => scoreService.recomputeScore(row.user_id)));
   return NextResponse.json({ success: true });
 }
 

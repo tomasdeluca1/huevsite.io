@@ -1,13 +1,13 @@
 "use client";
 
-import { X, Zap, Target, Users, TrendingUp, Sparkles, Star, MessageSquare, ArrowRight } from "lucide-react";
+import { X, Zap, Target, Users, TrendingUp, Sparkles, Star, MessageSquare, ArrowRight, Trophy } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
-import { projectBlockPoints, PROJECT_SCORE_TIERS } from "@/lib/builder-score";
+import { AWARD_POINTS_PER_WIN, projectBlockPoints, PROJECT_SCORE_TIERS, scoreAwards } from "@/lib/builder-score";
 
 interface Props {
     isOpen: boolean;
@@ -82,6 +82,9 @@ export function ScoreInfoModal({ isOpen, onClose, returnFocusRef, accentColor = 
 
     if (!mounted) return null;
 
+    const awards = scoreAwards(breakdown);
+    const awardPerWin = t('scoreInfo.awardsPerWin', { pts: awards?.pointsPerWin ?? AWARD_POINTS_PER_WIN });
+
     const sections = [
         {
             title: t('scoreInfo.baseTitle'),
@@ -131,6 +134,16 @@ export function ScoreInfoModal({ isOpen, onClose, returnFocusRef, accentColor = 
             ]
         },
         {
+            title: t('scoreInfo.awardsTitle'),
+            icon: <Trophy className="text-[var(--accent)]" size={18} />,
+            points: awards ? `+${awards.points} pts` : awardPerWin,
+            items: [
+                `${t('scoreInfo.awardsBuilder')}: ${awards ? t('scoreInfo.awardsWins', { count: awards.builderWins, pts: awards.builderPoints }) : awardPerWin}`,
+                `${t('scoreInfo.awardsBuild')}: ${awards ? t('scoreInfo.awardsWins', { count: awards.buildWins, pts: awards.buildPoints }) : awardPerWin}`,
+                `${t('scoreInfo.awardsCumulative')} (${awardPerWin})`
+            ]
+        },
+        {
             title: t('scoreInfo.testimonialTitle'),
             icon: <MessageSquare className="text-pink-400" size={18} />,
             points: breakdown?.breakdown?.testimonial ? `+${breakdown.breakdown.testimonial.score} pts` : "+50 pts",
@@ -163,8 +176,7 @@ export function ScoreInfoModal({ isOpen, onClose, returnFocusRef, accentColor = 
             points: breakdown ? `+${breakdown.breakdown.bonus.score} pts` : t('scoreInfo.bonus'),
             items: [
                 `${t('scoreInfo.freshness')}: ${breakdown ? (breakdown.breakdown.bonus.details.is_fresh ? '+50' : '0') + ' pts' : '+50 pts'}`,
-                `${t('scoreInfo.proActive')}: ${breakdown ? (breakdown.breakdown.bonus.details.is_pro ? '+100' : '0') + ' pts' : '+100 pts'}`,
-                t('scoreInfo.weeklyWinner')
+                `${t('scoreInfo.proActive')}: ${breakdown ? (breakdown.breakdown.bonus.details.is_pro ? '+100' : '0') + ' pts' : '+100 pts'}`
             ]
         }
     ];

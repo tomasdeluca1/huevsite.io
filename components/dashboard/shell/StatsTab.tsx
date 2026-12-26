@@ -3,30 +3,25 @@
 import type { MouseEventHandler, ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Lock, Trophy } from "lucide-react";
-import { getContrastColor, type BlockType, type ProfileData } from "@/lib/profile-types";
+import { getContrastColor, type ProfileData } from "@/lib/profile-types";
 import { ALL_BADGE_KEYS, BADGE_CATALOG } from "@/lib/profile-badges";
 import { BadgeItem } from "@/components/profile/BadgeItem";
 import { BadgeSnippetCard } from "@/components/dashboard/BadgeSnippetCard";
-import { QuestPanel } from "@/components/dashboard/QuestPanel";
 
 interface Props {
   profile: ProfileData;
   canSeeInsights: boolean;
   insights: ReactNode;
-  visibleBlockCount: number;
   claiming: boolean;
   onClaimTrial?: () => void;
   onUpgrade: () => void;
   onScoreInfo: MouseEventHandler<HTMLButtonElement>;
-  onAddBlock: (type: BlockType) => void;
-  onEditProfile: () => void;
-  onShare: (opener: HTMLButtonElement) => void;
 }
 
 // Estadísticas: lo que mide. Las de visitas son Pro; sin Pro se ve la pantalla
-// borrosa con lo que hay adentro y un solo botón. Score, progreso y badges son
-// de todos.
-export function StatsTab({ profile, canSeeInsights, insights, visibleBlockCount, claiming, onClaimTrial, onUpgrade, onScoreInfo, onAddBlock, onEditProfile, onShare }: Props) {
+// borrosa con lo que hay adentro y un solo botón. Score y badges son de todos. El
+// próximo badge a conseguir se muestra en Inicio ("Siguiente paso"), no acá.
+export function StatsTab({ profile, canSeeInsights, insights, claiming, onClaimTrial, onUpgrade, onScoreInfo }: Props) {
   const t = useTranslations("dashboard.shell");
   const ink = getContrastColor(profile.accentColor);
   const score = profile.builderScore || 0;
@@ -72,7 +67,6 @@ export function StatsTab({ profile, canSeeInsights, insights, visibleBlockCount,
         <summary className="cursor-pointer text-sm font-bold text-white/70">{t("statsProgress")} · {t("statsBadgesCount", { earned: earned.length, total: ALL_BADGE_KEYS.length })}</summary>
       <section className="mt-6 flex flex-col gap-4">
         <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/40">{t("statsProgress")}</h2>
-        <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
           <div className="flex flex-col gap-6 rounded-[28px] border border-white/[0.08] bg-white/[0.02] p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -85,22 +79,11 @@ export function StatsTab({ profile, canSeeInsights, insights, visibleBlockCount,
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
                 <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.min((score / 1000) * 100, 100)}%` }} />
               </div>
-              <button type="button" onClick={onScoreInfo} className="mt-3 text-[13px] font-bold text-white/55 underline-offset-4 hover:text-white hover:underline">
+              <button type="button" onClick={onScoreInfo} className="mt-1 min-h-11 text-[13px] font-bold text-white/65 underline-offset-4 hover:text-white hover:underline">
                 {t("statsScoreHow")}
               </button>
             </div>
           </div>
-          <QuestPanel
-            profile={profile}
-            visibleBlockCount={visibleBlockCount}
-            accentColor={profile.accentColor}
-            borderRadius="28px"
-            onAddBlock={onAddBlock}
-            onEditProfile={onEditProfile}
-            onShare={onShare}
-            onUpgrade={onUpgrade}
-          />
-        </div>
       </section>
 
       <section className="mt-6 flex flex-col gap-4">

@@ -122,6 +122,7 @@ export function OnboardingExperience({
             linktreeData: completion.linktreeData,
             referredBy: referredBy || undefined,
             country: state.country || undefined,
+            gender: state.gender || undefined,
           }),
         });
 
@@ -178,6 +179,7 @@ export function OnboardingExperience({
           state={state}
           onChange={(roles: Role[]) => update({ roles })}
           onCountryChange={(country: string) => update({ country })}
+          onGenderChange={(gender: string) => update({ gender })}
           onNext={next}
         />
       )}

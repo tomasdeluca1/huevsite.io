@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatLaunchDate, isWeeklyLimitReached, weeklyLaunchQuota, weeklyLimitMessage, type LaunchSlot } from "./launch-limit";
+import { formatLaunchDate, isWeeklyLimitReached, launchAvailability, weeklyLaunchQuota, weeklyLimitMessage, type LaunchSlot } from "./launch-limit";
 import { currentLaunchWeek } from "./launch-week";
 
 const slot = (launch_week: string, launched_at: string, id = `launch-${launch_week}`): LaunchSlot => ({ id, launch_week, launched_at });
@@ -65,4 +65,33 @@ test("the message explains the rule and the return date, without em dashes", () 
   assert.match(message, /lunes 28 de diciembre/);
   assert.match(message, /esta semana/);
   assert.equal(message.includes("—"), false);
+});
+
+const DEC_23 = new Date("2026-12-23T12:00:00Z"); // 2026-W52
+
+test("availability: with no launches anyone can submit", () => {
+  for (const isPro of [true, false]) {
+    assert.deepEqual(launchAvailability([], { isPro, now: DEC_23 }), { blockedBy: null, nextAvailableAt: null, existingLaunchId: null });
+  }
+});
+
+test("availability: the weekly slot blocks every plan and points at the build that holds it", () => {
+  const launches = [slot("2026-W52", "2026-12-22T12:00:00Z")];
+  const pro = launchAvailability(launches, { isPro: true, now: DEC_23 });
+  assert.deepEqual(pro, { blockedBy: "weekly_limit", nextAvailableAt: "2026-12-28T00:00:00.000Z", existingLaunchId: "launch-2026-W52" });
+  const free = launchAvailability(launches, { isPro: false, now: DEC_23 });
+  assert.equal(free.blockedBy, "weekly_limit");
+  assert.equal(free.nextAvailableAt, "2027-01-01T00:00:00.000Z");
+});
+
+test("availability: a launch from an earlier week of the month blocks Free until the 1st, and not Pro", () => {
+  const launches = [slot("2026-W49", "2026-12-03T12:00:00Z")];
+  assert.deepEqual(launchAvailability(launches, { isPro: false, now: DEC_23 }), {
+    blockedBy: "monthly_limit", nextAvailableAt: "2027-01-01T00:00:00.000Z", existingLaunchId: "launch-2026-W49",
+  });
+  assert.equal(launchAvailability(launches, { isPro: true, now: DEC_23 }).blockedBy, null);
+});
+
+test("availability: last month's launch leaves Free free to submit", () => {
+  assert.equal(launchAvailability([slot("2026-W48", "2026-11-27T12:00:00Z")], { isPro: false, now: DEC_23 }).blockedBy, null);
 });

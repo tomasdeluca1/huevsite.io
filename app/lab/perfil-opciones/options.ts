@@ -11,7 +11,7 @@ export const LAB_OPTIONS = [
     letra: "B",
     nombre: "Cinta superior",
     linea:
-      "Badges y Builder de la Semana suben a una cinta fina arriba del header, y las stats viajan en esa misma cinta.",
+      "Badges y Builder of the Week suben a una cinta fina arriba del header, y las stats viajan en esa misma cinta.",
   },
   {
     id: "c",
@@ -32,7 +32,7 @@ export const LAB_OPTIONS = [
     letra: "E",
     nombre: "Sello y pie",
     linea:
-      "Un sello chico de Builder de la Semana sobre el avatar, y la fila de badges con las stats en el pie del perfil.",
+      "Un sello chico de Builder of the Week sobre el avatar, y la fila de badges con las stats en el pie del perfil.",
   },
   {
     id: "f",

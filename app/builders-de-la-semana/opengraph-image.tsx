@@ -8,7 +8,7 @@ import {
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
-export const alt = "Builders de la Semana: el salón de la fama de huevsite.io";
+export const alt = "Builder of the Week y Build of the Week: el salón de la fama de huevsite.io";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
@@ -53,9 +53,12 @@ export default function Image() {
     })));
     return (
       <OgPage label="Salón de la fama" path="builders-de-la-semana" panel={latest ? <Winners latest={latest} previous={previous} /> : null}>
-        <img src={LAUREL_DATA_URI} width={121} height={68} alt="" style={{ width: 121, height: 68 }} />
-        <OgCopy reserve={94} headline="Builders" accent="de la Semana." sub="La comunidad nomina y elige al que más shippeó. Acá están todos." />
+        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+          <img src={LAUREL_DATA_URI} width={121} height={68} alt="" style={{ width: 121, height: 68 }} />
+          <Mono size={24} color={BRAND.color.accent}>Builders + Builds</Mono>
+        </div>
+        <OgCopy reserve={94} headline="Builder" accent="of the Week." sub="Los builders y los builds que ganaron cada semana en huevsite." />
       </OgPage>
     );
-  }, { fallback: "Builders de la Semana: el salón de la fama de huevsite.io." });
+  }, { fallback: "Builder of the Week: los builders y los builds de cada semana." });
 }

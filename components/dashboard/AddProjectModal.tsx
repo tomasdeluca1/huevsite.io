@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { X, Globe, Loader2, ArrowRight, Plus } from "lucide-react";
 import type { ProjectBlockData } from "@/lib/profile-types";
+import { hiResFaviconUrl } from "@/lib/favicon";
 
 type Prefill = Partial<ProjectBlockData>;
 
@@ -58,13 +59,15 @@ export function AddProjectModal({
         return;
       }
       // Even if scraping found nothing, create the project with the link set.
+      const link = data.url || value;
+      const faviconUrl = hiResFaviconUrl(link, data.faviconUrl);
       const prefill: Prefill = {
         title: data.title || "",
         description: data.description || "",
         imageUrl: data.imageUrl || "",
-        faviconUrl: data.faviconUrl || "",
-        imageMode: data.imageUrl ? "og" : data.faviconUrl ? "favicon" : "og",
-        link: data.url || value,
+        faviconUrl,
+        imageMode: data.imageUrl ? "og" : faviconUrl ? "favicon" : "og",
+        link,
       };
       setLoading(false);
       if (!data.imageUrl) {

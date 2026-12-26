@@ -13,7 +13,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, EyeOff, Pencil, Trash2 } from "lucide-react";
+import { GripVertical, EyeOff, Pencil, Rocket, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { BlockData } from "@/lib/profile-types";
 
@@ -30,6 +30,8 @@ interface Props {
   onEdit?: (block: BlockData) => void;
   /** Borra un proyecto (el padre muestra el diálogo de confirmación). */
   onDeleteProject?: (id: string) => void;
+  /** Abre el flujo para postular ese proyecto a Builders Hunt. */
+  onSubmitBuild?: (id: string) => void;
 }
 
 type ViewOption = "both" | "desktop" | "mobile";
@@ -44,7 +46,7 @@ function blockTitle(b: BlockData): string {
   return String(x.title || x.name || x.project || x.label || x.username || "").trim();
 }
 
-function Row({ block, label, onViewChange, onEdit, onDeleteProject }: { block: BlockData; label: string; onViewChange?: Props["onViewChange"]; onEdit?: Props["onEdit"]; onDeleteProject?: Props["onDeleteProject"] }) {
+function Row({ block, label, onViewChange, onEdit, onDeleteProject, onSubmitBuild }: { block: BlockData; label: string } & Pick<Props, "onViewChange" | "onEdit" | "onDeleteProject" | "onSubmitBuild">) {
   const t = useTranslations("dashboard");
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
   const title = blockTitle(block);
@@ -98,6 +100,16 @@ function Row({ block, label, onViewChange, onEdit, onDeleteProject }: { block: B
           <Trash2 size={16} />
         </button>
       )}
+      {block.type === "project" && onSubmitBuild && (
+        <button
+          type="button"
+          onClick={() => onSubmitBuild(block.id)}
+          className="flex min-h-11 basis-full items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-[13px] font-bold text-white/85 transition-colors hover:border-white/30 hover:text-white"
+        >
+          <Rocket size={15} aria-hidden="true" className="text-[var(--accent)]" />
+          {t("submitBuild.ctaBlock")}
+        </button>
+      )}
       {onViewChange && (
         <div role="group" aria-label={t("page.visibleOnLabel")} className="basis-full flex gap-1 pl-7">
           {VIEW_OPTIONS.map((o) => (
@@ -118,14 +130,14 @@ function Row({ block, label, onViewChange, onEdit, onDeleteProject }: { block: B
 }
 
 /** Lista lateral reordenable (@dnd-kit) con el orden que ve un celular. */
-export function MobileOrderList({ blocks, typeLabels, onDragEnd, sensors, onViewChange, onEdit, onDeleteProject }: Props) {
+export function MobileOrderList({ blocks, typeLabels, onDragEnd, sensors, onViewChange, onEdit, onDeleteProject, onSubmitBuild }: Props) {
   const t = useTranslations("dashboard");
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
         <ol aria-label={t("page.mobileOrderListLabel")} className="flex flex-col gap-2">
           {blocks.map((b) => (
-            <Row key={b.id} block={b} label={typeLabels[b.type] || b.type} onViewChange={onViewChange} onEdit={onEdit} onDeleteProject={onDeleteProject} />
+            <Row key={b.id} block={b} label={typeLabels[b.type] || b.type} onViewChange={onViewChange} onEdit={onEdit} onDeleteProject={onDeleteProject} onSubmitBuild={onSubmitBuild} />
           ))}
         </ol>
       </SortableContext>

@@ -3,8 +3,8 @@ import { OUTBOUND_UTM_SOURCE, withOutboundUtm } from "@/lib/outbound-utm";
 
 /**
  * Sponsored slots: reusable, data-driven promo spaces on huevsite.io.
- * They start with Seoggestion, but any external brand can be added as a
- * Sponsor here and assigned to a placement, without touching the component.
+ * Any brand can be added as a Sponsor here and assigned to a placement,
+ * without touching the component. A placement with no sponsor renders nothing.
  */
 
 export const SPONSOR_UTM_SOURCE = OUTBOUND_UTM_SOURCE;
@@ -41,48 +41,20 @@ export type Sponsor = {
   copy: Record<Locale, SponsorCopy>;
 };
 
-export const SPONSORS = {
-  seoggestion: {
-    id: "seoggestion",
-    name: "Seoggestion",
-    url: "https://seoggestion.huevsite.com/",
-    utmCampaign: "seoggestion",
-    copy: {
-      es: {
-        brand: "Seoggestion",
-        title: "Tu sitio ya está online. Hacé que Google lo encuentre.",
-        body: "Poné tu dominio y en segundos sabés qué está frenando tu posicionamiento y qué conviene arreglar primero, explicado en criollo.",
-        cta: "Analizar mi sitio gratis",
-        note: "Gratis, sin instalar nada",
-      },
-      en: {
-        brand: "Seoggestion",
-        title: "Your site is live. Make sure Google finds it.",
-        body: "Enter your domain and in seconds see what holds back your ranking and what to fix first, in plain English.",
-        cta: "Analyze my site for free",
-        note: "Free, nothing to install",
-      },
-    },
-  },
-} as const satisfies Record<string, Sponsor>;
+/** Sponsors with a running campaign, by id. Empty while no slot is sold. */
+export const SPONSORS: Readonly<Record<string, Sponsor>> = {};
 
-export type SponsorId = keyof typeof SPONSORS;
-
-/** Which sponsor fills each placement. Swap a value to sell the slot. */
-export const SPONSOR_BY_PLACEMENT: Record<SponsorPlacement, SponsorId> = {
-  landing_mid: "seoggestion",
-  explore_feed: "seoggestion",
-  blog_index: "seoggestion",
-  blog_article: "seoggestion",
-  dashboard_footer: "seoggestion",
-};
+/** Which sponsor id fills each placement. Leave a placement out to keep it empty. */
+export const SPONSOR_BY_PLACEMENT: Readonly<Partial<Record<SponsorPlacement, string>>> = {};
 
 export function isSponsorPlacement(value: string): value is SponsorPlacement {
   return (SPONSOR_PLACEMENTS as readonly string[]).includes(value);
 }
 
-export function sponsorForPlacement(placement: SponsorPlacement): Sponsor {
-  return SPONSORS[SPONSOR_BY_PLACEMENT[placement]];
+/** Active sponsor of a placement, or null when the slot is not sold. */
+export function sponsorForPlacement(placement: SponsorPlacement): Sponsor | null {
+  const id = SPONSOR_BY_PLACEMENT[placement];
+  return (id && SPONSORS[id]) || null;
 }
 
 /**
@@ -97,6 +69,7 @@ export function sponsorHref(sponsor: Sponsor, placement: SponsorPlacement): stri
   );
 }
 
-export function sponsoredHrefForPlacement(placement: SponsorPlacement): string {
-  return sponsorHref(sponsorForPlacement(placement), placement);
+export function sponsoredHrefForPlacement(placement: SponsorPlacement): string | null {
+  const sponsor = sponsorForPlacement(placement);
+  return sponsor && sponsorHref(sponsor, placement);
 }

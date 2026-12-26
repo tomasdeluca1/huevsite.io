@@ -60,7 +60,7 @@ Están en `#preguntas` como `details` (la respuesta está en el HTML aunque el u
 | ¿En qué se diferencia de Linktree? | Linktree es una lista. huevsite es un portfolio en una red. | La comparación vive en la home y en `/linktree`. |
 | ¿Para quién es? | Devs, diseñadores, founders e indie hackers, sobre todo LATAM, y quien contrata. | Misma FAQ. |
 | ¿Cómo se muestra GitHub? | Login con GitHub y bloque con el usuario público. | No promete un import mágico de métricas privadas. |
-| ¿Qué otros productos hace? | Seoggestion, Play Pong, Creatibro, Social Reps. | Bloque del footer y la misma FAQ. |
+| ¿Qué otros productos hace? | Play Pong, Creatibro, Social Reps. | Bloque del footer y la misma FAQ. |
 
 ## Comparaciones
 

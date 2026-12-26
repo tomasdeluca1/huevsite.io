@@ -215,7 +215,7 @@ export function BdlsMark({
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--accent)]">
-            Builder de la Semana
+            Builder of the Week
           </div>
           <a href={href} className="text-[11px] font-bold text-white/55 transition-colors hover:text-white">
             {label}

@@ -29,6 +29,8 @@ interface SelectProps {
   className?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  /** Minimum panel width in px, for triggers narrower than their options. */
+  minPanelWidth?: number;
 }
 
 interface PanelRect {
@@ -49,6 +51,7 @@ const normalize = (s: string) =>
  *
  * The panel is portalled to <body> on purpose — `.huevsite-block` and
  * `.onboard-ui` both set `overflow: hidden`, which would clip an in-flow panel.
+ * Its z-index sits above ProfileEditModal (z-[510]), which hosts two of these.
  */
 export function Select({
   options,
@@ -61,6 +64,7 @@ export function Select({
   className = "",
   disabled = false,
   ariaLabel,
+  minPanelWidth = 0,
 }: SelectProps) {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -113,14 +117,15 @@ export function Select({
     const spaceBelow = window.innerHeight - r.bottom - gap - viewportPadding;
     const spaceAbove = r.top - gap - viewportPadding;
     const flip = spaceBelow < 220 && spaceAbove > spaceBelow;
+    const width = Math.min(Math.max(r.width, minPanelWidth), window.innerWidth - viewportPadding * 2);
     setRect({
-      left: r.left,
-      width: r.width,
+      left: Math.max(viewportPadding, Math.min(r.left, window.innerWidth - viewportPadding - width)),
+      width,
       top: flip ? undefined : r.bottom + gap,
       bottom: flip ? window.innerHeight - r.top + gap : undefined,
       maxHeight: Math.max(160, Math.min(340, flip ? spaceAbove : spaceBelow)),
     });
-  }, []);
+  }, [minPanelWidth]);
 
   useEffect(() => {
     if (!open) return;
@@ -277,7 +282,7 @@ export function Select({
                   top: rect.top,
                   bottom: rect.bottom,
                 }}
-                className="fixed z-[150] flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#09090b]/95 shadow-[0_18px_60px_rgba(0,0,0,0.45)] backdrop-blur-2xl"
+                className="fixed z-[520] flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#09090b]/95 shadow-[0_18px_60px_rgba(0,0,0,0.45)] backdrop-blur-2xl"
               >
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
@@ -300,7 +305,7 @@ export function Select({
                         setActiveIndex(0);
                       }}
                       onKeyDown={onListKeyDown}
-                      className="w-full bg-transparent text-sm text-white/80 outline-none placeholder:text-white/30"
+                      className="w-full bg-transparent text-base text-white/80 outline-none placeholder:text-white/50 md:text-sm"
                     />
                   </div>
                 )}
@@ -338,7 +343,7 @@ export function Select({
                             aria-selected={isSelected}
                             onPointerEnter={() => setActiveIndex(index)}
                             onClick={() => commit(option.value)}
-                            className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                            className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm md:min-h-10 transition-colors ${
                               isActive ? "bg-[var(--accent-dim)] text-white" : "text-white/70"
                             }`}
                           >

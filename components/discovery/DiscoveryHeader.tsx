@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Rocket, Compass, Trophy } from "lucide-react";
 import LocaleToggle from "@/components/LocaleToggle";
 import { Logo } from "@/components/brand/Logo";
+import { FOCUS_RING } from "@/components/ui/classes";
 
 const TABS = [
   { href: "/feed", key: "navBuildersHunt", icon: Rocket },
@@ -50,7 +51,7 @@ export function DiscoveryHeader({
   const tabs = (mobile: boolean) => (
     <nav
       className={`items-center rounded-2xl border border-white/10 bg-white/[0.03] p-1 ${
-        mobile ? "grid grid-cols-3 w-full gap-1" : "flex gap-1"
+        mobile ? "grid w-full grid-cols-[auto_auto_auto] gap-1" : "flex gap-1"
       }`}
     >
       {TABS.map(({ href, key, icon: Icon }) => {
@@ -59,9 +60,9 @@ export function DiscoveryHeader({
           <Link
             key={href}
             href={href}
-            className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl py-2 font-black uppercase transition-all ${
-              mobile ? "px-2 text-[10px] tracking-wide" : "px-4 text-[11px] tracking-widest"
-            } ${active ? "bg-[var(--accent)] text-black" : "text-[var(--text-muted)] hover:text-white"}`}
+            className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl font-black uppercase transition-colors ${
+              mobile ? "min-h-11 px-1.5 text-[11px]" : "min-h-9 px-3 text-[11px] tracking-wider lg:px-4 lg:tracking-widest"
+            } ${FOCUS_RING} ${active ? "bg-[var(--accent)] text-black" : "text-[var(--text-muted)] hover:text-white"}`}
           >
             <Icon size={14} className="shrink-0" /> <span className="truncate">{t(key)}</span>
           </Link>
@@ -92,7 +93,7 @@ export function DiscoveryHeader({
           )}
           <Link
             href={cta.href}
-            className="btn btn-accent !text-[10px] !py-2 !px-4 !rounded-xl"
+            className={`btn btn-accent min-h-11 !rounded-xl !px-4 !py-2 !text-xs md:min-h-9 ${FOCUS_RING}`}
           >
             {cta.label}
           </Link>

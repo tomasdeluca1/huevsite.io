@@ -94,7 +94,7 @@ export async function GET(req: Request, { params }: { params: { username: string
               display: "flex",
             }}
           >
-            Builder de la Semana
+            Builder of the Week
           </div>
           <div
             style={{

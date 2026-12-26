@@ -9,7 +9,6 @@ import {
   REFERRAL_UTM_CAMPAIGN,
   REFERRAL_UTM_MEDIUM,
   REFERRAL_UTM_SOURCE,
-  SEOGGESTION_AD_HREF,
   TARGETS,
   crossPromoHref,
   familyHref,
@@ -20,9 +19,9 @@ const EM_DASH = "—";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("every cross link carries the referral UTM set and nothing else", () => {
-  const href = crossPromoHref("seoggestion");
+  const href = crossPromoHref("creatibro");
   const url = new URL(href);
-  assert.equal(url.origin, TARGETS.seoggestion);
+  assert.equal(url.origin, TARGETS.creatibro);
   assert.equal(url.pathname, "/");
   assert.equal(url.searchParams.get("utm_source"), REFERRAL_UTM_SOURCE);
   assert.equal(url.searchParams.get("utm_medium"), REFERRAL_UTM_MEDIUM);
@@ -35,12 +34,11 @@ test("hub, directory and siblings keep the canonical hosts", () => {
   assert.equal(crossPromoHref("huevsite"), "https://huevsite.com/?utm_source=huevsite.io&utm_medium=referral&utm_campaign=crosspromo");
   assert.equal(crossPromoHref("productos"), "https://huevsite.com/productos?utm_source=huevsite.io&utm_medium=referral&utm_campaign=crosspromo");
   assert.equal(crossPromoHref("creatibro"), "https://creatibro.com/?utm_source=huevsite.io&utm_medium=referral&utm_campaign=crosspromo");
-  assert.equal(TARGETS.seoggestion, "https://seoggestion.huevsite.com");
 });
 
 test("the footer only recommends the builders cluster", () => {
   const names = BUILDER_SIBLINGS.map((sibling) => sibling.name);
-  assert.deepEqual(names, ["Seoggestion", "Creatibro"]);
+  assert.deepEqual(names, ["Creatibro"]);
   const blob = JSON.stringify(BUILDER_SIBLINGS);
   assert.equal(blob.includes("playpong"), false);
   assert.equal(blob.includes("socialreps"), false);
@@ -66,18 +64,13 @@ test("visible promo copy in both locales has no em dash", () => {
     es.footer.familyBy,
     es.footer.familyByRest,
     es.footer.familySeeAll,
-    es.dashboard.blockEditor.project.seoNudge,
-    es.dashboard.blockEditor.project.seoNudgeCta,
     en.footer.familyLabel,
     en.footer.familyByRest,
-    en.dashboard.blockEditor.project.seoNudge,
-    en.dashboard.blockEditor.project.seoNudgeCta,
     ...BUILDER_SIBLINGS.flatMap((sibling) => [sibling.blurb.es, sibling.blurb.en]),
   ].join("\n");
   assert.equal(promo.includes(EM_DASH), false);
   assert.equal(/\b(Descubrí|Potenciá|Optimizá|Discover|Unlock|Optimize)\b/.test(promo), false);
   assert.match(es.footer.familyBy + " " + es.footer.familyByName + es.footer.familyByRest, /Tomás/);
-  assert.match(es.dashboard.blockEditor.project.seoNudge, /pegaste/);
   assert.equal(es.footer.familySeeAll, "Hay más");
   assert.equal(en.footer.familySeeAll, "There's more");
 });
@@ -119,18 +112,10 @@ test("referralHref keeps non-utm query params untouched", () => {
   assert.equal(url.searchParams.get("utm_source"), REFERRAL_UTM_SOURCE);
 });
 
-test("the Seoggestion ad href is exactly the agreed link", () => {
-  assert.equal(
-    SEOGGESTION_AD_HREF,
-    "https://seoggestion.huevsite.com/?utm_source=huevsite.io&utm_medium=ad&utm_campaign=seoggestion_crosspromo",
-  );
-});
-
 /**
- * Every outbound <a>/Link to a product of Tomás must either go through
+ * Every outbound <a>/Link to a product of Tomás must go through
  * referralHref/familyHref/crossPromoHref (so it isn't a literal string this
- * scan can see) or be the Seoggestion ad link, which uses utm_medium=ad on
- * purpose. mailto: links and JSON-LD/metadata files are out of scope.
+ * scan can see). mailto: links and JSON-LD/metadata files are out of scope.
  */
 test("no hardcoded href to a product of Tomás is missing the referral UTM set", () => {
   const productHostPattern = /^https:\/\/(huevsite\.com|huevsite\.studio|[a-z0-9-]+\.huevsite\.com|creatibro\.com|socialreps\.app)/;
@@ -168,7 +153,6 @@ test("no hardcoded href to a product of Tomás is missing the referral UTM set",
     while ((match = hrefPattern.exec(content))) {
       const href = match[1];
       if (!productHostPattern.test(href)) continue;
-      if (href === SEOGGESTION_AD_HREF) continue;
       const missing = requiredParams.filter((param) => !href.includes(param));
       if (missing.length > 0) {
         offenders.push(`${path.relative(REPO_ROOT, file)}: ${href}`);

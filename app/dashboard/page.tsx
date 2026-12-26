@@ -17,7 +17,7 @@ import {
   rectSortingStrategy
 } from "@dnd-kit/sortable";
 import {
-  Save, Eye, EyeOff, Layout as LayoutIcon, Settings, LogOut, Plus, Sparkles, MessageSquare,
+  Save, Eye, EyeOff, Layout as LayoutIcon, Smartphone, Settings, LogOut, Plus, Sparkles, MessageSquare,
   Activity, Compass, Trash2, Copy, Check, Trophy, ArrowUpRight, BadgeCheck, ArrowLeft, Lock, Globe, ChevronRight,
   Globe2, AlertCircle, SendHorizontal, ChevronDown, X, Rocket, Palette
 } from "lucide-react";
@@ -25,7 +25,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 
 import { MOCK_PROFILE } from "@/lib/mock-profile";
-import { BlockData, BlockType, ProfileData, PRESET_COLORS, getContrastColor, isDarkColor, MAX_FREE_BLOCKS } from "@/lib/profile-types";
+import { BlockData, BlockType, ProfileData, PRESET_COLORS, getContrastColor, isDarkColor, MAX_FREE_BLOCKS, MAX_PRO_BLOCKS, type ProjectBlockData } from "@/lib/profile-types";
 import { HeroBlock } from "@/components/blocks/HeroBlock";
 import { BuildingBlock } from "@/components/blocks/BuildingBlock";
 import { GitHubBlock } from "@/components/blocks/GitHubBlock";
@@ -79,6 +79,8 @@ import { ProFeatureTour } from "@/components/dashboard/ProFeatureTour";
 import { TrialExpiredBlockChooser } from "@/components/dashboard/TrialExpiredBlockChooser";
 import { ProfileStudio } from "@/components/dashboard/ProfileStudio";
 import { ConfirmDeleteDialog } from "@/components/dashboard/ConfirmDeleteDialog";
+import { LaunchOnHuevsiteModal } from "@/components/dashboard/LaunchOnHuevsiteModal";
+import { hasLaunchIntent, withoutLaunchIntent, type CreateProjectResult, type ProjectDraft } from "@/lib/launch-submission";
 import { applyLinkOrder } from "@/lib/link-layout";
 import { parseLinkBoxStyle, parseProfileLayout, type LinkBoxStyle, type ProfileLayoutMode } from "@/lib/profile-layout";
 
@@ -117,6 +119,8 @@ export default function DashboardPage() {
   const [isLinktreeRefactorOpen, setIsLinktreeRefactorOpen] = useState(false);
   const [isShareProfileOpen, setIsShareProfileOpen] = useState(false);
   const [shareCelebrate, setShareCelebrate] = useState(false);
+  // El flujo "Postular build". blockId: el proyecto desde el que se abrió, si hubo uno.
+  const [submitBuild, setSubmitBuild] = useState<{ blockId: string | null } | null>(null);
   const dashboardShareButtonRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const shareOpenerRef = useRef<HTMLButtonElement | null>(null);
@@ -133,7 +137,8 @@ export default function DashboardPage() {
     tagline: '',
     avatarUrl: '',
     githubHandle: '',
-    country: ''
+    country: '',
+    gender: ''
   });
   const [copied, setCopied] = useState(false);
   const [referralCopied, setReferralCopied] = useState(false);
@@ -264,6 +269,9 @@ export default function DashboardPage() {
       localStorage.removeItem("huevsite_explore_sort");
       localStorage.removeItem("huevsite_explore_category");
       localStorage.removeItem("huevsite_explore_search");
+      localStorage.removeItem("huevsite_explore_gender");
+      localStorage.removeItem("huevsite_explore_country");
+      localStorage.removeItem("huevsite_explore_continent");
       sessionStorage.removeItem("huevsite_explore_list");
       sessionStorage.removeItem("huevsite_from_explore");
 
@@ -374,6 +382,7 @@ export default function DashboardPage() {
         avatarUrl: data.profile.image || "",
         githubHandle: data.profile.github_handle || "",
         country: data.profile.country || "",
+        gender: data.profile.gender || "",
         builderScore: data.profile.builder_score || 0,
         aiCredits: data.profile.ai_credits || 0,
         isOnboardingTestUser: data.profile.is_onboarding_test_user || false,
@@ -431,7 +440,8 @@ export default function DashboardPage() {
         tagline: transformedProfile.tagline || '',
         avatarUrl: transformedProfile.avatarUrl || '',
         githubHandle: transformedProfile.githubHandle || '',
-        country: transformedProfile.country || ''
+        country: transformedProfile.country || '',
+        gender: transformedProfile.gender || ''
       });
       setDomain(transformedProfile.customDomain || "");
 
@@ -478,6 +488,11 @@ export default function DashboardPage() {
   // y ?scrollTo=referrals) siguen llegando desde mails, avisos y /referrals: cada una
   // cae en su lugar nuevo. Sin ?tab=, se abre Inicio en todos los dispositivos.
   useEffect(() => {
+    // /dashboard?launch=1 (el rail de /feed) abre el flujo de postulación una sola vez.
+    if (hasLaunchIntent(window.location.search)) {
+      setSubmitBuild({ blockId: null });
+      window.history.replaceState(null, "", withoutLaunchIntent(window.location.href));
+    }
     const params = new URLSearchParams(window.location.search);
     const legacy = params.get("tab");
     if (params.get("scrollTo") === "referrals") { setTab("settings"); setSettingsSection("referrals"); return; }
@@ -819,7 +834,7 @@ export default function DashboardPage() {
     setIsShareProfileOpen(true);
   }, []);
   const isShareable = Boolean(profile?.displayName && profile.avatarUrl && profile.tagline && visibleBlocks.length >= 3);
-  useShareCelebration(profile?.username, !loading && !showBlockChooser && !isUpgradeModalOpen && isShareable, celebrateShare);
+  useShareCelebration(profile?.username, !loading && !showBlockChooser && !isUpgradeModalOpen && !submitBuild && isShareable, celebrateShare);
 
   const openShare = (opener = dashboardShareButtonRef.current) => {
     shareOpenerRef.current = opener;
@@ -1062,6 +1077,56 @@ export default function DashboardPage() {
       console.error('Error creating block:', error);
       setProfile((prev) => prev ? { ...prev, blocks: prev.blocks.filter(b => b.id !== newId) } : prev);
     }
+  };
+
+  // El producto nuevo del flujo de postulación va al perfil principal, en el board
+  // publicado, aunque se esté editando un sub-sitio.
+  const createProjectForLaunch = async (draft: ProjectDraft): Promise<CreateProjectResult> => {
+    const boardIndex = profile?.publishedBoard ?? 0;
+    const onMainProfile = selectedSubSiteIdRef.current === null;
+    const mobileOrder = onMainProfile
+      ? nextMobileOrder((profile?.blocks || []).filter(b => (b.board_index ?? 0) === boardIndex))
+      : null;
+    const data = {
+      ...draft,
+      imageMode: draft.imageUrl ? "og" as const : "favicon" as const,
+      metrics: "",
+      stack: [],
+      status: "launched" as const,
+      launchDate: "",
+      archived: false,
+    };
+    const response = await fetch('/api/blocks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: "project",
+        colSpan: 1,
+        rowSpan: 2,
+        data,
+        visible: true,
+        sub_site_id: null,
+        board_index: boardIndex,
+        ...(typeof mobileOrder === "number" ? { mobile_order: mobileOrder } : {}),
+      }),
+    });
+    if (!response.ok) return { ok: false, error: response.status === 403 ? "block_limit" : "generic" };
+
+    const { block } = await response.json();
+    const project: ProjectBlockData = {
+      ...data,
+      id: block.id,
+      type: "project",
+      order: block.order,
+      col_span: 1,
+      row_span: 2,
+      visible: true,
+      mobileOrder,
+      visibleOn: "both",
+      board_index: boardIndex,
+    };
+    if (onMainProfile) setProfile((prev) => prev ? { ...prev, blocks: [...prev.blocks, project] } : prev);
+    return { ok: true, project };
   };
 
   const updateBlock = async (updatedBlock: BlockData): Promise<boolean> => {
@@ -1495,7 +1560,8 @@ export default function DashboardPage() {
             tagline: site.description || '',
             avatarUrl: site.avatarUrl || '',
             githubHandle: '',
-            country: ''
+            country: '',
+            gender: ''
           });
           return;
         }
@@ -1508,7 +1574,8 @@ export default function DashboardPage() {
         tagline: profile.tagline || '',
         avatarUrl: profile.avatarUrl || '',
         githubHandle: profile.githubHandle || '',
-        country: profile.country || ''
+        country: profile.country || '',
+        gender: profile.gender || ''
       });
     }
   }, [isProfileModalOpen, profile, selectedSubSiteId]);
@@ -1546,6 +1613,8 @@ export default function DashboardPage() {
       email: tempProfileData.email,
       tagline: tempProfileData.tagline,
       avatarUrl: tempProfileData.avatarUrl,
+      country: tempProfileData.country,
+      gender: tempProfileData.gender,
       blocks: prev.blocks.map(block =>
         block.type === 'hero'
           ? { ...block, avatarUrl: tempProfileData.avatarUrl || "" }
@@ -1555,7 +1624,7 @@ export default function DashboardPage() {
     try {
       // email: "" fails z.string().email() and would reject the WHOLE patch —
       // only send it when the user actually typed one.
-      const resp = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: tempProfileData.username, name: tempProfileData.display_name, tagline: tempProfileData.tagline, image: tempProfileData.avatarUrl, country: tempProfileData.country, ...(tempProfileData.email ? { email: tempProfileData.email } : {}) }) });
+      const resp = await fetch('/api/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: tempProfileData.username, name: tempProfileData.display_name, tagline: tempProfileData.tagline, image: tempProfileData.avatarUrl, country: tempProfileData.country, gender: tempProfileData.gender, ...(tempProfileData.email ? { email: tempProfileData.email } : {}) }) });
       if (!resp.ok) {
         const data = await resp.json().catch(() => ({}));
         alert(data.error || t("page.errorSaveProfile"));
@@ -1773,6 +1842,7 @@ export default function DashboardPage() {
           accentColor={profile.accentColor}
           shareButtonRef={dashboardShareButtonRef}
           onShare={openShare}
+          onSubmitBuild={() => setSubmitBuild({ blockId: null })}
         />
         {tab === "home" && <ProLine
           profile={profile}
@@ -1799,6 +1869,7 @@ export default function DashboardPage() {
                 setIsScoreInfoOpen(true);
               }}
               onOpenStats={() => goTab("stats")}
+              onSubmitBuild={() => setSubmitBuild({ blockId: null })}
             />
           )}
           {tab === "profile" && (
@@ -1814,25 +1885,36 @@ export default function DashboardPage() {
                     onCreate={() => setIsCreateSubSiteOpen(true)}
                     onUpgrade={() => setIsUpgradeModalOpen(true)}
                   />
-                  <div className="grid grid-cols-1 gap-2 md:contents">
+                  <div className="flex gap-2 md:contents">
+                    {/* Secundario: la grilla es la vista del perfil. En el celular arranca prendido. */}
                     {showDeviceToggle && (
-                      <div className="flex min-h-11 rounded-xl border border-white/10 bg-white/[0.03] p-1 md:min-h-0" role="group" aria-label={t("page.viewToggleLabel")}>
-                        {(["desktop", "mobile"] as const).map((mode) => (
-                          <button
-                            key={mode}
-                            type="button"
-                            aria-pressed={viewMode === mode}
-                            onClick={() => setViewMode(mode)}
-                            className={`min-h-11 flex-1 rounded-lg px-3 text-[13px] font-bold transition-colors md:min-h-8 md:flex-none md:text-[12.5px] ${viewMode === mode ? "bg-white/[0.08] text-white" : "text-white/45 hover:text-white"}`}
-                          >
-                            {mode === "desktop" ? t("page.viewDesktop") : t("page.viewMobile")}
-                          </button>
-                        ))}
-                      </div>
+                      <button
+                        type="button"
+                        aria-pressed={viewMode === "mobile"}
+                        onClick={() => setViewMode(viewMode === "mobile" ? "desktop" : "mobile")}
+                        className={`flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-3 text-[13px] font-bold transition-colors md:min-h-10 md:flex-none ${viewMode === "mobile" ? "border-white/25 bg-white/[0.1] text-white" : "border-transparent text-white/65 hover:text-white"}`}
+                      >
+                        <Smartphone size={15} aria-hidden /> {t("page.mobileOrderToggle")}
+                      </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setSubmitBuild({ blockId: null })}
+                      className="flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-white/[0.03] px-3 text-[13px] font-bold text-white/85 transition-colors hover:border-white/25 hover:text-white md:hidden"
+                    >
+                      <Rocket size={15} aria-hidden className="text-[var(--accent)]" /> {t("submitBuild.cta")}
+                    </button>
                   </div>
                   <div className="hidden flex-1 md:block" />
                   <div className="flex gap-2 md:contents">
+                  {/* Desde xl la barra de arriba ya lo muestra con texto. */}
+                  <button
+                    type="button"
+                    onClick={() => setSubmitBuild({ blockId: null })}
+                    className="hidden min-h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold text-white/80 transition-colors hover:border-white/20 hover:text-white md:flex xl:hidden"
+                  >
+                    <Rocket size={15} aria-hidden /> {t("submitBuild.cta")}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setIsDesignOpen(true)}
@@ -1931,7 +2013,15 @@ export default function DashboardPage() {
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[13px] leading-relaxed text-white/50 md:text-[12.5px] md:text-white/35">{viewMode === "mobile" ? t("page.mobileHint") : t("page.boardHint")}</p>
-                      {viewMode === "desktop" && (
+                      {viewMode === "mobile" ? (
+                        <button
+                          type="button"
+                          onClick={() => setViewMode("desktop")}
+                          className="min-h-11 rounded-xl border border-white/15 px-3 text-[12px] font-bold text-white/70 transition-colors hover:border-white/30 hover:text-white md:min-h-10"
+                        >
+                          {t("page.backToGrid")}
+                        </button>
+                      ) : (
                         <button
                           type="button"
                           onClick={undoLayout}
@@ -1961,6 +2051,7 @@ export default function DashboardPage() {
                             onEdit={(block) => setEditingBlock(block)}
                             onViewChange={isPro ? handleViewChange : undefined}
                             onDeleteProject={(id) => setIsDeletingId(id)}
+                            onSubmitBuild={(id) => setSubmitBuild({ blockId: id })}
                           />
                           {desktopOnlyTypeBlocks.length > 0 && (
                             <p className="mt-4 text-[12px] font-medium text-white/40">
@@ -2003,6 +2094,7 @@ export default function DashboardPage() {
                                     updateBlock({ ...block, col_span: colSpan, row_span: rowSpan });
                                   }}
                                   onHide={isPro ? hideBlock : undefined}
+                                  onSubmitBuild={block.type === "project" ? () => setSubmitBuild({ blockId: block.id }) : undefined}
                                 >
                                   {renderBlockContent(block)}
                                 </SortableBlock>
@@ -2064,7 +2156,6 @@ export default function DashboardPage() {
                   }}
                 />
               }
-              visibleBlockCount={visibleBlocks.length}
               claiming={isClaimingTrial}
               onClaimTrial={!isPro && profile.freeTrial?.eligible ? handleClaimFreeTrial : undefined}
               onUpgrade={() => setIsUpgradeModalOpen(true)}
@@ -2072,9 +2163,6 @@ export default function DashboardPage() {
                 scoreOpenerRef.current = event.currentTarget;
                 setIsScoreInfoOpen(true);
               }}
-              onAddBlock={(type) => { goTab("profile"); addBlock(type); }}
-              onEditProfile={() => setIsProfileModalOpen(true)}
-              onShare={openShare}
             />
           )}
 
@@ -2253,6 +2341,17 @@ export default function DashboardPage() {
         />
       )}
 
+      <LaunchOnHuevsiteModal
+        open={!!submitBuild && !isOnboardingOpen && !showBlockChooser}
+        onClose={() => setSubmitBuild(null)}
+        blocks={profile.blocks}
+        initialBlockId={submitBuild?.blockId}
+        atBlockLimit={!selectedSubSiteId && publishedVisibleBlocks.length >= (isPro ? MAX_PRO_BLOCKS : MAX_FREE_BLOCKS + (profile.extraBlocksFromShare || 0))}
+        onCreateProject={createProjectForLaunch}
+        onEditProject={(project) => { setSubmitBuild(null); goTab("profile"); setEditingBlock(project); }}
+        accentColor={profile.accentColor}
+      />
+
       <Celebrations profile={profile} onShare={() => openShare()} />
 
       <ShareProfileModal
@@ -2293,7 +2392,7 @@ export default function DashboardPage() {
         />
       )}
 
-      {!isProTourOpen && <TestimonialNudgeToast username={profile.username} />}
+      {!isProTourOpen && !submitBuild && <TestimonialNudgeToast username={profile.username} />}
     </div>
   );
 }

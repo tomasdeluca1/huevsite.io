@@ -25,9 +25,11 @@ function delayedResponse() {
 
 async function renderExplore(
   t: TestContext,
-  respond: (page: number, attempt: number, query: string) => Response | Promise<Response>
+  respond: (page: number, attempt: number, query: string, params: URLSearchParams) => Response | Promise<Response>,
+  { search: urlSearch = "", stored = {} as Record<string, string> } = {}
 ) {
-  const { window } = new JSDOM("<main></main>", { url: "http://localhost/explore" });
+  const { window } = new JSDOM("<main></main>", { url: `http://localhost/explore${urlSearch}` });
+  for (const [key, value] of Object.entries(stored)) window.localStorage.setItem(`huevsite_explore_${key}`, value);
   const globals = {
     window,
     self: window,
@@ -63,14 +65,16 @@ async function renderExplore(
   });
 
   const pages: number[] = [];
+  const requests: URLSearchParams[] = [];
   let onRequest: () => void;
   const requested = new Promise<void>((resolve) => { onRequest = resolve; });
   t.mock.method(globalThis, "fetch", async (url: string) => {
     const params = new URL(url, window.location.href).searchParams;
     const page = Number(params.get("page"));
     pages.push(page);
+    requests.push(params);
     onRequest();
-    return respond(page, pages.filter((loaded) => loaded === page).length, params.get("q") ?? "");
+    return respond(page, pages.filter((loaded) => loaded === page).length, params.get("q") ?? "", params);
   });
 
   await act(async () => {
@@ -102,8 +106,14 @@ async function renderExplore(
     });
     await act(async () => { await started; });
   };
+  /** Clicks something that changes a filter, and waits for the debounced request. */
+  const filter = async (label: string) => {
+    const started = new Promise<void>((resolve) => { onRequest = resolve; });
+    await click(label);
+    await act(async () => { await started; });
+  };
   const results = () => Array.from(container.querySelectorAll("h2"), (heading) => heading.textContent);
-  return { container, pages, findButton, click, alert, search, results };
+  return { window, container, pages, requests, findButton, click, filter, alert, search, results };
 }
 
 test("Explore distinguishes a failed initial request from an empty search and retries page 0", async (t) => {
@@ -237,4 +247,82 @@ test("Explore ignores a stale page after the newer search renders", { timeout: 5
 
   await act(async () => { oldPage.release(profilesResponse("all-2", false)); });
   assert.deepEqual(results(), ["new-0"]);
+});
+
+const copy = messages.explore;
+const pressed = (container: Element) =>
+  container.querySelector(`[aria-label="${copy.genderLabel}"] [aria-pressed="true"]`)?.textContent;
+
+test("the gender filter goes to the API and the URL, and combines with search, country and sort", async (t) => {
+  const { window, container, requests, filter, search } = await renderExplore(t, () => profilesResponse("ana", false), {
+    stored: { country: "AR", sort: "followers", last_activity: String(Date.now()) },
+  });
+  assert.equal(requests[0].has("gender"), false);
+  assert.equal(pressed(container), copy.genderAll);
+
+  await filter(copy.genderFemale);
+  assert.equal(requests.at(-1)!.get("gender"), "female");
+  assert.equal(new URL(window.location.href).searchParams.get("gender"), "female");
+  assert.equal(window.localStorage.getItem("huevsite_explore_gender"), "female");
+  assert.equal(pressed(container), copy.genderFemale);
+
+  await search("ana");
+  const { gender, q, country, sort } = Object.fromEntries(requests.at(-1)!);
+  assert.deepEqual({ gender, q, country, sort }, { gender: "female", q: "ana", country: "AR", sort: "followers" });
+
+  await filter(copy.genderAll);
+  assert.equal(requests.at(-1)!.has("gender"), false);
+  assert.equal(new URL(window.location.href).searchParams.has("gender"), false);
+});
+
+test("a shared ?gender= link wins over the stored filter, and junk means everyone", async (t) => {
+  await t.test("valid", async (t) => {
+    const { requests } = await renderExplore(t, () => profilesResponse("ana", false), {
+      search: "?gender=male", stored: { gender: "female", last_activity: String(Date.now()) },
+    });
+    assert.equal(requests.at(-1)!.get("gender"), "male");
+  });
+  await t.test("junk", async (t) => {
+    const { requests } = await renderExplore(t, () => profilesResponse("ana", false), { search: "?gender=x" });
+    assert.equal(requests.at(-1)!.has("gender"), false);
+  });
+});
+
+test("clear filters shows up only with a filter on, and clears all of them", async (t) => {
+  const { window, container, requests, findButton, filter } = await renderExplore(t, (_page, _attempt, _query, params) =>
+    params.has("gender") ? Response.json({ profiles: [], count: 0, hasMore: false }) : profilesResponse("ana", false),
+  );
+  assert.equal(findButton(copy.clearFilters), undefined);
+
+  await filter(copy.genderMale);
+  assert.ok(container.textContent!.includes(copy.emptyTitle));
+  assert.ok(container.querySelector(`button[aria-label="Remove filter: ${copy.genderMale}"]`));
+
+  await filter(copy.clearFilters);
+  assert.equal(requests.at(-1)!.has("gender"), false);
+  assert.equal(window.location.search, "");
+  assert.ok(container.querySelector('a[href="/ana"]'));
+  assert.equal(findButton(copy.clearFilters), undefined);
+});
+
+test("before the gender migration, the filter says so and everyone is listed", async (t) => {
+  const { container } = await renderExplore(t, () =>
+    Response.json({ profiles: [{ id: "ana", name: "ana", username: "ana", tagline: "" }], count: 1, hasMore: false, genderUnavailable: true }),
+    { search: "?gender=female" },
+  );
+  assert.ok(container.textContent!.includes(copy.genderUnavailable));
+  assert.equal(pressed(container), copy.genderAll);
+  assert.ok(container.querySelector('a[href="/ana"]'));
+});
+
+test("cards never show the gender, even if the API sends it", async (t) => {
+  const { container } = await renderExplore(t, () => Response.json({
+    profiles: [{ id: "ana", name: "Ana", username: "ana", tagline: "Hi", gender: "female", is_winner: true, builder_score: 1234, country: "AR" }],
+    count: 1, hasMore: false,
+  }));
+  const card = container.querySelector('a[href="/ana"]')!;
+  assert.doesNotMatch(card.outerHTML, /female|women/i);
+  assert.match(card.textContent!, /1234/);
+  assert.match(card.textContent!, /Argentina/);
+  assert.match(card.textContent!, /Builder of the Week/);
 });

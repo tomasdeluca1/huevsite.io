@@ -1,4 +1,5 @@
 import { isValidCountry } from "@/lib/countries";
+import { faviconToPersist } from "@/lib/favicon";
 import { isCreateEcho, isPublicProjectBlock } from "@/lib/avances-builders";
 import { compareWeeks, currentLaunchWeek, launchWeekStart } from "@/lib/launch-week";
 import { weeklyLimitMessage } from "@/lib/launch-limit";
@@ -298,7 +299,8 @@ export async function createProject(store: McpStore, userId: string, raw: unknow
     imageUrl: parsed.data.imageUrl || "",
     archived: parsed.data.archived === true,
   };
-  if (parsed.data.faviconUrl !== undefined) data.faviconUrl = parsed.data.faviconUrl;
+  const faviconUrl = faviconToPersist(parsed.data);
+  if (faviconUrl) data.faviconUrl = faviconUrl;
   if (parsed.data.imageMode !== undefined) data.imageMode = parsed.data.imageMode;
   if (parsed.data.display !== undefined) data.display = parsed.data.display;
   if (parsed.data.showStatus !== undefined) data.showStatus = parsed.data.showStatus;
@@ -334,7 +336,9 @@ export async function updateProject(store: McpStore, userId: string, raw: unknow
   const current = blocks.find((block) => block.id === parsed.data.project_id && block.type === "project");
   if (!current || current.user_id !== userId) return toolError("not_found", "No encontramos ese proyecto en tu perfil.");
 
-  const nextData = { ...asRecord(current.data), ...pickProjectPatch(parsed.data) };
+  const nextData: Record<string, unknown> = { ...asRecord(current.data), ...pickProjectPatch(parsed.data) };
+  const faviconUrl = faviconToPersist(nextData, asRecord(current.data));
+  if (faviconUrl) nextData.faviconUrl = faviconUrl;
   const updated = await store.updateBlockData(userId, current.id, nextData);
   if (!updated) return toolError("not_found", "No encontramos ese proyecto en tu perfil.");
 

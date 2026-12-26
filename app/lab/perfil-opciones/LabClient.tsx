@@ -225,7 +225,7 @@ function UnderName({ profile }: { profile: LabProfile }) {
 }
 
 function Seal({ week }: { week: string }) {
-  const label = `Builder de la Semana, ${weekRange(week)}`;
+  const label = `Builder of the Week, ${weekRange(week)}`;
   return (
     <MountIn kind="seal">
       <span

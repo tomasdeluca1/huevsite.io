@@ -65,7 +65,7 @@ export async function AuthoredPostsCard({ username, accentColor }: Props) {
               className="inline-flex items-center text-[9px] font-mono uppercase tracking-[0.18em] font-bold"
               style={{ color: accentColor }}
             >
-              {featuredIsBdls ? "★ Builder de la Semana" : "Reconocido por la comunidad"}
+              {featuredIsBdls ? "★ Builder of the Week" : "Reconocido por la comunidad"}
             </span>
             <span className="text-[10px] font-mono text-white/35">{formatDate(featured.date)}</span>
           </div>

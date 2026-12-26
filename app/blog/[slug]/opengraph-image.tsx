@@ -50,7 +50,7 @@ async function builderOfTheWeek(post: BlogPost) {
   const photo = await inlineImage(proxiedImageUrl(avatarUrl, PANEL_WIDTH, PANEL_WIDTH));
   return (
     <OgPage
-      label="Builder de la Semana"
+      label="Builder of the Week"
       path="blog"
       panel={<PanelPortrait src={photo} name={name} caption={`@${username}`} accent />}
       footer={<Mono size={20}>Leé la entrevista en huevsite.io/blog</Mono>}

@@ -17,28 +17,28 @@ function renderSpotlight(enabled: boolean, locale: "en" | "es") {
   }));
 }
 
-test("Build of the Week does not render when disabled", () => {
+test("the Builders Hunt sponsor slot does not render when disabled", () => {
   assert.equal(renderSpotlight(false, "en"), "");
 });
 
-for (const { locale, visit, sponsor, rule } of [
-  { locale: "en", visit: "Try Anti Web Slop", sponsor: "Sponsor Builders Hunt", rule: /1 product per builder per week/ },
-  { locale: "es", visit: "Probá Anti Web Slop", sponsor: "Sponsoreá Builders Hunt", rule: /1 producto por builder por semana/ },
+for (const { locale, visit, sponsor, label } of [
+  { locale: "en", visit: "Try Anti Web Slop", sponsor: "Sponsor Builders Hunt", label: /Featured sponsor/ },
+  { locale: "es", visit: "Probá Anti Web Slop", sponsor: "Sponsoreá Builders Hunt", label: /Sponsor destacado/ },
 ] as const) {
-  test(`Build of the Week displays the product and separate sponsor CTA in ${locale}`, () => {
+  test(`the sponsor slot is labeled as a sponsor and never as the award in ${locale}`, () => {
     const { document } = new JSDOM(renderSpotlight(true, locale)).window;
     assert.equal(document.querySelector("h2")?.textContent, "Anti Web Slop");
-    assert.match(document.querySelector("section")?.textContent ?? "", /Build of the Week/);
-    assert.ok(document.querySelector('img[src="/badge/laurel-dark.png"]'));
+    assert.match(document.querySelector("section")?.textContent ?? "", label);
+    assert.doesNotMatch(document.querySelector("section")?.outerHTML ?? "", />[^<]*(Build|Builder) of the Week/);
+    assert.equal(document.querySelector('img[src="/badge/laurel-dark.png"]'), null, "The laurel belongs to the award");
     assert.ok(document.querySelector(`img[src="/build-of-the-week/anti-web-slop-${locale}.webp"]`));
     const product = document.querySelector('a[href^="https://antiwebslop.com/"]');
     assert.equal(product?.textContent?.trim(), visit);
-    assert.equal(product?.getAttribute("rel"), "noopener noreferrer");
+    assert.equal(product?.getAttribute("rel"), "sponsored noopener noreferrer");
     assert.equal(
       product?.getAttribute("href"),
       "https://antiwebslop.com/?utm_source=huevsite.io&utm_medium=referral&utm_campaign=build_of_the_week&utm_content=feed_featured",
     );
-    assert.match(document.querySelector("section")?.textContent ?? "", rule);
     assert.equal(document.querySelector('a[href="/feed/sponsor"]')?.textContent?.trim(), sponsor);
   });
 }

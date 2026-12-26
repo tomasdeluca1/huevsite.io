@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Camera, Loader2, X, Link2, User, AlertTriangle } from "lucide-react";
 import CountrySelect from "@/components/CountrySelect";
+import GenderSelect from "@/components/GenderSelect";
 import { createClient } from "@/lib/supabase/client";
 import { uploadAsset } from "@/lib/upload-asset";
 import { getContrastColor } from "@/lib/profile-types";
@@ -18,6 +19,7 @@ export interface ProfileEditData {
     avatarUrl: string;
     githubHandle: string;
     country: string;
+    gender: string;
 }
 
 interface Props {
@@ -236,6 +238,19 @@ export function ProfileEditModal({
                                         value={data.country}
                                         onChange={(c) => setData((p) => ({ ...p, country: c }))}
                                         placeholder={t("page.countryPlaceholder")}
+                                        className={`${INPUT} text-white/60 cursor-pointer`}
+                                    />
+                                </div>
+                            )}
+
+                            {/* Gender (profile only, optional) */}
+                            {!isSubSite && (
+                                <div className="space-y-2">
+                                    <label className={LABEL}>{t("page.genderLabel")}</label>
+                                    <GenderSelect
+                                        value={data.gender}
+                                        onChange={(gender) => setData((p) => ({ ...p, gender }))}
+                                        ariaLabel={t("page.genderLabel")}
                                         className={`${INPUT} text-white/60 cursor-pointer`}
                                     />
                                 </div>

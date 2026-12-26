@@ -43,6 +43,8 @@ export interface OnboardingState {
   usernameAvailable: boolean | null;
   // Optional: ISO-3166-1 alpha-2 country (powers the Explore filter)
   country?: string;
+  // Optional: 'male' | 'female' (Explore filter). Empty = prefers not to say
+  gender?: string;
 }
 
 export interface OnboardingCompletionData {

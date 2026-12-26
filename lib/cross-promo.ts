@@ -11,9 +11,7 @@ export const PLACEMENTS = [
   "footer",
   "founder_nav",
   "founder_bio",
-  "project_url",
   "creator_strip",
-  "seoggestion_ad",
 ] as const;
 
 export type CrossPromoPlacement = (typeof PLACEMENTS)[number];
@@ -25,28 +23,19 @@ export type CrossPromoPlacement = (typeof PLACEMENTS)[number];
 export const TARGETS = {
   huevsite: "https://huevsite.com",
   productos: "https://huevsite.com/productos",
-  seoggestion: "https://seoggestion.huevsite.com",
   creatibro: "https://creatibro.com",
 } as const;
 
 export type CrossPromoTarget = keyof typeof TARGETS;
 
 export type SiblingPromo = {
-  target: "seoggestion" | "creatibro";
+  target: "creatibro";
   name: string;
   blurb: Record<Locale, string>;
 };
 
-/** The two siblings huevsite.io recommends. Order is the footer order. */
+/** The siblings huevsite.io recommends. Order is the footer order. */
 export const BUILDER_SIBLINGS: readonly SiblingPromo[] = [
-  {
-    target: "seoggestion",
-    name: "Seoggestion",
-    blurb: {
-      es: "A veces armás algo lindo y Google mira para otro lado.",
-      en: "You can build something lovely and Google still looks away.",
-    },
-  },
   {
     target: "creatibro",
     name: "Creatibro",
@@ -74,10 +63,3 @@ export function crossPromoHref(target: CrossPromoTarget): string {
 export function familyHref(href: string): string {
   return referralHref(href);
 }
-
-/**
- * The Seoggestion native ad on the landing. medium=ad on purpose: it's a
- * paid-style placement, measured apart from the organic family links above.
- */
-export const SEOGGESTION_AD_HREF =
-  "https://seoggestion.huevsite.com/?utm_source=huevsite.io&utm_medium=ad&utm_campaign=seoggestion_crosspromo";

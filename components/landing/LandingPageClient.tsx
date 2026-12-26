@@ -31,6 +31,7 @@ import { rememberCheckoutAttribution } from "@/lib/checkout-browser";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 import { SponsoredSlot } from "@/components/sponsors/SponsoredSlot";
+import { sponsorForPlacement } from "@/lib/sponsors";
 import { CrossPromoLink } from "@/components/promo/CrossPromoLink";
 import { crossPromoHref, referralHref } from "@/lib/cross-promo";
 import { withOutboundUtm } from "@/lib/outbound-utm";
@@ -555,12 +556,15 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
         </div>
       </section>
 
-      {/* SLOT PATROCINADO — después de explicar cómo funciona, antes de la prueba social. */}
-      <div className="px-[var(--section-x)] pt-[var(--section-y)]">
-        <div className="mx-auto max-w-[1100px]">
-          <SponsoredSlot placement="landing_mid" />
+      {/* SLOT PATROCINADO — después de explicar cómo funciona, antes de la prueba social.
+          Sin sponsor activo no queda ni el espaciado. */}
+      {sponsorForPlacement("landing_mid") && (
+        <div className="px-[var(--section-x)] pt-[var(--section-y)]">
+          <div className="mx-auto max-w-[1100px]">
+            <SponsoredSlot placement="landing_mid" />
+          </div>
         </div>
-      </div>
+      )}
 
       {/* LA COMUNIDAD TE DA — la vuelta completa: publicás, te ven, te votan,
           te destacan. Cifras reales + Builder de la Semana, Builders Hunt y score. */}

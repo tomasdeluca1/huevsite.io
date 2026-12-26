@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getInitialExploreSearch, getUpdatedExploreSearchUrl } from "./explore-search";
+import {
+  getInitialExploreGender,
+  getInitialExploreSearch,
+  getUpdatedExploreGenderUrl,
+  getUpdatedExploreSearchUrl,
+} from "./explore-search";
 
 test("Explore starts with the URL query instead of the saved search", () => {
   assert.equal(getInitialExploreSearch("Mate & Build", () => "previous"), "Mate & Build");
@@ -35,4 +40,18 @@ test("clearing the Explore search removes q and leaves other parameters in place
 test("there is no URL update when q already matches the Explore search", () => {
   assert.equal(getUpdatedExploreSearchUrl("https://huevsite.io/explore?q=mate", "mate"), null);
   assert.equal(getUpdatedExploreSearchUrl("https://huevsite.io/explore?from=dashboard", ""), null);
+});
+
+test("the gender filter comes from the URL, then storage, and ignores unknown values", () => {
+  assert.equal(getInitialExploreGender("female", () => "male"), "female");
+  assert.equal(getInitialExploreGender(undefined, () => "male"), "male");
+  assert.equal(getInitialExploreGender("", () => "male"), null);
+  assert.equal(getInitialExploreGender("otro", () => null), null);
+});
+
+test("changing the gender filter keeps the other URL parameters", () => {
+  assert.equal(getUpdatedExploreGenderUrl("https://huevsite.io/explore?q=mate", "male")?.search, "?q=mate&gender=male");
+  assert.equal(getUpdatedExploreGenderUrl("https://huevsite.io/explore?q=mate&gender=male", null)?.search, "?q=mate");
+  assert.equal(getUpdatedExploreGenderUrl("https://huevsite.io/explore?gender=male", "male"), null);
+  assert.equal(getUpdatedExploreGenderUrl("https://huevsite.io/explore", null), null);
 });

@@ -1,7 +1,7 @@
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { currentLaunchWeek, compareWeeks } from "@/lib/launch-week";
-import { isWeeklyLimitReached, weeklyLaunchQuota, type LaunchSlot, type WeeklyQuota } from "@/lib/launch-limit";
-import { hiResFaviconUrl } from "@/lib/favicon";
+import { isWeeklyLimitReached, launchAvailability, weeklyLaunchQuota, type LaunchAvailability, type LaunchSlot, type WeeklyQuota } from "@/lib/launch-limit";
+import { faviconToPersist, hiResFaviconUrl } from "@/lib/favicon";
 import { parseLaunchSort, sortLaunches, type LaunchSort } from "@/lib/launch-sort";
 
 export type { LaunchSort };
@@ -14,6 +14,8 @@ export interface LaunchFeedItem {
   title: string;
   description: string;
   imageUrl: string;
+  /** Always resolved, whatever imageMode says. "" only without a valid link or icon. */
+  faviconUrl: string;
   link: string;
   stack: string[];
   status: string | null;
@@ -83,16 +85,15 @@ async function hydrateLaunches(
       const p = profById.get(r.user_id);
       if (!b || !p) return null;
       const d = b.data || {};
+      const faviconUrl = hiResFaviconUrl(d.link, d.faviconUrl);
       return {
         id: r.id,
         blockId: r.block_id,
         userId: r.user_id,
         title: d.title || "Proyecto",
         description: d.description || "",
-        imageUrl:
-          d.imageMode === "favicon"
-            ? hiResFaviconUrl(d.link, d.faviconUrl)
-            : d.imageUrl || "",
+        imageUrl: d.imageMode === "favicon" ? faviconUrl : d.imageUrl || "",
+        faviconUrl,
         link: d.link || "",
         stack: Array.isArray(d.stack) ? d.stack : [],
         status: d.status || null,
@@ -130,6 +131,17 @@ export async function getLaunches(
 
   const hydrated = await hydrateLaunches(rows as LaunchRow[], viewerId);
   return { launches: sortLaunches(hydrated.launches, sort), votedIds: hydrated.votedIds };
+}
+
+/** Launches by id, in no particular order. */
+export async function getLaunchesByIds(ids: string[]): Promise<LaunchFeedItem[]> {
+  if (!ids.length) return [];
+  const { data: rows, error } = await createServiceRoleClient()
+    .from("project_launches")
+    .select("id, block_id, user_id, upvote_count, featured, launched_at")
+    .in("id", ids);
+  if (error) throw error;
+  return (await hydrateLaunches((rows || []) as LaunchRow[])).launches;
 }
 
 /** All launches for a given week, ranked, plus which the viewer has upvoted. */
@@ -220,6 +232,46 @@ export async function getWeeklyQuota(userId: string, week = currentLaunchWeek())
   return weeklyLaunchQuota(launches, { week, isPro });
 }
 
+export interface LaunchStatus extends LaunchAvailability {
+  weeklyQuota: WeeklyQuota;
+  isPro: boolean;
+  /** El build que ocupa el lugar, para mostrarlo en vez de un formulario que va a fallar. */
+  launch: Pick<LaunchFeedItem, "id" | "title" | "link" | "faviconUrl" | "upvoteCount"> | null;
+  /** Cada proyecto entra una sola vez: estos ya no se pueden volver a postular. */
+  launchedBlockIds: string[];
+}
+
+/** Todo lo que el flujo de postulación necesita saber antes de mostrar un formulario. */
+export async function getLaunchStatus(userId: string, now = new Date()): Promise<LaunchStatus> {
+  const [{ data, error }, isPro] = await Promise.all([
+    createServiceRoleClient()
+      .from("project_launches")
+      .select("id, block_id, launch_week, launched_at")
+      .eq("user_id", userId),
+    getLaunchPlanIsPro(userId),
+  ]);
+  if (error && !isMissingTable(error)) throw error;
+
+  const launches = (data || []) as (LaunchSlot & { block_id: string })[];
+  const availability = launchAvailability(launches, { isPro, now });
+  const [existing] = availability.existingLaunchId ? await getLaunchesByIds([availability.existingLaunchId]) : [];
+  return {
+    ...availability,
+    weeklyQuota: weeklyLaunchQuota(launches, { week: currentLaunchWeek(now), isPro }),
+    isPro,
+    launch: existing
+      ? {
+          id: existing.id,
+          title: existing.title,
+          link: existing.link,
+          faviconUrl: existing.faviconUrl,
+          upvoteCount: existing.upvoteCount,
+        }
+      : null,
+    launchedBlockIds: launches.map((launch) => launch.block_id),
+  };
+}
+
 export type CreateLaunchResult =
   | { ok: true; launchId: string }
   | { ok: false; error: "weekly_limit"; quota: WeeklyQuota }
@@ -285,6 +337,18 @@ export async function createLaunch(
     if (error.code === "23505") return { ok: false, error: "already_launched" };
     throw error;
   }
+
+  // Best effort: the feed resolves the favicon at render anyway.
+  const faviconUrl = block.data.faviconUrl ? "" : faviconToPersist({ link });
+  if (faviconUrl) {
+    const { error: faviconError } = await db
+      .from("blocks")
+      .update({ data: { ...block.data, faviconUrl } })
+      .eq("id", blockId)
+      .eq("user_id", userId);
+    if (faviconError) console.error("createLaunch: favicon not saved:", faviconError.message);
+  }
+
   return { ok: true, launchId: inserted.id };
 }
 

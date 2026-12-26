@@ -41,7 +41,6 @@ test("product family uses the live production domains", () => {
   assert.deepEqual(urls, [
     "https://creatibro.com",
     "https://playpong.huevsite.com",
-    "https://seoggestion.huevsite.com",
     "https://socialreps.app",
   ]);
   const blurbs = HUEVSITE_PRODUCTS.flatMap((product) => [product.blurb.es, product.blurb.en]);
@@ -71,7 +70,7 @@ test("spanish and english FAQs answer who built it, without an em dash", () => {
 test("the creator strip lists every project, in the order of huevsite.com/productos", () => {
   assert.deepEqual(
     TOMAS_PROJECTS.map((project) => project.name),
-    ["huevsite.io", "Play Pong", "Creatibro", "Launchy", "Social Reps", "Seoggestion", "Huevsite Studio"],
+    ["huevsite.io", "Play Pong", "Creatibro", "Launchy", "Social Reps", "Huevsite Studio"],
   );
   assert.deepEqual(
     TOMAS_PROJECTS.filter((project) => project.current).map((project) => project.name),

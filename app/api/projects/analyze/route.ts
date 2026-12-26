@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { pickMetaContent, pickLinkHref, pickTitleTag, resolveAssetUrl } from "@/lib/og-meta";
 import { assertPublicHttpUrl, safeFetch } from "@/lib/safe-fetch";
+import { hiResFaviconUrl } from "@/lib/favicon";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -75,10 +76,11 @@ export async function POST(req: Request) {
   );
 
   // Prefer the apple-touch-icon (usually 180x180) over a generic icon. If the
-  // page declares none, offer the conventional /favicon.ico of the final host.
-  const faviconUrl =
-    resolveAssetUrl(pickLinkHref(html, ["apple-touch-icon", "icon"]), finalUrl) ||
-    resolveAssetUrl("/favicon.ico", finalUrl);
+  // page declares nothing in high resolution, resolve a 128px one from the host.
+  const faviconUrl = hiResFaviconUrl(
+    finalUrl,
+    resolveAssetUrl(pickLinkHref(html, ["apple-touch-icon", "icon"]), finalUrl),
+  );
 
   return NextResponse.json({ url: parsed.toString(), title, description, imageUrl, faviconUrl, reachable });
 }

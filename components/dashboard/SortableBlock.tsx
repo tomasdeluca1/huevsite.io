@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Trash2, Pencil, EyeOff } from "lucide-react";
+import { GripVertical, Trash2, Pencil, EyeOff, Rocket } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { BlockData } from "@/lib/profile-types";
 import { ReactNode, useRef } from "react";
@@ -17,9 +17,11 @@ interface Props {
   onEdit: (block: BlockData) => void;
   onResize?: (id: string, colSpan: number, rowSpan: number) => void;
   onHide?: (id: string) => void;
+  /** Solo en proyectos: abre el flujo para postularlo a Builders Hunt. */
+  onSubmitBuild?: () => void;
 }
 
-export function SortableBlock({ id, block, children, onRemove, onEdit, onResize, onHide }: Props) {
+export function SortableBlock({ id, block, children, onRemove, onEdit, onResize, onHide, onSubmitBuild }: Props) {
   const t = useTranslations("dashboard");
   const dragged = useRef(false);
   const {
@@ -57,6 +59,18 @@ export function SortableBlock({ id, block, children, onRemove, onEdit, onResize,
       }}
     >
       <div className="absolute top-3 right-3 flex gap-2 z-[60] opacity-100 transition-all [@media(hover:hover)_and_(min-width:768px)]:opacity-0 [@media(hover:hover)_and_(min-width:768px)]:translate-y-1 [@media(hover:hover)_and_(min-width:768px)]:group-hover:opacity-100 [@media(hover:hover)_and_(min-width:768px)]:group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0">
+        {onSubmitBuild && (
+          <button
+            type="button"
+            onClick={onSubmitBuild}
+            className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-[var(--border-bright)] bg-[var(--surface2)] text-white shadow-lg backdrop-blur-md transition-colors hover:border-[var(--accent)] md:min-h-0 md:min-w-0 md:p-2"
+           
+            title={t("submitBuild.ctaBlock")}
+            aria-label={t("submitBuild.ctaBlock")}
+          >
+            <Rocket size={16} />
+          </button>
+        )}
         <button
           onClick={() => onEdit(block)}
           className="grid min-h-11 min-w-11 place-items-center rounded-lg bg-[var(--surface2)] border border-[var(--border-bright)] hover:border-[var(--accent)] transition-all text-[var(--accent)] backdrop-blur-md shadow-lg md:min-h-0 md:min-w-0 md:p-2"

@@ -11,6 +11,7 @@ import {
   X,
   Search,
 } from "lucide-react";
+import { BuildOfTheWeekManager } from "./BuildOfTheWeekManager";
 
 interface NominatedUser {
   id: string;
@@ -378,6 +379,8 @@ export default function ShowcasePage() {
           Error cargando datos del showcase.
         </p>
       )}
+
+      <BuildOfTheWeekManager />
     </div>
   );
 }

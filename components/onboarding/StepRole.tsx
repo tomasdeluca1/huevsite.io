@@ -4,15 +4,20 @@ import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { type Role, type OnboardingState } from "@/lib/onboarding-types";
 import CountrySelect from "@/components/CountrySelect";
+import GenderSelect from "@/components/GenderSelect";
 
 interface StepRoleProps {
   state: OnboardingState;
   onChange: (roles: Role[]) => void;
   onCountryChange: (code: string) => void;
+  onGenderChange: (gender: string) => void;
   onNext: () => void;
 }
 
-export function StepRole({ state, onChange, onCountryChange, onNext }: StepRoleProps) {
+const SELECT =
+  "w-full p-4 rounded-2xl bg-black/30 border border-white/10 outline-none text-sm text-white/80 focus:border-[var(--accent)] transition-all cursor-pointer";
+
+export function StepRole({ state, onChange, onCountryChange, onGenderChange, onNext }: StepRoleProps) {
   const t = useTranslations("onboarding");
 
   const ROLES: {
@@ -82,14 +87,25 @@ export function StepRole({ state, onChange, onCountryChange, onNext }: StepRoleP
         })}
       </div>
 
-      <div className="mt-6 mb-8 space-y-2">
-        <div className="section-label !text-[9px] px-1">{t("countryLabel")}</div>
-        <CountrySelect
-          value={state.country}
-          onChange={onCountryChange}
-          placeholder={t("countryPlaceholder")}
-          className="w-full p-4 rounded-2xl bg-black/30 border border-white/10 outline-none text-sm text-white/80 focus:border-[var(--accent)] transition-all cursor-pointer"
-        />
+      <div className="mt-6 mb-8 grid gap-4 sm:grid-cols-2">
+        <div className="min-w-0 space-y-2">
+          <div className="section-label !text-[9px] px-1">{t("countryLabel")}</div>
+          <CountrySelect
+            value={state.country}
+            onChange={onCountryChange}
+            placeholder={t("countryPlaceholder")}
+            className={SELECT}
+          />
+        </div>
+        <div className="min-w-0 space-y-2">
+          <div className="section-label !text-[9px] px-1">{t("genderLabel")}</div>
+          <GenderSelect
+            value={state.gender}
+            onChange={onGenderChange}
+            ariaLabel={t("genderLabel")}
+            className={SELECT}
+          />
+        </div>
       </div>
 
       <button

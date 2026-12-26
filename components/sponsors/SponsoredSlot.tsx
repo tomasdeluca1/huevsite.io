@@ -22,10 +22,14 @@ type Props = {
  * Reusable sponsored slot. Content, brand and destination come from
  * lib/sponsors.ts, so a new sponsor is a config entry, not a new component.
  * The whole card is the link; clicks are tracked with the placement.
+ * With no active sponsor it renders nothing: spacing goes in className, or in a
+ * parent wrapper gated with sponsorForPlacement.
  */
 export function SponsoredSlot({ placement, variant = "banner", className = "" }: Props) {
   const locale = (useLocale() === "en" ? "en" : "es") as Locale;
   const sponsor = sponsorForPlacement(placement);
+  if (!sponsor) return null;
+
   const copy = sponsor.copy[locale];
   const href = sponsorHref(sponsor, placement);
   const headingId = `sponsored-${placement}-heading`;

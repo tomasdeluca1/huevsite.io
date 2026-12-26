@@ -39,7 +39,7 @@ export const AEO_FAQ: Record<Locale, { label: string; title: string; items: AeoF
       },
       {
         q: "¿Qué otros productos hace Tomás Deluca?",
-        a: "Además de huevsite.io están Seoggestion (SEO técnico y preparación para IA, en seoggestion.huevsite.com), Play Pong (marcador de ping pong y beer pong, en playpong.huevsite.com), Creatibro (carruseles con IA, en creatibro.com) y Social Reps (Gánate el scroll, en socialreps.app).",
+        a: "Además de huevsite.io están Play Pong (marcador de ping pong y beer pong, en playpong.huevsite.com), Creatibro (carruseles con IA, en creatibro.com) y Social Reps (Gánate el scroll, en socialreps.app).",
       },
     ],
   },
@@ -73,7 +73,7 @@ export const AEO_FAQ: Record<Locale, { label: string; title: string; items: AeoF
       },
       {
         q: "What else has Tomás Deluca built?",
-        a: "Besides huevsite.io: Seoggestion (technical SEO and AI readiness, seoggestion.huevsite.com), Play Pong (ping pong and beer pong scoreboard, playpong.huevsite.com), Creatibro (AI carousels, creatibro.com) and Social Reps (earn your scroll, socialreps.app).",
+        a: "Besides huevsite.io: Play Pong (ping pong and beer pong scoreboard, playpong.huevsite.com), Creatibro (AI carousels, creatibro.com) and Social Reps (earn your scroll, socialreps.app).",
       },
     ],
   },

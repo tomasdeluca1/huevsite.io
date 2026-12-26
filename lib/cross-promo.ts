@@ -1,7 +1,8 @@
 import type { Locale } from "@/lib/locale";
+import { OUTBOUND_UTM_SOURCE, withOutboundUtm } from "@/lib/outbound-utm";
 
 /** UTM set every outbound link to a product of Tomás carries. */
-export const REFERRAL_UTM_SOURCE = "huevsite.io";
+export const REFERRAL_UTM_SOURCE = OUTBOUND_UTM_SOURCE;
 export const REFERRAL_UTM_MEDIUM = "referral";
 export const REFERRAL_UTM_CAMPAIGN = "crosspromo";
 
@@ -59,13 +60,10 @@ export const BUILDER_SIBLINGS: readonly SiblingPromo[] = [
 /**
  * Adds the referral UTM set to any URL, without duplicating utm_* params
  * that are already there and keeping every other query param untouched.
+ * Forced: these are our own products, so a stale utm set gets replaced.
  */
 export function referralHref(href: string): string {
-  const url = new URL(href);
-  url.searchParams.set("utm_source", REFERRAL_UTM_SOURCE);
-  url.searchParams.set("utm_medium", REFERRAL_UTM_MEDIUM);
-  url.searchParams.set("utm_campaign", REFERRAL_UTM_CAMPAIGN);
-  return url.toString();
+  return withOutboundUtm(href, { medium: REFERRAL_UTM_MEDIUM, campaign: REFERRAL_UTM_CAMPAIGN }, { force: true });
 }
 
 export function crossPromoHref(target: CrossPromoTarget): string {

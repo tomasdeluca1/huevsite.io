@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getTranslations } from "next-intl/server";
 import { getLocale } from "@/lib/locale";
 import { SITE_URL } from "@/lib/site-url";
-import { canonical, keywordsFor } from "@/lib/seo";
+import { keywordsFor, ogImageUrl, pageMetadata } from "@/lib/seo";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, collectionPageLd } from "@/lib/structured-data";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
@@ -109,27 +109,18 @@ export async function generateMetadata({
   const locale = await getLocale();
   const page = parsePage(searchParams.page);
 
-  const title = page > 1 ? t("metaTitlePaged", { page }) : t("metaTitle");
-  const description = t("metaDescription");
-
-  return {
-    title,
-    description,
+  // Self-referencing canonical on EVERY page, including 2..n. Pointing
+  // the paginated pages back at page 1 (a common reflex) would drop them from
+  // the index — and with them the only internal links to the builders that
+  // live past the first 60, which is the entire reason this page exists.
+  return pageMetadata({
+    path: pageHref(page),
+    title: page > 1 ? t("metaTitlePaged", { page }) : t("metaTitle"),
+    description: t("metaDescription"),
+    locale,
     keywords: keywordsFor("explore", locale),
-    // Self-referencing canonical on EVERY page, including 2..n. Pointing
-    // the paginated pages back at page 1 (a common reflex) would drop them from
-    // the index — and with them the only internal links to the builders that
-    // live past the first 60, which is the entire reason this page exists.
-    alternates: { canonical: canonical(pageHref(page)) },
-    openGraph: {
-      title,
-      description,
-      url: canonical(pageHref(page)),
-      type: "website",
-      siteName: "huevsite.io",
-    },
-    twitter: { card: "summary_large_image", title, description },
-  };
+    image: ogImageUrl("/builders"),
+  });
 }
 
 export default async function BuildersDirectoryPage({

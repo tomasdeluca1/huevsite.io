@@ -10,6 +10,7 @@ import { SOCIAL_ICONS, FallbackIcon } from "@/components/icons/SocialIcons";
 import { Download } from "lucide-react";
 import { useBlockPreview } from "@/lib/block-preview-context";
 import { safeHref } from "@/lib/safe-url";
+import { profileLinkHref } from "@/lib/outbound-utm";
 
 interface MetricProps {
   data: MetricBlockData;
@@ -67,6 +68,10 @@ export function SocialBlock({ data, accentColor }: SocialProps) {
     return p?.label ?? link.platform;
   };
 
+  // Los perfiles en redes van limpios (algunos abren la app); el sitio propio lleva UTM.
+  const hrefOf = (link: { platform: string; url: string }) =>
+    link.platform === "website" ? profileLinkHref(resolveFollowUrl(link), "website", "") : resolveFollowUrl(link);
+
   const brandOf = (platform: string) =>
     (SOCIAL_PLATFORMS[platform as SocialPlatformKey] as { brandColor?: string } | undefined)?.brandColor || "#ffffff";
 
@@ -91,7 +96,7 @@ export function SocialBlock({ data, accentColor }: SocialProps) {
               return (
                 <a
                   key={i}
-                  href={resolveFollowUrl(l)}
+                  href={hrefOf(l)}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={accessibleName}
@@ -120,7 +125,7 @@ export function SocialBlock({ data, accentColor }: SocialProps) {
               return (
                 <a
                   key={i}
-                  href={resolveFollowUrl(l)}
+                  href={hrefOf(l)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-4 p-4 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-white/20 hover:bg-white/[0.06] transition-all group/item overflow-hidden relative"

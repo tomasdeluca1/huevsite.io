@@ -10,12 +10,13 @@
 //   npx tsx --tsconfig scripts/tsconfig.json scripts/render-brand-og.ts /tmp/home-og.png
 import { readFileSync, writeFileSync } from "node:fs";
 import { ImageResponse } from "next/og";
-import { homeOgElement, fetchHomeOgData, HOME_OG_FONTS, type OgFont } from "../app/opengraph-image";
+import { homeOgElement, fetchHomeOgData } from "../app/opengraph-image";
+import { OG_FONTS, type OgFont } from "../lib/og/render";
 import { OG_SIZE } from "../lib/og/shared";
 
 const file = process.argv.slice(2).find((a) => a.endsWith(".png")) ?? "public/opengraph-image.png";
 
-const fonts: OgFont[] = HOME_OG_FONTS.map((f) => {
+const fonts: OgFont[] = OG_FONTS.map((f) => {
   const buf = readFileSync(`public/fonts/${f.file}`);
   return {
     name: f.name,

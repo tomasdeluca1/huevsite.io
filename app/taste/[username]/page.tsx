@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { getLocale } from "@/lib/locale";
+import { pageMetadata } from "@/lib/seo";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
@@ -9,10 +12,19 @@ import { isReservedUsername } from "@/lib/reserved-usernames";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Sugerir estructura",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata({ params }: { params: { username: string } }): Promise<Metadata> {
+  const t = await getTranslations("taste");
+  const username = params.username.toLowerCase();
+  return {
+    ...pageMetadata({
+      path: `/taste/${encodeURIComponent(username)}`,
+      title: t("editorMetaTitle", { username }),
+      description: t("editorMetaDescription", { username }),
+      locale: await getLocale(),
+    }),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function TasteEditorPage({ params }: { params: { username: string } }) {
   const username = params.username?.toLowerCase();

@@ -10,18 +10,18 @@ export type AccessProfile = {
   free_trial_last_insights_viewed_at?: string | null;
 };
 
-export function hasReferralProAccess(referralRewardExpiresAt?: string | null) {
+export function hasReferralProAccess(referralRewardExpiresAt?: string | null, now = new Date()) {
   if (!referralRewardExpiresAt) return false;
-  return new Date(referralRewardExpiresAt) > new Date();
+  return new Date(referralRewardExpiresAt) > now;
 }
 
-export function hasPaidProBadge(profile: AccessProfile) {
-  return profile.subscription_tier === "pro" || !!profile.pro_since || hasReferralProAccess(profile.referral_reward_expires_at);
+export function hasPaidProBadge(profile: AccessProfile, now = new Date()) {
+  return profile.subscription_tier === "pro" || !!profile.pro_since || hasReferralProAccess(profile.referral_reward_expires_at, now);
 }
 
-export function hasActiveFreeTrial(profile: AccessProfile) {
+export function hasActiveFreeTrial(profile: AccessProfile, now = new Date()) {
   if (!profile.free_trial_ends_at) return false;
-  return new Date(profile.free_trial_ends_at) > new Date();
+  return new Date(profile.free_trial_ends_at) > now;
 }
 
 export function canUseLastInsightsView(profile: AccessProfile) {
@@ -30,8 +30,8 @@ export function canUseLastInsightsView(profile: AccessProfile) {
   return !profile.free_trial_last_insights_viewed_at;
 }
 
-export function hasProAccess(profile: AccessProfile) {
-  return hasPaidProBadge(profile) || hasActiveFreeTrial(profile);
+export function hasProAccess(profile: AccessProfile, now = new Date()) {
+  return hasPaidProBadge(profile, now) || hasActiveFreeTrial(profile, now);
 }
 
 export function getFreeTrialState(profile: AccessProfile): FreeTrialState {

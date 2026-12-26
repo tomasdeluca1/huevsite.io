@@ -1,6 +1,8 @@
-import { ImageResponse } from "next/og";
 import { BRAND } from "@/lib/brand";
+import { renderOg } from "@/lib/og/render";
 import {
+  DISPLAY_FONT,
+  MONO_FONT,
   OG_SIZE,
   OG_CONTENT_TYPE,
   OgLogo,
@@ -8,11 +10,9 @@ import {
   fetchActiveBuilderAvatars,
   inlineImages,
 } from "@/lib/og/shared";
-import { SITE_URL } from "@/lib/site-url";
 
 export const runtime = "edge";
-// Dinámica a propósito: las fuentes se piden a SITE_URL, y en el build el sitio
-// en producción todavía no tiene las nuevas.
+// Dinámica a propósito: el muro sale de la base en cada render.
 export const dynamic = "force-dynamic";
 
 export const alt = "huevsite.io: los builders de la comunidad y su link in bio";
@@ -35,33 +35,6 @@ const C = BRAND.color;
 // Safe zone: el texto vive en x 300-900, dentro del cuadrado central (285-915)
 // y lejos del recorte de X a 2:1 (15px arriba y abajo). Las fotos del borde
 // pueden cortarse: son fondo.
-const DISPLAY = "Bricolage";
-const MONO = "JetBrainsMono";
-
-// Las mismas fuentes que el producto (Bricolage Grotesque + JetBrains Mono),
-// servidas desde public/fonts. Si no cargan, Satori usa su sans de fábrica y la
-// imagen sale igual.
-export const HOME_OG_FONTS = [
-  { name: DISPLAY, file: "Bricolage-400.ttf", weight: 400 },
-  { name: DISPLAY, file: "Bricolage-800.ttf", weight: 800 },
-  { name: MONO, file: "JetBrainsMono-700.ttf", weight: 700 },
-] as const;
-
-export type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 700 | 800; style: "normal" };
-
-async function loadFonts(): Promise<OgFont[] | undefined> {
-  try {
-    return await Promise.all(
-      HOME_OG_FONTS.map(async (f) => {
-        const res = await fetch(`${SITE_URL}/fonts/${f.file}`);
-        if (!res.ok) throw new Error(f.file);
-        return { name: f.name, data: await res.arrayBuffer(), weight: f.weight, style: "normal" as const };
-      })
-    );
-  } catch {
-    return undefined;
-  }
-}
 
 /* ---------- El muro ---------- */
 
@@ -107,7 +80,7 @@ export function homeOgElement({ count, avatars }: HomeOgData) {
     );
 
   return (
-    <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: C.bg, color: C.textStrong, fontFamily: DISPLAY }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: C.bg, color: C.textStrong, fontFamily: DISPLAY_FONT }}>
       {WALL_TILES.map((tile, i) => {
         const src = avatars[i];
         const common = {
@@ -119,7 +92,7 @@ export function homeOgElement({ count, avatars }: HomeOgData) {
           borderRadius: 999,
         };
         return src ? (
-          <img key={i} src={src} width={TILE} height={TILE} style={{ ...common, objectFit: "cover", opacity: 0.6, border: "2px solid rgba(255,255,255,0.08)" }} />
+          <img key={i} src={src} width={TILE} height={TILE} style={{ ...common, objectFit: "cover", opacity: 0.6, border: `2px solid ${C.border}` }} />
         ) : (
           <div key={i} style={{ ...common, display: "flex", background: C.surface2, border: `1px solid ${C.border}`, opacity: 0.6 }} />
         );
@@ -157,7 +130,7 @@ export function homeOgElement({ count, avatars }: HomeOgData) {
       >
         <OgLogo height={40} />
         <div style={{ display: "flex", fontSize: 58, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.4 }}>{headline}</div>
-        <div style={{ display: "flex", fontFamily: MONO, fontWeight: 700, fontSize: 19, color: C.textMuted }}>
+        <div style={{ display: "flex", fontFamily: MONO_FONT, fontWeight: 700, fontSize: 19, color: C.textMuted }}>
           huevsite.io/<span style={{ color: C.textStrong }}>tuusuario</span>
         </div>
       </div>
@@ -175,11 +148,6 @@ export async function fetchHomeOgData(): Promise<HomeOgData> {
   return { count, avatars };
 }
 
-export default async function Image() {
-  const [fonts, data] = await Promise.all([loadFonts(), fetchHomeOgData().catch(() => ({ count: null, avatars: [] }))]);
-  try {
-    return new ImageResponse(homeOgElement(data), { ...size, ...(fonts ? { fonts } : {}) });
-  } catch {
-    return new ImageResponse(homeOgElement({ count: data.count, avatars: [] }), { ...size, ...(fonts ? { fonts } : {}) });
-  }
+export default function Image() {
+  return renderOg(async () => homeOgElement(await fetchHomeOgData()));
 }

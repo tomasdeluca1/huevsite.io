@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceRoleClient } from "@/lib/supabase/service-role";
-import { currentLaunchWeek, compareWeeks } from "@/lib/launch-week";
-import { getLaunches, createLaunch, parseLaunchSort } from "@/lib/launch-service";
+import { currentLaunchWeek, compareWeeks, launchWeekStart } from "@/lib/launch-week";
+import { WEEKLY_LAUNCH_LIMIT_CODE, weeklyLimitMessage } from "@/lib/launch-limit";
+import { getLaunches, createLaunch, getLaunchPlanIsPro, getWeeklyQuota, parseLaunchSort } from "@/lib/launch-service";
 import { getWeekSponsor } from "@/lib/sponsor-bookings";
 
 export const dynamic = "force-dynamic";
 
 // GET /api/launches?sort=trending|top|new — evergreen Builders Hunt feed.
+// Signed-in viewers also get `weeklyQuota`: their Build of the Week slot.
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const sort = parseLaunchSort(searchParams.get("sort"));
@@ -18,14 +19,27 @@ export async function GET(req: NextRequest) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    const [{ launches, votedIds }, sponsor] = await Promise.all([
+    const [{ launches, votedIds }, sponsor, weeklyQuota] = await Promise.all([
       getLaunches(sort, user?.id || null),
       getWeekSponsor(week).catch((error) => {
         console.error("[launches] sponsor lookup failed:", error);
         return null;
       }),
+      user
+        ? getWeeklyQuota(user.id, week).catch((error) => {
+            console.error("[launches] quota lookup failed:", error);
+            return null;
+          })
+        : null,
     ]);
-    return NextResponse.json({ sort, week, launches, votedIds, ...(sponsor ? { sponsor } : {}) });
+    return NextResponse.json({
+      sort,
+      week,
+      launches,
+      votedIds,
+      ...(sponsor ? { sponsor } : {}),
+      ...(weeklyQuota ? { weeklyQuota } : {}),
+    });
   } catch (e) {
     console.error("[launches] feed error:", e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
@@ -33,6 +47,7 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/launches  { blockId, week? } — launch a project into Builders Hunt.
+// One product per builder per launch_week: the second one gets a 429.
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const {
@@ -48,16 +63,15 @@ export async function POST(req: NextRequest) {
   }
   if (!body.blockId) return NextResponse.json({ error: "missing_block" }, { status: 400 });
 
-  const db = createServiceRoleClient();
-  const { data: prof } = await db
-    .from("profiles")
-    .select("subscription_tier, pro_since")
-    .eq("id", user.id)
-    .single();
-  const isPro = prof?.subscription_tier === "pro" || !!prof?.pro_since;
+  const isPro = await getLaunchPlanIsPro(user.id);
 
   const cur = currentLaunchWeek();
   const week = body.week || cur;
+  // compareWeeks returns 0 for garbage, so an unchecked week would count as the
+  // current one, land in its own bucket and skip the weekly limit.
+  if (typeof week !== "string" || !launchWeekStart(week)) {
+    return NextResponse.json({ error: "invalid_week" }, { status: 400 });
+  }
   const cmp = compareWeeks(week, cur);
   if (cmp < 0) return NextResponse.json({ error: "past_week" }, { status: 400 });
   if (cmp > 0 && !isPro) {
@@ -66,6 +80,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const result = await createLaunch(body.blockId, user.id, week, isPro);
+    if (!result.ok && result.error === "weekly_limit") {
+      const { launchWeek, nextAvailableAt, existingLaunchId } = result.quota;
+      return NextResponse.json(
+        { error: weeklyLimitMessage(result.quota), code: WEEKLY_LAUNCH_LIMIT_CODE, launchWeek, nextAvailableAt, existingLaunchId },
+        { status: 429 },
+      );
+    }
     if (!result.ok) {
       const status =
         result.error === "already_launched"

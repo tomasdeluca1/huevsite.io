@@ -12,7 +12,7 @@ import {
   PLATFORM_AUTHOR_USERNAME,
 } from "@/lib/blog-data";
 import { SITE_URL } from "@/lib/site-url";
-import { keywordsFor } from "@/lib/seo";
+import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, ORGANIZATION_ID, WEBSITE_ID } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
@@ -29,33 +29,17 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("blogUi");
   const locale = await getLocale();
-  return {
+  // ?tag= and ?page= variants collapse onto /blog. Paginated listings are thin
+  // duplicates of each other; the posts themselves are what should rank, and
+  // they're all in the sitemap.
+  return pageMetadata({
+    path: "/blog",
     title: t("metaTitle"),
     description: t("metaDescription"),
+    socialDescription: t("metaDescriptionShort"),
+    locale,
     keywords: keywordsFor("blog", locale),
-    alternates: {
-      // ?tag= and ?page= variants collapse onto /blog. Paginated listings are
-      // thin duplicates of each other; the posts themselves are what should
-      // rank, and they're all in the sitemap.
-      canonical: `${SITE_URL}/blog`,
-    },
-    openGraph: {
-      title: t("metaTitle"),
-      description: t("metaDescription"),
-      url: `${SITE_URL}/blog`,
-      type: "website",
-      // og:image is provided by the file-based app/blog/opengraph-image.tsx (the
-      // branded dynamic OG, consistent with the rest of the site). Do NOT set a
-      // static `images` here — a config-based images array OVERRIDES the file-based
-      // OG in Next, silently shadowing the dynamic image.
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: t("metaTitle"),
-      description: t("metaDescriptionShort"),
-      // twitter:image comes from app/blog/twitter-image.tsx — same reason as above.
-    },
-  };
+  });
 }
 
 function buildPageHref(page: number, tag?: string) {

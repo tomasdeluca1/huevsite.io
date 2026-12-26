@@ -1,7 +1,7 @@
 // Guardas de URL: lo que llega del usuario y termina en un href o en un redirect.
 // Uso: npx tsx scripts/verify-safe-url.ts
 import { isScriptUrl, safeHref, safeInternalPath, sanitizeBlockData } from "../lib/safe-url";
-import { withHuevsiteUtm } from "../lib/utm";
+import { buildersHuntHref, profileProjectHref } from "../lib/outbound-utm";
 
 let failed = 0;
 function ok(name: string, condition: boolean, detail?: string) {
@@ -73,8 +73,8 @@ ok(
 );
 ok("no modifica el objeto original", dirty.link.startsWith("javascript:"));
 
-ok("el link de un proyecto con script no llega al href", withHuevsiteUtm("javascript:alert(1)", "profile") === "#", withHuevsiteUtm("javascript:alert(1)", "profile"));
-ok("el link de un proyecto normal lleva utm", withHuevsiteUtm("https://example.com", "profile").startsWith("https://example.com/?utm_source="), withHuevsiteUtm("https://example.com", "profile"));
+ok("el link de un proyecto con script no llega al href", SCRIPTS.every((item) => profileProjectHref(item, "project_card") === "#" && buildersHuntHref(item) === "#"));
+ok("el link de un proyecto normal lleva utm", profileProjectHref("https://example.com", "project_card").startsWith("https://example.com/?utm_source="), profileProjectHref("https://example.com", "project_card"));
 
 if (failed) {
   console.error(`\n${failed} checks fallaron`);

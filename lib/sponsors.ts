@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/locale";
+import { OUTBOUND_UTM_SOURCE, withOutboundUtm } from "@/lib/outbound-utm";
 
 /**
  * Sponsored slots: reusable, data-driven promo spaces on huevsite.io.
@@ -6,7 +7,7 @@ import type { Locale } from "@/lib/locale";
  * Sponsor here and assigned to a placement, without touching the component.
  */
 
-export const SPONSOR_UTM_SOURCE = "huevsite.io";
+export const SPONSOR_UTM_SOURCE = OUTBOUND_UTM_SOURCE;
 export const SPONSOR_UTM_MEDIUM = "sponsor";
 
 export const SPONSOR_PLACEMENTS = [
@@ -89,12 +90,11 @@ export function sponsorForPlacement(placement: SponsorPlacement): Sponsor {
  * ?utm_source=huevsite.io&utm_medium=sponsor&utm_campaign=<campaign>&utm_content=<placement>
  */
 export function sponsorHref(sponsor: Sponsor, placement: SponsorPlacement): string {
-  const url = new URL(sponsor.url);
-  url.searchParams.set("utm_source", SPONSOR_UTM_SOURCE);
-  url.searchParams.set("utm_medium", SPONSOR_UTM_MEDIUM);
-  url.searchParams.set("utm_campaign", sponsor.utmCampaign);
-  url.searchParams.set("utm_content", placement);
-  return url.toString();
+  return withOutboundUtm(
+    sponsor.url,
+    { medium: SPONSOR_UTM_MEDIUM, campaign: sponsor.utmCampaign, content: placement },
+    { force: true },
+  );
 }
 
 export function sponsoredHrefForPlacement(placement: SponsorPlacement): string {

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { getLocale } from "@/lib/locale";
+import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { getTranslations } from "next-intl/server";
 import { SITE_URL } from "@/lib/site-url";
 import LocaleToggle from "@/components/LocaleToggle";
@@ -7,24 +9,15 @@ import { Logo } from "@/components/brand/Logo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("bdls");
-  return {
+  return pageMetadata({
+    path: "/builder-de-la-semana/guia",
     title: t("guia.metaTitle"),
     description: t("guia.metaDescription"),
-    alternates: {
-      canonical: `${SITE_URL}/builder-de-la-semana/guia`,
-    },
-    openGraph: {
-      title: t("guia.ogTitle"),
-      description: t("guia.ogDescription"),
-      url: `${SITE_URL}/builder-de-la-semana/guia`,
-      type: "article",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: t("guia.twitterTitle"),
-      description: t("guia.twitterDescription"),
-    },
-  };
+    socialTitle: t("guia.ogTitle"),
+    socialDescription: t("guia.ogDescription"),
+    locale: await getLocale(),
+    keywords: keywordsFor("bdls", await getLocale()),
+  });
 }
 
 export default async function BuilderGuiaPage() {

@@ -26,7 +26,7 @@ export function buildSubSiteRoutes(
   now: Date
 ): SubSiteSitemapEntry[] {
   return rows
-    .filter((row) => !!row.profiles?.username && !!row.slug && hasProAccess(row.profiles))
+    .filter((row) => !!row.profiles?.username && !!row.slug && hasProAccess(row.profiles, now))
     .map((row) => ({
       url: `${siteUrl}/${row.profiles!.username}/${row.slug}`,
       lastModified: new Date(row.updated_at || row.created_at || now),

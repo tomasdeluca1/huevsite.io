@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { getLocale } from "@/lib/locale";
 import { SITE_URL } from "@/lib/site-url";
-import { canonical, keywordsFor } from "@/lib/seo";
+import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, collectionPageLd } from "@/lib/structured-data";
 import LocaleToggle from "@/components/LocaleToggle";
@@ -25,17 +25,14 @@ export const revalidate = 60; // Revalidate simple cache every 60s
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("explore");
   const locale = await getLocale();
-  const title = t("metaTitle");
-  const description = t("metaDescription");
-  return {
-    title,
-    description,
+  // The canonical keeps ?from=dashboard and utm_* variants from forking into duplicate URLs.
+  return pageMetadata({
+    path: "/explore",
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    locale,
     keywords: keywordsFor("explore", locale),
-    // ?from=dashboard and utm_* variants must not fork into duplicate URLs.
-    alternates: { canonical: canonical("/explore") },
-    openGraph: { title, description, url: canonical("/explore"), type: "website", siteName: "huevsite.io" },
-    twitter: { card: "summary_large_image", title, description },
-  };
+  });
 }
 
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {

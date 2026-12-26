@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { currentLaunchWeek, launchWeekStart } from "@/lib/launch-week";
 import { getWeekSponsor, handleSponsorOrder, reserveSponsor } from "@/lib/sponsor-bookings";
 import { sponsorEmailHtml } from "@/lib/sponsor-email";
-import { bookableSponsorWeek, parseSponsor, sponsorWeeks } from "@/lib/sponsor";
+import { bookableSponsorWeek, parseSponsor, sponsorPlainText, sponsorWeeks, weeklySponsorHref } from "@/lib/sponsor";
 
 const bookingId = "42ce9cae-8dcd-4aa6-9cc8-aa275f1ac5b3";
 const sponsor = {
@@ -147,4 +147,18 @@ test("sponsor URLs must fit the length limit after encoding and round-trip throu
     assert.equal(stored[field].length, 2048);
     assert.deepEqual(parseSponsor({ ...stored }), stored);
   }
+});
+
+test("the weekly sponsor link carries its UTM set on every surface and keeps its own params", () => {
+  for (const placement of ["feed_weekly_sponsor", "dashboard_weekly_sponsor", "newsletter_weekly_sponsor"] as const) {
+    const params = new URL(weeklySponsorHref(sponsor, placement)).searchParams;
+    assert.equal(params.get("source"), "hunt");
+    assert.equal(params.get("utm_source"), "huevsite.io");
+    assert.equal(params.get("utm_medium"), "sponsor");
+    assert.equal(params.get("utm_campaign"), "weekly_sponsor");
+    assert.equal(params.get("utm_content"), placement);
+  }
+  assert.equal(weeklySponsorHref({ website_url: "javascript:alert(1)" }, "feed_weekly_sponsor"), "");
+  assert.match(sponsorEmailHtml(sponsor), /utm_content=newsletter_weekly_sponsor/);
+  assert.match(sponsorPlainText(sponsor), /utm_content=newsletter_weekly_sponsor/);
 });

@@ -7,6 +7,8 @@ import Link from "next/link";
 import { Rocket, Trophy, Flame, Radio, Zap, Newspaper, Share2 } from "lucide-react";
 import { buildBoostCheckoutUrl } from "@/lib/lemon-checkout-url";
 import { trackEvent } from "@/lib/track";
+import { launchShareUrl } from "@/lib/share-utils";
+import { ShareMenu } from "@/components/share/ShareMenu";
 
 interface SidebarData {
   winner: { username: string; name: string; image: string | null } | null;
@@ -38,7 +40,6 @@ export function DiscoveryRail({
   const t = useTranslations("discovery");
   const [data, setData] = useState<SidebarData | null>(null);
   const [commitsRange, setCommitsRange] = useState<"year" | "month">("year");
-  const [shareToast, setShareToast] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -58,26 +59,6 @@ export function DiscoveryRail({
   const myLaunch = myIdx >= 0 ? weekLaunches![myIdx] : null;
   const pathname = usePathname() || "";
   const onFeed = pathname === "/feed";
-  const shareMyLaunch = async () => {
-    if (!myLaunch) return;
-    const url = `${window.location.origin}/feed?launch=${myLaunch.id}`;
-    trackEvent("launch_share_click", { launchId: myLaunch.id, source: "rail" });
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title: myLaunch.title || "Builders Hunt", url });
-        return;
-      } catch {
-        /* user cancelled — fall through to copy */
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setShareToast(true);
-      setTimeout(() => setShareToast(false), 2500);
-    } catch {
-      /* clipboard unavailable */
-    }
-  };
 
   const card = "rounded-2xl border border-white/10 bg-white/[0.02] p-4";
   const label =
@@ -95,15 +76,21 @@ export function DiscoveryRail({
             <div className="text-sm font-semibold text-white">
               {t("railYourRank", { rank: myIdx + 1 })}
             </div>
-            <div className="mt-0.5 text-xs text-white/50">
+            <div className="mt-0.5 text-xs tabular-nums text-white/50">
               ▲ {myLaunch.upvoteCount} · {t("railShareNudge")}
             </div>
-            <button
-              onClick={shareMyLaunch}
-              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] py-2 text-xs font-black text-black transition-transform hover:scale-[1.02]"
-            >
-              <Share2 size={13} /> {t("railShareCta")}
-            </button>
+            <div className="mt-2.5">
+              <ShareMenu
+                url={launchShareUrl(myLaunch.id)}
+                title={myLaunch.title || "Builders Hunt"}
+                text={t("railShareText", { title: myLaunch.title || t("railYourLaunchLabel") })}
+                label={t("railShareCta")}
+                onShare={(channel) => trackEvent("launch_share_click", { launchId: myLaunch.id, source: "rail", channel })}
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] text-xs font-black text-black hover:brightness-110 active:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                <Share2 size={13} aria-hidden /> {t("railShareCta")}
+              </ShareMenu>
+            </div>
             {/* Launch boost: one-off $12 to pin the launch as featured for 7 days.
                 Pro launches are auto-featured, so this only shows for
                 non-featured ones — and only when the Lemon product is wired. */}
@@ -322,12 +309,6 @@ export function DiscoveryRail({
               <span className="font-black text-white">{data.pulse.endorsements}</span>
             </div>
           </div>
-        </div>
-      )}
-
-      {shareToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-black text-black shadow-2xl">
-          {t("railShareCopied")}
         </div>
       )}
     </aside>

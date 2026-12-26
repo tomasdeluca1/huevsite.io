@@ -112,9 +112,9 @@
       "record": "Grabar respuesta"
     },
     "guia": {
-      "metaTitle": "Guía: grabá tu historia | Builder de la Semana — huevsite.io",
+      "metaTitle": "Guía: grabá tu historia | Builder de la Semana en huevsite.io",
       "metaDescription": "10 preguntas para grabar tu historia como builder. Una por story. 15 segundos cada una.",
-      "ogTitle": "Grabá tu historia como builder — huevsite.io",
+      "ogTitle": "Grabá tu historia como builder | huevsite.io",
       "ogDescription": "10 preguntas. 15 segundos cada una. Una por story.",
       "twitterTitle": "Grabá tu historia como builder",
       "twitterDescription": "10 preguntas. 15 segundos cada una.",
@@ -210,13 +210,13 @@
   "dashboard": {
     "badgeShare": {
       "title": "Tu badge de Builder de la Semana",
-      "hint": "Ganaste el premio — sumá este badge a tu portfolio o web personal y mostralo.",
+      "hint": "Ganaste el premio. Sumá este badge a tu portfolio o web personal y mostralo.",
       "copy": "Copiar",
       "copied": "¡Copiado!"
     },
     "launchBadge": {
       "title": "Tu badge de lanzamiento",
-      "hint": "Promocioná tu launch en tu web — tu audiencia vota y se suma a huevsite.",
+      "hint": "Promocioná tu launch en tu web: tu audiencia vota y se suma a huevsite.",
       "copy": "Copiar",
       "copied": "¡Copiado!"
     },
@@ -252,16 +252,26 @@
       "launchThisWeek": "Esta semana",
       "launchProSchedule": "Pro puede agendar una semana futura.",
       "launchHuntNote": "Entra al Builders Hunt continuo. La comunidad lo vota cuando quiera.",
-      "launchFreeMonthlyNote": "Free lanza 1 producto por mes. Pro lanza sin límite.",
+      "launchFreeMonthlyNote": "En free lanzás 1 producto por mes. Con Pro, 1 por semana.",
       "launchConfirm": "Lanzar",
       "launchSubmitting": "Lanzando...",
       "launchAlready": "Ya lanzaste este proyecto en Builders Hunt.",
-      "launchMonthlyLimit": "Ya lanzaste tu producto de este mes. Con Pro lanzás todos los que quieras.",
+      "launchMonthlyLimit": "Ya lanzaste tu producto de este mes. Con Pro podés lanzar 1 por semana.",
       "launchMonthlyLimitCta": "Pasarme a Pro",
       "launchError": "No se pudo lanzar. Revisá que el proyecto tenga un link.",
-      "launchedToast": "🚀 ¡Lanzado! Ya está en Builders Hunt.",
       "addContinue": "Crear igual",
-      "noImageAddLater": "No encontramos imagen en ese sitio. Podés crear el proyecto igual y agregarle una imagen después, desde el editor del bloque."
+      "noImageAddLater": "No encontramos imagen en ese sitio. Podés crear el proyecto igual y agregarle una imagen después, desde el editor del bloque.",
+      "launchedTitle": "¡Lanzado!",
+      "launchedBody": "{title} ya está en Builders Hunt. Compartilo para sumar los primeros votos.",
+      "launchedView": "Ver en Builders Hunt",
+      "launchedShareText": "Acabo de lanzar {title} en Builders Hunt. Si te gusta, me ayudás con tu voto.",
+      "close": "Cerrar",
+      "launchWeeklyRule": "Build of the Week es una competencia semanal: cada builder participa con 1 producto por semana, de lunes a domingo (UTC).",
+      "launchWeeklyChecking": "Revisando tu lugar de la semana...",
+      "launchWeeklyUsedTitle": "Ya usaste tu lugar de esta semana",
+      "launchWeeklyUsedBody": "Podés volver a lanzar el {date} (UTC).",
+      "launchWeeklyUsedView": "Ver mi build de esta semana",
+      "launchWeeklyUsedCta": "Disponible el {date}"
     },
     "colorPicker": {
       "label": "vibras de perfil",
@@ -566,7 +576,7 @@
         "previewLabel": "Preview:"
       },
       "social": {
-        "linksLabel": "// links sociales — arrastrá para reordenar",
+        "linksLabel": "// links sociales: arrastrá para reordenar",
         "hint": "Pegá el usuario, @usuario o el link completo. Lo acomodamos nosotros.",
         "handlePlaceholder": "usuario o link",
         "preview": "Va a quedar así: {url}",
@@ -575,7 +585,7 @@
         "addLink": "+ Agregar otra red"
       },
       "community": {
-        "communitiesLabel": "// comunidades — arrastrá para reordenar",
+        "communitiesLabel": "// comunidades: arrastrá para reordenar",
         "itemFallback": "Comunidad {n}",
         "namePlaceholder": "Nombre de la comunidad",
         "badgeColor": "Color del badge",
@@ -645,7 +655,7 @@
         "linkLabel": "// link (opcional)"
       },
       "collab": {
-        "collaboratorsLabel": "// colaboradores — arrastrá para reordenar (pronto)",
+        "collaboratorsLabel": "// colaboradores: arrastrá para reordenar (pronto)",
         "itemLabel": "Colaborador {n}",
         "usernamePlaceholder": "Username en Huevsite",
         "rolePlaceholder": "Rol (ej. Co-founder)",
@@ -1126,7 +1136,7 @@
         "title": "Todo lo demás de Pro",
         "hook": "El acceso completo al ecosistema de huevsite.",
         "bullet1": "3 versiones de tu perfil: editás una y publicás la que quieras",
-        "bullet2": "Launches ilimitados, y cada uno entra destacado al feed",
+        "bullet2": "1 lanzamiento por semana, y cada uno entra destacado al feed",
         "bullet3": "Sub-sitio completo generado con IA desde una URL",
         "cta": "Ir a mis Insights"
       },
@@ -1156,13 +1166,13 @@
     },
     "shareModal": {
       "tweetTemplates": [
-        "Armé mi huevsite: mi portfolio de builder en un solo link 🚀\n\n👉 huevsite.io/{username}",
-        "Ya está online mi huevsite. Proyectos, stack y métricas en una sola página:\n\nhuevsite.io/{username}",
-        "Me armé un huevsite para mostrar lo que shippeo 👇\n\nhuevsite.io/{username}",
-        "Si querés ver en qué ando building, vive todo acá:\n\nhuevsite.io/{username}",
-        "Nuevo huevsite en el aire ✨ mi perfil de builder, directo al grano:\n\nhuevsite.io/{username}"
+        "Armé mi huevsite: mi portfolio de builder en un solo link 🚀",
+        "Ya está online mi huevsite: proyectos, stack y métricas en una sola página.",
+        "Me armé un huevsite para mostrar lo que shippeo 👇",
+        "Si querés ver en qué ando, está todo en mi huevsite:",
+        "Nuevo huevsite en el aire ✨ mi perfil de builder, directo al grano."
       ],
-      "invalidLinkAlert": "Uh, parece que ese link no es de Twitter/X. Fijate de copiar el link de tu tweet.",
+      "invalidLinkAlert": "Ese link no parece ser de X. Copiá el link de tu post.",
       "verifyErrorAlert": "Error al verificar el tweet.",
       "connectionErrorAlert": "Error de conexión.",
       "sectionLabel": "// bonus del plan free",
@@ -1170,19 +1180,21 @@
       "promptIntroPrefix": "¿Querés",
       "promptIntroHighlight": "3 bloques más gratis",
       "promptIntroSuffix": "?",
-      "promptIntroLine2": "Compartí tu huevsite en Twitter y te los desbloqueamos.",
+      "promptIntroLine2": "Compartí tu huevsite en X y te los desbloqueamos.",
       "previewQuote": "\"Mi portfolio de builder, en un solo link\"",
-      "preparingTweet": "Preparando tweet...",
-      "tweetAndRequest": "Twittear y pedir +3 bloques →",
-      "goToPro": "Ir a Pro — $9/mes",
-      "alreadyTweeted": "¿Ya lo tuiteaste? Pegá el link de tu tweet acá abajo y te desbloqueamos los bloques.",
+      "preparingTweet": "Preparando el post...",
+      "tweetAndRequest": "Postear en X y pedir +3 bloques",
+      "goToPro": "Ir a Pro: $9/mes",
+      "alreadyTweeted": "¿Ya lo posteaste? Pegá el link de tu post acá abajo y te desbloqueamos los bloques.",
       "verifying": "Verificando...",
-      "verifyAndUnlock": "Verificar tweet y desbloquear ✅",
-      "tweetAgain": "Twittear de nuevo",
+      "verifyAndUnlock": "Verificar y desbloquear",
+      "tweetAgain": "Postear de nuevo",
       "unlockedSectionLabel": "// bloques desbloqueados",
       "unlockedTitle": "¡Gracias por compartir!",
       "unlockedBody": "Te agregamos 3 bloques extra. Ahora podés seguir armando tu portfolio.",
-      "keepBuilding": "Seguir buildeando →"
+      "keepBuilding": "Seguir buildeando →",
+      "close": "Cerrar",
+      "postLinkLabel": "Link de tu post en X"
     },
     "trialExpired": {
       "blockType": {
@@ -1207,7 +1219,7 @@
       "descriptionPrefix": "Tu perfil tiene",
       "blocksCount": "{n} bloques",
       "descriptionMiddle": "pero el plan gratuito permite",
-      "descriptionSuffix": "Elegí cuáles querés mantener visibles — el resto se va a ocultar.",
+      "descriptionSuffix": "Elegí cuáles querés mantener visibles. El resto se va a ocultar.",
       "selectInstruction": "Seleccioná {limit} bloques",
       "confirmSelection": "Confirmar selección",
       "keepAllWithPro": "Mantener todo con Pro"
@@ -1468,7 +1480,7 @@
     "navRanking": "Ranking",
     "myHuevsite": "Mi huevsite",
     "createMyHuevsite": "Crear mi huevsite",
-    "badge": "// HALL OF FAME — {count} BUILDERS",
+    "badge": "// HALL OF FAME · {count} BUILDERS",
     "titlePrefix": "Inspirate con",
     "titleStrikethrough": "portfolios",
     "titleSuffix": "huevsites.",
@@ -1502,7 +1514,7 @@
     "navNext": "Siguiente",
     "navExploreLabel": "Explorar",
     "allPlaces": "Todo el mundo",
-    "metaTitle": "Explorar builders — portfolios de developers | huevsite.io",
+    "metaTitle": "Explorar builders: portfolios de developers | huevsite.io",
     "metaDescription": "El directorio de builders de huevsite.io, la red de Tomás Deluca (Huevsite): portfolios con proyectos, stack y métricas reales.",
     "breadcrumb": "Explorar builders",
     "directoryLink": "Directorio completo"
@@ -1515,7 +1527,6 @@
     "railYourRank": "Vas #{rank} en Builders Hunt",
     "railShareNudge": "compartilo para subir",
     "railShareCta": "Compartir mi lanzamiento",
-    "railShareCopied": "Link copiado — pasalo para sumar upvotes",
     "railBoostCta": "Destacar mi lanzamiento · $12",
     "railBoosted": "Destacado en Builders Hunt",
     "railNotLaunched": "Todavía no lanzaste un proyecto.",
@@ -1539,7 +1550,8 @@
     "railCommitsMonth": "Mes",
     "railCommitsEmpty": "Sin datos este período",
     "railBlogLabel": "Del blog",
-    "railBlogMore": "Ver todas"
+    "railBlogMore": "Ver todas",
+    "railShareText": "Lancé {title} en Builders Hunt. Si te gusta, me ayudás con tu voto."
   },
   "feed": {
     "buildOfTheWeek": "Build of the Week",
@@ -1596,13 +1608,28 @@
     "liveBadge": "live en {n}",
     "upvote": "Votar",
     "shareLaunch": "Compartir",
-    "shareLaunchCopied": "Link copiado — pasalo para sumar upvotes",
     "activityEmptyFollowingTitle": "Todavía no hay actividad de tus seguidos",
     "activityEmptyTitle": "Todavía no hay actividad para mostrar",
     "activityEmptyFollowingBody": "Seguí builders para armar un feed más personal con sus movimientos recientes.",
     "activityEmptyBody": "Cuando la comunidad publique cambios, proyectos o hitos, vas a empezar a verlos acá.",
-    "endOfActivity": "— fin de la actividad —",
-    "loadingCommunity": "Cargando comunidad..."
+    "endOfActivity": "fin de la actividad",
+    "loadingCommunity": "Cargando comunidad...",
+    "shareLaunchLabel": "Compartir {title}",
+    "shareLaunchText": "Mirá {title} en Builders Hunt. Si te gusta, dejale tu voto.",
+    "buildOfTheWeekShare": "Compartir",
+    "buildOfTheWeekShareLabel": "Compartir el Build of the Week: {name}",
+    "buildOfTheWeekShareText": "{name} es el Build of the Week en Builders Hunt. Te muestra qué delata que una web está hecha con IA y cómo arreglarlo.",
+    "weeklySponsorLabel": "Sponsor de la semana",
+    "metaTitle": "Builders Hunt: productos de builders | huevsite.io",
+    "metaDescription": "Lo que los builders lanzan en huevsite.io, la red de Tomás Deluca (Huevsite): productos nuevos, side projects y startups. Votá y descubrí proyectos en Builders Hunt.",
+    "launchMetaTitle": "{title} en Builders Hunt",
+    "launchMetaDescription": "{description} Votalo en Builders Hunt.",
+    "launchMetaFallback": "Un lanzamiento de @{username}.",
+    "sponsorMetaTitle": "Sponsoreá Builders Hunt | huevsite.io",
+    "sponsorMetaDescription": "Un solo sponsor por semana en Builders Hunt y en la newsletter de huevsite. Tu logo, tu mensaje y tu link frente a la comunidad que construye y lanza.",
+    "buildOfTheWeekRule": "Competencia semanal: 1 producto por builder por semana, de lunes a domingo (UTC).",
+    "weeklySlotUsed": "Ya usaste tu lugar de esta semana. Podés volver a lanzar el {date} (UTC).",
+    "weeklySlotView": "Ver mi build"
   },
   "showcase": {
     "buildYours": "Buildeá el tuyo",
@@ -1612,7 +1639,7 @@
     "edition": "Edición {week}",
     "nextWinnerIn": "Próximo ganador en:",
     "errorLoading": "Error cargando datos.",
-    "winnerLabel": "🏆 Winner — {week}",
+    "winnerLabel": "🏆 Winner · {week}",
     "viewHuevsite": "Ver su huevsite →",
     "noWinnerYet": "El winner de esta semana todavía no fue elegido.",
     "nominateFavorite": "Nominá a tu builder favorito",
@@ -1766,7 +1793,7 @@
     "proFeatureGridTitle": "Grid expandido",
     "proFeatureGridDesc": "Hasta 22 bloques: 4× el espacio del plan free para tus proyectos, links y obsesiones.",
     "proFeatureLaunchTitle": "Lanzás destacado",
-    "proFeatureLaunchDesc": "Launches ilimitados, y cada uno entra al feed en el slot destacado. En free lanzás uno por mes.",
+    "proFeatureLaunchDesc": "Lanzás 1 producto por semana y cada uno entra al feed en el slot destacado. En free, 1 por mes.",
     "faqSectionLabel": "// preguntas frecuentes",
     "faqTitle": "Lo que te estás preguntando.",
     "definition": "huevsite.io es el portfolio y link in bio para builders que hizo Tomás Deluca (Huevsite). Armás un perfil con proyectos, stack, GitHub y métricas reales, y la comunidad te puede rankear, votar y destacar.",
@@ -1866,7 +1893,7 @@
     "proChipInsights": "quién y de dónde",
     "proChipSubsites": "ilimitados",
     "proChipGrid": "5 → 22 bloques",
-    "proChipLaunch": "1/mes → ilimitados",
+    "proChipLaunch": "1/mes → 1/semana",
     "testimonialsLabelClean": "Lo que dicen los builders",
     "testimonialsCount": "{n} builders lo dijeron",
     "testimonialsPick": "Elegí un testimonio",
@@ -1938,7 +1965,7 @@
     "schemaFounderDescription": "Pago único de por vida: todo lo de Pro para siempre, cupos limitados."
   },
   "mcpDocs": {
-    "metaTitle": "Conectá tu agente",
+    "metaTitle": "Conectá tu agente por MCP | huevsite.io",
     "metaDescription": "Agregá huevsite a Cursor, VS Code, Claude o ChatGPT. Entrás con tu cuenta y el agente actualiza tu perfil.",
     "keywordConnectAgent": "conectar agente",
     "keywordUpdateProfile": "actualizar perfil con ia",
@@ -2071,7 +2098,7 @@
       "section3Item6": "Procesar tu suscripción Pro a través de LemonSqueezy",
       "section3Outro": "No vendemos, alquilamos ni cedemos tus datos personales a terceros con fines comerciales.",
       "section4Title": "4. Newsletter del founder",
-      "section4Body1": "Cuando creás una cuenta en huevsite.io, sumamos tu email al newsletter personal que escribe Tomás (founder de huevsite.io). Es un newsletter de baja frecuencia (típicamente 1-2 envíos por mes) enfocado en SEO aplicado y crecimiento orgánico, con experimentos reales sacados de los productos que está armando en paralelo — huevsite.io y <creatibro>creatibro</creatibro>.",
+      "section4Body1": "Cuando creás una cuenta en huevsite.io, sumamos tu email al newsletter personal que escribe Tomás (founder de huevsite.io). Es un newsletter de baja frecuencia (típicamente 1-2 envíos por mes) enfocado en SEO aplicado y crecimiento orgánico, con experimentos reales sacados de los productos que está armando en paralelo: huevsite.io y <creatibro>creatibro</creatibro>.",
       "section4Body2": "Podés darte de baja en cualquier momento desde:",
       "section4Item1": "El link de \"unsubscribe\" al pie de cualquier email del newsletter",
       "section4Item2": "El toggle \"Newsletter\" en la configuración de tu dashboard",
@@ -2113,7 +2140,7 @@
     },
     "terms": {
       "metaTitle": "Términos de Servicio | huevsite.io",
-      "metaDescription": "Términos y condiciones de uso de huevsite.io — la plataforma para builders.",
+      "metaDescription": "Términos y condiciones de uso de huevsite.io, la plataforma para builders.",
       "title": "Términos de Servicio",
       "lastUpdated": "Última actualización: abril 2025",
       "section1Title": "1. Aceptación de los términos",
@@ -2148,7 +2175,7 @@
     }
   },
   "blogUi": {
-    "metaTitle": "Blog - huevsite.io",
+    "metaTitle": "Blog para builders | huevsite.io",
     "metaDescription": "Noticias, guías y casos de estudio de la comunidad de huevsite.io, la red de builders de Tomás Deluca (Huevsite).",
     "metaDescriptionShort": "Noticias, guías y casos de estudio de la comunidad de huevsite.io.",
     "metaSuffix": "Blog huevsite.io",
@@ -2168,8 +2195,8 @@
     "backToBlog": "← Volver al Blog",
     "relatedHeading": "Te puede interesar",
     "shareLabel": "Compartir:",
-    "shareOnTwitter": "Share on Twitter",
-    "shareOnLinkedin": "Share on LinkedIn",
+    "shareOnTwitter": "Compartir en X",
+    "shareOnLinkedin": "Compartir en LinkedIn",
     "copyLink": "Copy link",
     "ctaTitle": "¿Listo para buildear tu portfolio?",
     "ctaBody": "Sumate a la comunidad de creadores y armá tu huevsite gratis. O pasate a PRO y dejá que nuestra IA lo arme por vos.",
@@ -2265,7 +2292,7 @@
     "accentColor6Name": "Matrix Green",
     "accentColor6Vibe": "Soy el que faja código",
     "accentContinue": "Con este color, seguimos →",
-    "step4Label": "// paso 04 — el final",
+    "step4Label": "// paso 04: el final",
     "usernameTitle": "Elegí tu username",
     "usernameSubtitle": "Tu huevsite vivirá en esta URL por los siglos de los siglos.",
     "usernamePlaceholder": "tu-nombre",
@@ -2280,10 +2307,7 @@
     "doneTitleSuffix": "!",
     "doneSubtitle": "Tu huevsite ya está live en la internet. Compartí tu laburo, que se note el esfuerzo.",
     "donePublicUrl": "tu url pública",
-    "doneCopied": "¡copiado!",
     "doneViewProfile": "Ver mi perfil",
-    "doneTweet": "Twitear",
-    "doneShare": "Compartir",
     "doneGoToDashboard": "ir a mi dashboard →",
     "doneYearlyCheckout": "Continuar al pago de Pro anual",
     "doneFooter": "huevsite.me cerró • nosotros no",
@@ -2299,7 +2323,7 @@
     "processingTitle": "Procesando tu suscripción",
     "processingBody": "Estamos confirmando tu pago con Lemon Squeezy. Esto solo tomará unos segundos...",
     "delayedTitle": "Está tardando más de lo normal",
-    "delayedBody": "Tu pago se procesó, pero la confirmación de Lemon Squeezy a veces demora unos minutos. Tu cuenta se va a activar sola apenas llegue — no hace falta que pagues de nuevo.",
+    "delayedBody": "Tu pago se procesó, pero la confirmación de Lemon Squeezy a veces demora unos minutos. Tu cuenta se va a activar sola apenas llegue. No hace falta que pagues de nuevo.",
     "delayedSupportBefore": "Si en 10 minutos no ves Pro en tu dashboard, escribinos a",
     "delayedSupportAfter": "y lo activamos a mano.",
     "successTitle": "¡Bienvenido al Club PRO!",
@@ -2312,7 +2336,7 @@
     "sectionLabel": "// tu testimonio",
     "title": "Contanos cómo te sirve huevsite.",
     "subtitle": "Si nos gusta, lo mostramos en la home con tu nombre, foto y link a tu perfil.",
-    "loginPrompt": "Iniciá sesión para dejar tu testimonio — lo atamos a tu perfil de builder.",
+    "loginPrompt": "Iniciá sesión para dejar tu testimonio: lo atamos a tu perfil de builder.",
     "loginCta": "Iniciar sesión",
     "form": {
       "successMsg": "¡Gracias! Lo revisamos y, si entra, lo verás en la home.",
@@ -2322,7 +2346,7 @@
       "status": {
         "pending": "⏳ Pendiente de aprobación",
         "approved": "✅ Aprobado",
-        "rejected": "✕ No aprobado — editalo y reenvialo"
+        "rejected": "✕ No aprobado. Editalo y reenvialo"
       },
       "placeholder": "huevsite me dejó tener un portfolio que no da vergüenza en 10 minutos…",
       "editToResend": "Editá el texto para reenviar",
@@ -2418,7 +2442,7 @@
     "benefit1Title": "Importación instantánea",
     "benefit1Desc": "Pegás tu URL de Linktree y traemos bio, avatar y todos tus links automáticamente. Sin copiar uno por uno.",
     "benefit2Title": "Más contexto, más identidad",
-    "benefit2Desc": "Proyectos, GitHub, stack tecnológico, métricas. No solo botones sueltos — un perfil que dice quién sos de verdad.",
+    "benefit2Desc": "Proyectos, GitHub, stack tecnológico, métricas. No solo botones sueltos: un perfil que dice quién sos de verdad.",
     "benefit3Title": "Una comunidad de builders",
     "benefit3Desc": "Score público, feed de lanzamientos, visibilidad real. Entrás a una red donde se valora lo que hacés, no solo lo que tenés.",
     "stepsLabel": "// cómo funciona",
@@ -2530,7 +2554,7 @@
       "weeklyWinner": "Ganador semanal: Badge especial (+1000 pts)",
       "ctaTitle": "Dejá tu testimonio y sumá +50",
       "ctaTitleDone": "Ya sumaste +50 por tu testimonio ✓",
-      "ctaDesc": "Contá cómo te sirve huevsite — 30 segundos, +50 al score.",
+      "ctaDesc": "Contá cómo te sirve huevsite: 30 segundos, +50 al score.",
       "ctaDescDone": "Editalo o revisá su estado en /testimonio.",
       "hallOfFame": "Hall of Fame",
       "hallOfFameDesc": "Los perfiles con mayor score aparecen primero en Explorar y Builders Hunt.",
@@ -2566,7 +2590,7 @@
       "emptyFollowing": "Todavía no sigue a nadie."
     },
     "share": {
-      "shareMessage": "Mirá el huevsite de {name} 🚀",
+      "shareMessage": "Mirá el huevsite de {name}: proyectos, stack y métricas en un solo link.",
       "profileOnHuevsite": "{name} en huevsite.io",
       "close": "Cerrar",
       "sectionLabel": "// compartí tu huevsite",
@@ -2604,6 +2628,13 @@
     "countrySelect": {
       "searchPlaceholder": "Buscá tu país...",
       "noResults": "No encontramos ese país."
+    },
+    "shareActions": {
+      "copyLink": "Copiar link",
+      "copied": "Copiado",
+      "copyFailed": "No se pudo copiar",
+      "shareOnX": "Compartir en X",
+      "more": "Más opciones"
     }
   },
   "blocks": {
@@ -2685,7 +2716,9 @@
     "readPost": "Leer la nota",
     "viewTimeline": "Timeline",
     "viewList": "Lista",
-    "empty": "Todavía no hay ganadores."
+    "empty": "Todavía no hay ganadores.",
+    "metaTitle": "Builders de la Semana | huevsite.io",
+    "metaDescription": "El salón de la fama de huevsite.io: cada builder que la comunidad eligió como Builder de la Semana, con su perfil y su historia."
   },
   "builders": {
     "metaTitle": "Directorio de builders y developers | huevsite.io",
@@ -2708,7 +2741,15 @@
   },
   "profile": {
     "stickyCreateMine": "Creá el mío",
-    "stickyMyProfile": "Mi perfil"
+    "stickyMyProfile": "Mi perfil",
+    "metaNotFound": "Usuario no encontrado | huevsite.io",
+    "metaSubSiteNotFound": "Proyecto no encontrado | huevsite.io",
+    "metaFallbackDescriptor": "Builder en huevsite.io",
+    "metaDescriptionWithTagline": "{tagline} · Conocé los proyectos, el stack, las métricas y los logros de {name} (@{username}) en huevsite.io.",
+    "metaDescription": "Conocé los proyectos, el stack, las métricas y los logros de {name} (@{username}) en huevsite.io, el perfil para builders que muestran lo que shippean.",
+    "metaImageAlt": "{name} (@{username}) en huevsite.io",
+    "metaSubSiteTitle": "{name}, un proyecto de @{username} | huevsite.io",
+    "metaSubSiteDescription": "Conocé {name}, un proyecto de @{username} hecho en huevsite.io."
   },
   "profileSocial": {
     "followers": "seguidores",
@@ -2719,10 +2760,15 @@
   },
   "profileLinks": {
     "share": "Compartir",
-    "copied": "Link copiado",
     "expand": "Ver detalle",
     "collapse": "Ocultar detalle",
     "noDetail": "Sin detalle extra.",
     "also": "También"
+  },
+  "taste": {
+    "metaTitle": "Taste Master | huevsite.io",
+    "metaDescription": "Los Taste Masters proponen una mejor estructura para el huevsite de otros builders. La persona la ve y decide si la aplica. Postulate.",
+    "editorMetaTitle": "Sugerile una estructura a @{username} | Taste Master",
+    "editorMetaDescription": "Reordená el huevsite de @{username} y mandale tu propuesta. Nada cambia hasta que la acepte."
   }
 }

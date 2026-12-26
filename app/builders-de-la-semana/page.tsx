@@ -7,7 +7,7 @@ import { getAllWinners } from "@/lib/showcase-service";
 import { getBdlsSlugIndex } from "@/lib/blog-data";
 import { BuildersHistoryViews } from "@/components/discovery/BuildersHistoryViews";
 import { getLocale } from "@/lib/locale";
-import { canonical, keywordsFor } from "@/lib/seo";
+import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, collectionPageLd } from "@/lib/structured-data";
@@ -15,20 +15,15 @@ import { breadcrumbLd, collectionPageLd } from "@/lib/structured-data";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const title = "Builders de la Semana — huevsite.io";
-  const description = "El salón de la fama: cada builder que ganó la semana en Builders Hunt.";
-  // openGraph WITHOUT images so the file-based opengraph-image.tsx / twitter-image.tsx
-  // provide the picture, while these give this page its own share title/description
-  // (otherwise the root OG text cascades in). Mirrors the leaderboard/explore convention.
+  const t = await getTranslations("winnerHistory");
   const locale = await getLocale();
-  return {
-    title,
-    description,
+  return pageMetadata({
+    path: "/builders-de-la-semana",
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    locale,
     keywords: keywordsFor("bdls", locale),
-    alternates: { canonical: canonical("/builders-de-la-semana") },
-    openGraph: { title, description, url: canonical("/builders-de-la-semana"), siteName: "huevsite.io" },
-    twitter: { card: "summary_large_image", title, description },
-  };
+  });
 }
 
 export default async function BuildersDeLaSemanaPage() {
@@ -52,10 +47,10 @@ export default async function BuildersDeLaSemanaPage() {
   const jsonLd = [
     collectionPageLd({
       name: "Builders de la Semana",
-      description: "El salón de la fama: cada builder que ganó la semana en Builders Hunt.",
+      description: t("metaDescription"),
       url: `${SITE_URL}/builders-de-la-semana`,
       items: winners.map((w) => ({
-        name: `${w.name} — semana ${w.week}`,
+        name: `${w.name}, semana ${w.week}`,
         url: `${SITE_URL}/${w.username}`,
         description: w.tagline || undefined,
       })),

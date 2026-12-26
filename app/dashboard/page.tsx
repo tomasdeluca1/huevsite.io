@@ -59,6 +59,7 @@ import { ScopeSelector } from "@/components/dashboard/shell/ScopeSelector";
 import { StatsTab } from "@/components/dashboard/shell/StatsTab";
 import { SettingsTab, type SettingsSection } from "@/components/dashboard/shell/SettingsTab";
 import { ShareProfileModal } from "@/components/share/ShareProfileModal";
+import { copyToClipboard, profileShareUrl } from "@/lib/share-utils";
 import { useShareCelebration } from "@/components/dashboard/shell/useShareCelebration";
 import { useProfilePulse } from "@/components/dashboard/shell/PulseStrip";
 import { Celebrations } from "@/components/dashboard/shell/Celebrations";
@@ -234,14 +235,9 @@ export default function DashboardPage() {
 
   const handleCopyUrl = async () => {
     if (!profile) return;
-    const url = `${window.location.origin}/${profile.username}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Error al copiar:', err);
-    }
+    if (!(await copyToClipboard(profileShareUrl(profile.username)))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const handleDeleteAccount = async (confirmation: string) => {
@@ -2263,7 +2259,7 @@ export default function DashboardPage() {
         isOpen={isShareProfileOpen}
         onClose={() => { setIsShareProfileOpen(false); setShareCelebrate(false); }}
         returnFocusRef={shareOpenerRef}
-        url={`${typeof window !== "undefined" ? window.location.origin : "https://huevsite.io"}/${profile.username}`}
+        url={profileShareUrl(profile.username)}
         username={profile.username}
         displayName={profile.displayName}
         accentColor={profile.accentColor}

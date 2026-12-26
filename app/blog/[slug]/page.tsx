@@ -17,6 +17,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github-dark.css";
+import { pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
 import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, ORGANIZATION_ID } from "@/lib/structured-data";
@@ -41,37 +42,17 @@ export async function generateMetadata({
     return { title: t('postNotFound') };
   }
 
-  const pageUrl = `${SITE_URL}/blog/${slug}`;
-  const imageUrl = `${SITE_URL}/blog/${slug}/opengraph-image`;
-
-  return {
+  const meta = pageMetadata({
+    path: `/blog/${slug}`,
     title: `${post.title} | ${t('metaSuffix')}`,
     description: post.excerpt,
-    alternates: {
-      canonical: pageUrl,
-    },
-    openGraph: {
-      title: post.title,
-      description: post.excerpt,
-      type: "article",
-      url: pageUrl,
-      authors: [post.author.name],
-      publishedTime: post.date,
-      images: [
-        {
-          url: imageUrl,
-          width: 1200,
-          height: 630,
-          alt: post.title,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: post.title,
-      description: post.excerpt,
-      images: [imageUrl],
-    }
+    socialTitle: post.title,
+    locale,
+    keywords: post.tags,
+  });
+  return {
+    ...meta,
+    openGraph: { ...meta.openGraph, type: "article", authors: [post.author.name], publishedTime: post.date },
   };
 }
 

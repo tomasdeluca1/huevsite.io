@@ -1,19 +1,26 @@
-import { ImageResponse } from "next/og";
-import { OG_SIZE, OG_CONTENT_TYPE, OgFrame, Eyebrow, HeroBody, FooterCTA } from "@/lib/og/shared";
+import { getAllBlogPosts } from "@/lib/blog-data";
+import { renderOg } from "@/lib/og/render";
+import { OG_SIZE, OG_CONTENT_TYPE, OgCopy, OgPage, PanelRows } from "@/lib/og/shared";
 
 export const runtime = "edge";
-export const alt = "El blog de huevsite — growth, producto y builders de LATAM";
+export const dynamic = "force-dynamic";
+export const alt = "El blog de huevsite: producto, crecimiento e historias de builders";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
+const formatDate = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: "UTC" });
+
 export default function Image() {
-  return new ImageResponse(
-    <OgFrame eyebrow={<Eyebrow label="Blog" />} footer={<FooterCTA cta="Leer el blog" hint="huevsite.io/blog" />}>
-      <HeroBody
-        headline="El blog de huevsite."
-        sub="Growth, producto y las historias de los builders que están construyendo en LATAM."
-      />
-    </OgFrame>,
-    { ...size }
-  );
+  return renderOg(async () => {
+    const posts = (await getAllBlogPosts()).slice(0, 3);
+    return (
+      <OgPage
+        label="Blog"
+        path="blog"
+        panel={posts.length ? <PanelRows rows={posts.map((post) => ({ title: post.title, meta: formatDate(post.date) }))} /> : null}
+      >
+        <OgCopy headline="Cómo construyen" accent="los builders." sub="Producto, crecimiento y las historias de quienes están shippeando en LATAM." />
+      </OgPage>
+    );
+  }, { fallback: "El blog de huevsite: producto, crecimiento e historias de builders." });
 }

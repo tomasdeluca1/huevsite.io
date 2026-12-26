@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { currentLaunchWeek } from "@/lib/launch-week";
 import type { Locale } from "@/lib/locale";
 import { SITE_URL } from "@/lib/site-url";
 
@@ -22,6 +24,76 @@ export const GOOGLE_SITE_VERIFICATION = "cT5cJIznuzyHeOsAz_PjVMqZHDJciG4311O3qog
 export function canonical(path = "/"): string {
   const suffix = path === "/" ? "" : path.startsWith("/") ? path : `/${path}`;
   return `${SITE_URL}${suffix}`;
+}
+
+// Bump when the OG design changes: crawlers cache the picture by URL.
+const OG_DESIGN = "editorial-1";
+
+/**
+ * Absolute URL of a route's file-based OG image. Next serves it with a one-year
+ * immutable cache, so the URL carries the ISO week: the ones drawn from live
+ * data (ranking, launches, winners) refresh every Monday.
+ */
+export function ogImageUrl(path: string): string {
+  return `${canonical(path)}/opengraph-image?v=${OG_DESIGN}-${currentLaunchWeek().toLowerCase()}`;
+}
+
+type PageMetadataInput = {
+  /** Path of the page, also its canonical. */
+  path: string;
+  title: string;
+  description: string;
+  locale: Locale;
+  keywords?: string[];
+  /** Social title/description, when they differ from the ones search engines get. */
+  socialTitle?: string;
+  socialDescription?: string;
+  /** Absolute 1200x630 image. Defaults to the route's own opengraph-image. */
+  image?: string;
+  imageAlt?: string;
+};
+
+/**
+ * Title, canonical, Open Graph and Twitter card for a public page. The image is
+ * always explicit: a page that declares `openGraph` without one drops the
+ * picture it would inherit from the root layout and gets shared without a card.
+ */
+export function pageMetadata({
+  path,
+  title,
+  description,
+  locale,
+  keywords,
+  socialTitle = title,
+  socialDescription = description,
+  image = ogImageUrl(path),
+  imageAlt = socialTitle,
+}: PageMetadataInput) {
+  const images = [{ url: image, width: 1200, height: 630, alt: imageAlt }];
+  return {
+    title,
+    description,
+    ...(keywords ? { keywords } : {}),
+    alternates: { canonical: canonical(path) },
+    openGraph: {
+      title: socialTitle,
+      description: socialDescription,
+      url: canonical(path),
+      type: "website",
+      siteName: "huevsite.io",
+      locale: locale === "en" ? "en_US" : "es_AR",
+      alternateLocale: locale === "en" ? ["es_AR"] : ["en_US"],
+      images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      site: "@huevsite_io",
+      creator: "@huevsite_io",
+      title: socialTitle,
+      description: socialDescription,
+      images,
+    },
+  } satisfies Metadata;
 }
 
 /**

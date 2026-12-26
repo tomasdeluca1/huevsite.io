@@ -1,11 +1,14 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Twitter, Sparkles, Loader2, CheckCircle2 } from "lucide-react";
+import { X, Sparkles, Loader2, CheckCircle2, Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { openProCheckout } from "@/lib/checkout-browser";
+import { XIcon } from "@/components/share/XIcon";
+import { useShare } from "@/components/share/useShare";
+import { profileShareUrl, xIntentUrl } from "@/lib/share-utils";
 
 interface Props {
   isOpen: boolean;
@@ -31,18 +34,13 @@ export function ShareModal({ isOpen, onClose, accentColor, username, onUnlocked 
       ? Math.floor(Math.random() * templates.length)
       : 0
   );
-  const tweetTemplate =
-    Array.isArray(templates) && templates.length > 0
-      ? templates[tplIdx]
-      : "huevsite.io/{username}";
-  const tweetText = encodeURIComponent(tweetTemplate.replaceAll("{username}", username));
-  const tweetUrl = `https://twitter.com/intent/tweet?text=${tweetText}`;
+  const shareText = (Array.isArray(templates) && templates[tplIdx]) || "huevsite.io";
+  const tweetUrl = xIntentUrl({ text: shareText, url: profileShareUrl(username) });
 
   const handleTweet = async () => {
     setIsCapturing(true);
     try {
-      // Intentar captura de screenshot del perfil via /api/og
-      // Abrimos Twitter intent con el texto pre-llenado
+      // Abrimos el intent de X con el texto pre-llenado
       window.open(tweetUrl, "_blank", "width=600,height=450");
       setStep("tweeted");
     } finally {
@@ -99,7 +97,8 @@ export function ShareModal({ isOpen, onClose, accentColor, username, onUnlocked 
           <div className="p-8 text-center relative">
             <button
               onClick={onClose}
-              className="absolute top-6 right-6 p-2 rounded-full hover:bg-[var(--surface2)] transition-all text-[var(--border-bright)] hover:text-white"
+              aria-label={t("shareModal.close")}
+              className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--surface2)] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             >
               <X size={20} />
             </button>
@@ -149,6 +148,9 @@ function PromptView({
   onUpgrade: () => void;
 }) {
   const t = useTranslations("dashboard");
+  const tShare = useTranslations("shared.shareActions");
+  const { copyState, copy } = useShare({ url: profileShareUrl(username), text: "" });
+  const copyLabel = copyState === "copied" ? tShare("copied") : copyState === "failed" ? tShare("copyFailed") : tShare("copyLink");
   return (
     <>
       <div
@@ -159,7 +161,7 @@ function PromptView({
       </div>
 
       <div className="section-label mb-2 mx-auto justify-center">{t("shareModal.sectionLabel")}</div>
-      <h3 className="text-2xl font-extrabold tracking-tight mb-3">
+      <h3 className="text-balance text-2xl font-extrabold tracking-tight mb-3">
         {t("shareModal.promptTitle")}
       </h3>
 
@@ -170,16 +172,19 @@ function PromptView({
             {t("shareModal.promptIntroLine2")}
           </p>
 
-          {/* Preview del perfil */}
-          <div
-            className="rounded-2xl border p-4 mb-8 text-left font-mono text-xs bg-black/30"
+          {/* Link del perfil, listo para copiar */}
+          <button
+            type="button"
+            onClick={copy}
+            className="mb-8 flex min-h-14 w-full items-center gap-3 rounded-2xl border bg-black/30 p-4 text-left font-mono text-xs transition-colors hover:bg-black/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             style={{ borderColor: `${accentColor}30` }}
           >
-            <p style={{ color: accentColor }}>→ huevsite.io/{username}</p>
-            <p className="text-[var(--text-muted)] mt-1 text-[10px]">
-              {t("shareModal.previewQuote")}
-            </p>
-          </div>
+            <span className="min-w-0 flex-1 truncate" style={{ color: accentColor }}>huevsite.io/{username}</span>
+            <span className="flex shrink-0 items-center gap-1.5 font-sans font-bold text-white/80">
+              {copyState === "copied" ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+              <span role="status" aria-live="polite">{copyLabel}</span>
+            </span>
+          </button>
 
           <div className="space-y-3">
             <button
@@ -191,7 +196,7 @@ function PromptView({
               {isCapturing ? (
                 <><Loader2 size={16} className="animate-spin" /> {t("shareModal.preparingTweet")}</>
               ) : (
-                <><Twitter size={16} /> {t("shareModal.tweetAndRequest")}</>
+                <><XIcon size={15} /> {t("shareModal.tweetAndRequest")}</>
               )}
             </button>
             <button
@@ -211,11 +216,13 @@ function PromptView({
           </p>
 
           <input
-            type="text"
-            placeholder="https://x.com/tomasmazzi/status/123..."
+            type="url"
+            inputMode="url"
+            aria-label={t("shareModal.postLinkLabel")}
+            placeholder="https://x.com/usuario/status/123..."
             value={tweetUrlInput}
             onChange={e => setTweetUrlInput(e.target.value)}
-            className="w-full bg-[var(--surface2)] border border-[var(--border)] rounded-2xl p-4 mb-6 text-sm outline-none focus:border-[var(--accent)] transition-colors placeholder:text-[var(--text-muted)]"
+            className="w-full bg-[var(--surface2)] border border-[var(--border)] rounded-2xl p-4 mb-6 text-base sm:text-sm outline-none focus:border-[var(--accent)] transition-colors placeholder:text-[var(--text-muted)]"
           />
 
           <button
@@ -234,7 +241,7 @@ function PromptView({
             onClick={onTweet}
             className="w-full mt-3 py-3 rounded-2xl border border-[var(--border-bright)] text-sm text-[var(--text-muted)] hover:text-white transition-all"
           >
-            <Twitter size={14} className="inline mr-1" />
+            <XIcon size={13} className="mr-1.5 inline" />
             {t("shareModal.tweetAgain")}
           </button>
         </>
@@ -249,7 +256,7 @@ function UnlockedView({ accentColor, onClose }: { accentColor: string; onClose: 
     <>
       <CheckCircle2 size={48} className="mx-auto mb-6" style={{ color: accentColor }} />
       <div className="section-label mb-2 mx-auto justify-center">{t("shareModal.unlockedSectionLabel")}</div>
-      <h3 className="text-2xl font-extrabold tracking-tight mb-3">
+      <h3 className="text-balance text-2xl font-extrabold tracking-tight mb-3">
         {t("shareModal.unlockedTitle")}
       </h3>
       <p className="text-[var(--text-dim)] text-sm max-w-[260px] mx-auto leading-relaxed mb-8">

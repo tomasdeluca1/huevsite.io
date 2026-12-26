@@ -3,11 +3,15 @@
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, Copy, Check, QrCode, Share2, Mail, MessageCircle,
-  Send, Linkedin, Twitter, Download,
+  Send, Linkedin, Download,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
+import { getContrastColor } from "@/lib/profile-types";
+import { XIcon } from "@/components/share/XIcon";
+import { useShare } from "@/components/share/useShare";
+import { cleanShareUrl, linkedInShareUrl, profileShareUrl, xIntentUrl } from "@/lib/share-utils";
 
 interface Props {
   isOpen: boolean;
@@ -45,7 +49,6 @@ export function ShareProfileModal({
 }: Props) {
   const t = useTranslations('shared');
   const [mounted, setMounted] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -97,9 +100,9 @@ export function ShareProfileModal({
 
   // Resolve the share URL on the client so custom domains work automatically.
   const shareUrl = useMemo(() => {
-    if (url) return url;
-    if (typeof window !== "undefined") return window.location.href;
-    return `https://huevsite.io/${username}`;
+    if (url) return cleanShareUrl(url);
+    if (typeof window !== "undefined") return cleanShareUrl(window.location.href);
+    return profileShareUrl(username);
   }, [url, username]);
 
   const shareText = useMemo(
@@ -138,45 +141,19 @@ export function ShareProfileModal({
   // Reset transient state on close.
   useEffect(() => {
     if (!isOpen) {
-      setCopied(false);
       setShowQr(false);
     }
   }, [isOpen]);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-    } catch {
-      // Fallback for older browsers / insecure contexts.
-      const el = document.createElement("textarea");
-      el.value = shareUrl;
-      el.style.position = "fixed";
-      el.style.opacity = "0";
-      document.body.appendChild(el);
-      el.select();
-      try { document.execCommand("copy"); } catch { /* noop */ }
-      document.body.removeChild(el);
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-
-  const handleNativeShare = async () => {
-    if (typeof navigator === "undefined" || !navigator.share) return;
-    try {
-      await navigator.share({ title: t('share.profileOnHuevsite', { name: displayName || username }), text: shareText, url: shareUrl });
-    } catch {
-      /* user cancelled */
-    }
-  };
-
-  const canNativeShare = typeof navigator !== "undefined" && !!(navigator as any).share;
 
   // The modal is the single source of the URL: strip any copy a caller may
   // have embedded in `message`, so platforms that take the URL separately
   // (X, Telegram, LinkedIn) and those that inline it (WhatsApp, email) never
   // end up with the link twice.
   const baseText = shareText.replace(shareUrl, "").replace(/\n{2,}/g, "\n").trim();
+  const shareTitle = t('share.profileOnHuevsite', { name: displayName || username });
+  const { copyState, copy, canNative, shareNative } = useShare({ url: shareUrl, text: baseText, title: shareTitle });
+  const copied = copyState === "copied";
+  const tActions = useTranslations('shared.shareActions');
   const encodedUrl = encodeURIComponent(shareUrl);
   const encodedText = encodeURIComponent(baseText);
   const encodedTextWithUrl = encodeURIComponent(baseText ? `${baseText}\n${shareUrl}` : shareUrl);
@@ -191,9 +168,9 @@ export function ShareProfileModal({
     },
     {
       key: "twitter",
-      label: "X / Twitter",
-      icon: <Twitter size={18} />,
-      href: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
+      label: "X",
+      icon: <XIcon size={17} />,
+      href: xIntentUrl({ text: baseText, url: shareUrl }),
       className: "hover:border-white/40 hover:text-white",
     },
     {
@@ -207,14 +184,14 @@ export function ShareProfileModal({
       key: "linkedin",
       label: "LinkedIn",
       icon: <Linkedin size={18} />,
-      href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
+      href: linkedInShareUrl(shareUrl),
       className: "hover:border-[#0A66C2]/60 hover:text-[#4593e0]",
     },
     {
       key: "email",
       label: "Email",
       icon: <Mail size={18} />,
-      href: `mailto:?subject=${encodeURIComponent(t('share.profileOnHuevsite', { name: displayName || username }))}&body=${encodedTextWithUrl}`,
+      href: `mailto:?subject=${encodeURIComponent(shareTitle)}&body=${encodedTextWithUrl}`,
       className: "hover:border-white/40 hover:text-white",
     },
   ];
@@ -253,7 +230,7 @@ export function ShareProfileModal({
             <button
               ref={closeRef}
               onClick={onClose}
-              className="absolute top-5 right-5 p-2 rounded-full hover:bg-[var(--surface2)] transition-all text-[var(--text-muted)] hover:text-white"
+              className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--surface2)] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
               aria-label={t('share.close')}
             >
               <X size={20} />
@@ -267,10 +244,10 @@ export function ShareProfileModal({
             </div>
 
             <div className="section-label mb-2">{t('share.sectionLabel')}</div>
-            <h3 id={titleId} className="text-2xl font-extrabold tracking-tight mb-1.5">
+            <h3 id={titleId} className="text-balance text-2xl font-extrabold tracking-tight mb-1.5">
               {celebrate ? t('share.titleCelebrate') : t('share.title')}
             </h3>
-            <p className="text-[var(--text-dim)] text-sm leading-relaxed mb-6">
+            <p className="text-pretty text-[var(--text-dim)] text-sm leading-relaxed mb-6">
               {celebrate
                 ? t('share.subtitleCelebrate')
                 : t('share.subtitle')}
@@ -286,20 +263,25 @@ export function ShareProfileModal({
                 <span className="font-mono text-sm text-white/80 truncate">{prettyUrl}</span>
               </div>
               <button
-                onClick={handleCopy}
-                className="shrink-0 flex items-center gap-2 px-4 py-3 rounded-2xl font-bold text-sm text-black transition-all active:scale-95"
-                style={{ backgroundColor: accentColor }}
+                onClick={copy}
+                className="flex min-h-11 shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold transition-transform active:scale-95 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                style={{ backgroundColor: accentColor, color: getContrastColor(accentColor) }}
               >
                 {copied ? <Check size={16} /> : <Copy size={16} />}
-                <span className="hidden sm:inline">{copied ? t('share.copied') : t('share.copy')}</span>
+                {copied ? t('share.copied') : t('share.copy')}
               </button>
+              <span className="sr-only" role="status" aria-live="polite">
+                {copied ? tActions('copied') : copyState === "failed" ? tActions('copyFailed') : ""}
+              </span>
             </div>
 
             {/* Native share (mobile) */}
-            {canNativeShare && (
+            {canNative && (
               <button
-                onClick={handleNativeShare}
-                className="w-full flex items-center justify-center gap-2 py-3.5 mb-4 rounded-2xl border border-[var(--border-bright)] text-sm font-bold text-white hover:bg-white/5 transition-all"
+                onClick={async () => {
+                  if ((await shareNative()) === "failed") await copy();
+                }}
+                className="mb-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-bright)] text-sm font-bold text-white transition-colors hover:bg-white/5 active:bg-white/10"
               >
                 <Share2 size={16} /> {t('share.shareNative')}
               </button>
@@ -314,10 +296,10 @@ export function ShareProfileModal({
                   target="_blank"
                   rel="noopener noreferrer"
                   title={t.label}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl bg-white/[0.03] border border-white/10 text-[var(--text-muted)] transition-all active:scale-95 ${t.className}`}
+                  className={`flex flex-col items-center justify-center min-w-0 min-h-14 gap-1.5 py-3 rounded-2xl bg-white/[0.03] border border-white/10 text-[var(--text-dim)] transition-colors active:bg-white/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${t.className}`}
                 >
                   {t.icon}
-                  <span className="text-[8px] font-black uppercase tracking-wider">{t.label.split(" ")[0]}</span>
+                  <span className="text-[10px] font-semibold tracking-tight">{t.label}</span>
                 </a>
               ))}
             </div>

@@ -318,6 +318,15 @@ async function run() {
   }), USER, { project_id: "10000000-0000-4000-8000-000000000005", week: "2099-W01" });
   ok("programar una semana futura pide Pro", !future.ok && future.error === "pro_required");
 
+  const ghostWeek = await announceLaunch(launchStore, USER, { project_id: "10000000-0000-4000-8000-000000000005", week: "2026-W99" });
+  ok("una semana que no existe no se cuela como la actual", !ghostWeek.ok && ghostWeek.error === "invalid");
+  const weekly = await announceLaunch(
+    { ...launchStore, createLaunch: async () => ({ ok: false, error: "weekly_limit", quota: { used: 1, limit: 1, launchWeek: "2026-W52", nextAvailableAt: "2026-12-28T00:00:00.000Z", existingLaunchId: "launch-1" } }) },
+    USER,
+    { project_id: "10000000-0000-4000-8000-000000000005" },
+  );
+  ok("el cupo semanal dice cuándo se puede volver a lanzar", !weekly.ok && weekly.error === "weekly_limit" && weekly.message.includes("lunes 28 de diciembre"));
+
   const synced = await syncFromGithub(memory(), USER, { force: true });
   ok("sync_from_github devuelve los bloques tocados", synced.ok && (synced.data.updated as { id: string }[])[0]?.id === "gh-1");
 

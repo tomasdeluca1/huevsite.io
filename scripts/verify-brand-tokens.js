@@ -87,6 +87,14 @@ eq('el kit OG no tiene hex propios', ogKit.match(/#[0-9a-fA-F]{6}/g) || [], []);
 const ogBlog = read('app/blog/[slug]/opengraph-image.tsx');
 eq('la OG del blog importa BRAND', /from ["']@\/lib\/brand["']/.test(ogBlog), true);
 eq('la OG del blog no repite el acento ni el negro', ogBlog.match(/#(C8FF00|050505|0c0c0c)/gi) || [], []);
+// Todas las imágenes compartidas, no solo el kit: un hex suelto es una pieza que
+// se queda con el color viejo cuando cambia la tabla.
+const ogFiles = [
+  ...ui.filter((f) => /\/opengraph-image\.tsx$/.test(f) || f.startsWith('app/api/og/')),
+  ...walk('lib/og').filter((f) => f.endsWith('.tsx')),
+];
+eq('hay imágenes OG para revisar', ogFiles.length > 20, true);
+eq('ninguna imagen OG tiene hex propios', ogFiles.filter((f) => /#[0-9a-fA-F]{3,8}\b/.test(read(f))), []);
 // El kit corre en edge y arrastra a brand.ts: tiene que ser solo constantes.
 eq('brand.ts no importa nada', /^\s*(import|require)\b/m.test(read('lib/brand.ts')), false);
 

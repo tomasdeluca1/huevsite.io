@@ -1,3 +1,4 @@
+import { profileLinkHref, profileProjectHref } from "@/lib/outbound-utm";
 import { SOCIAL_PLATFORMS, type SocialPlatformKey } from "@/lib/social-platforms";
 import { canonicalGithubUsername, normalizeStoredLink } from "@/lib/social-url";
 import {
@@ -152,6 +153,13 @@ function socialHref(link: { platform?: string; url?: string; handle?: string }):
   return safeHttpUrl(normalized.link.url);
 }
 
+/** Link propio del builder (no red social) con el UTM del botón que lo muestra. */
+function taggedHref(value: unknown, kind: "project" | "website" | "writing" | "links_button"): string | undefined {
+  const href = safeHttpUrl(value);
+  if (!href) return undefined;
+  return kind === "project" ? profileProjectHref(href, "links_button") : profileLinkHref(href, kind);
+}
+
 function sorted(blocks: LayoutBlock[]): LayoutBlock[] {
   return [...blocks].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 }
@@ -197,7 +205,7 @@ export function buildLinksLayout(blocks: LayoutBlock[], globalStyle: unknown): {
           blockId: block.id,
           title: (link.label || "Web").trim() || "Web",
           description: "",
-          href,
+          href: taggedHref(href, "website"),
           style,
         });
       });
@@ -214,7 +222,7 @@ export function buildLinksLayout(blocks: LayoutBlock[], globalStyle: unknown): {
     if (block.type === "writing" && Array.isArray(block.posts)) {
       block.posts.forEach((post, index) => {
         const title = (post.title || "").trim();
-        const href = safeHttpUrl(post.link);
+        const href = taggedHref(post.link, "writing");
         if (!title && !href) return;
         buttons.push({
           key: `${block.id}:post:${index}`,
@@ -237,7 +245,7 @@ export function buildLinksLayout(blocks: LayoutBlock[], globalStyle: unknown): {
 
     if (block.type === "project") {
       const title = (block.title || "").trim();
-      const href = safeHttpUrl(block.link);
+      const href = taggedHref(block.link, "project");
       if (!title && !href) continue;
       buttons.push({
         key: block.id,
@@ -253,7 +261,7 @@ export function buildLinksLayout(blocks: LayoutBlock[], globalStyle: unknown): {
 
     if (block.type === "building") {
       const title = (block.project || block.title || "").trim();
-      const href = safeHttpUrl(block.link);
+      const href = taggedHref(block.link, "project");
       if (!title && !href) continue;
       buttons.push({
         key: block.id,
@@ -286,7 +294,7 @@ export function buildLinksLayout(blocks: LayoutBlock[], globalStyle: unknown): {
         blockId: block.id,
         title,
         description: (block.description || "").trim(),
-        href: safeHttpUrl(block.link || block.url),
+        href: taggedHref(block.link, "links_button") ?? safeHttpUrl(block.url),
         imageUrl: image || safeHttpUrl(block.url),
         style,
       });
@@ -301,7 +309,7 @@ export function buildLinksLayout(blocks: LayoutBlock[], globalStyle: unknown): {
         blockId: block.id,
         title,
         description: (block.description || "").trim(),
-        href: safeHttpUrl(block.link),
+        href: taggedHref(block.link, "links_button"),
         style,
       });
       continue;
@@ -322,7 +330,7 @@ export function buildLinksLayout(blocks: LayoutBlock[], globalStyle: unknown): {
 
     if (block.type === "custom") {
       const title = (block.title || block.label || "").trim();
-      const href = safeHttpUrl(block.link);
+      const href = taggedHref(block.link, "links_button");
       if (!title && !href) continue;
       buttons.push({
         key: block.id,

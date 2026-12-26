@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { Globe, Link2, Loader2 } from "lucide-react";
+import { Globe, Link2 } from "lucide-react";
 import { type LinktreeImportData } from "@/lib/linktree-import";
 import { type OnboardingState } from "@/lib/onboarding-types";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface StepLinktreeProps {
   state: OnboardingState;
@@ -183,7 +184,7 @@ export function StepLinktree({ state, onImport, onNext }: StepLinktreeProps) {
                 disabled={loading}
                 className="ou-next !m-0 !flex-[1.4] !py-4 !text-base disabled:opacity-50"
               >
-                {loading ? <Loader2 size={18} className="mx-auto animate-spin" /> : t("linktreeImportAndContinue")}
+                {loading ? <HuevSpinner size={18} className="mx-auto" /> : t("linktreeImportAndContinue")}
               </button>
             </div>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Sparkles, Loader2, CheckCircle2, Check, Copy } from "lucide-react";
+import { X, Sparkles, CheckCircle2, Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import { openProCheckout } from "@/lib/checkout-browser";
 import { XIcon } from "@/components/share/XIcon";
 import { useShare } from "@/components/share/useShare";
 import { profileShareUrl, xIntentUrl } from "@/lib/share-utils";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Props {
   isOpen: boolean;
@@ -194,7 +195,7 @@ function PromptView({
               style={{ backgroundColor: accentColor, opacity: isCapturing ? 0.7 : 1 }}
             >
               {isCapturing ? (
-                <><Loader2 size={16} className="animate-spin" /> {t("shareModal.preparingTweet")}</>
+                <><HuevSpinner size={16} /> {t("shareModal.preparingTweet")}</>
               ) : (
                 <><XIcon size={15} /> {t("shareModal.tweetAndRequest")}</>
               )}
@@ -232,7 +233,7 @@ function PromptView({
             style={{ backgroundColor: accentColor }}
           >
             {step === "verifying" ? (
-              <><Loader2 size={16} className="animate-spin" /> {t("shareModal.verifying")}</>
+              <><HuevSpinner size={16} /> {t("shareModal.verifying")}</>
             ) : (
               <>{t("shareModal.verifyAndUnlock")}</>
             )}

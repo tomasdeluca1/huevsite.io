@@ -27,8 +27,6 @@ function fixture(mixed: boolean): ProfileData {
     hasProAccess: true,
     twitterShareUnlocked: false,
     extraBlocksFromShare: 0,
-    showEcosystem: false,
-    subSites: [],
     builderScore: 420,
     profileLayout: "links",
     linkBoxStyle: "pill",
@@ -153,7 +151,6 @@ export function LayoutPreview({ view }: { view: string }) {
         <ProfileStudio
           profile={profile}
           blocks={profile.blocks}
-          isSubSite={false}
           saveState="saved"
           copied={false}
           onLayout={(layout: ProfileLayoutMode) => setProfile((prev) => ({ ...prev, profileLayout: layout }))}
@@ -200,7 +197,6 @@ export function LayoutPreview({ view }: { view: string }) {
           onOpenGrid={() => setProfile((prev) => ({ ...prev, profileLayout: "portfolio" }))}
           onOpenStats={() => {}}
           statsLocked={false}
-          onBackToMain={() => {}}
           previewPath="/alice"
           previewKey={profile.blocks.length}
         />

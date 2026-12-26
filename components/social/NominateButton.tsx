@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
-import { Star, Loader2, Info } from "lucide-react";
+import { Star, Info } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface NominatedUser {
   username: string;
@@ -138,7 +139,7 @@ export function NominateButton({
           }}
         >
           {status === "loading" ? (
-            <Loader2 size={16} className="animate-spin" />
+            <HuevSpinner size={16} />
           ) : (
             <Star 
               size={16} 

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, Loader2, Check, X, RotateCcw, PenTool, Zap, MessageSquare } from "lucide-react";
+import { Sparkles, Check, X, RotateCcw, PenTool, Zap, MessageSquare } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Props {
     text: string;
@@ -54,7 +55,7 @@ export function AIRewriteButton({ text, onSelect, accentColor }: Props) {
                 title={t("aiRewrite.buttonTitle")}
             >
                 {isLoading ? (
-                    <Loader2 size={16} className="animate-spin text-white/40" />
+                    <HuevSpinner size={16} className="text-white/40" />
                 ) : (
                     <Sparkles 
                         size={16} 

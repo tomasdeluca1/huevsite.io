@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, X, Star, Loader2, RefreshCw, EyeOff, Eye } from "lucide-react";
+import { ArrowLeft, Check, X, Star, RefreshCw, EyeOff, Eye } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Row {
   id: string;
@@ -214,7 +215,7 @@ export default function AdminTestimonialsPage() {
                 <Star size={12} /> {r.featured ? "Quitar de la home" : "Destacar en la home"}
               </button>
             )}
-            {busyId === r.id && <Loader2 size={14} className="animate-spin text-[var(--text-muted)]" />}
+            {busyId === r.id && <HuevSpinner size={14} className="text-[var(--text-muted)]" />}
           </div>
         </div>
       </div>
@@ -241,7 +242,7 @@ export default function AdminTestimonialsPage() {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="animate-spin text-[var(--accent)]" />
+          <HuevSpinner tone="brand" />
         </div>
       ) : rows.length === 0 ? (
         <p className="text-[var(--text-muted)] text-sm text-center py-12">No hay testimonios todavía.</p>

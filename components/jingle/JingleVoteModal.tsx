@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Check, Loader2, Music } from "lucide-react";
+import { X, Check, Music } from "lucide-react";
 import { JINGLE_OPTIONS, JingleChoice } from "@/lib/jingles";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Props {
   isOpen: boolean;
@@ -176,7 +177,7 @@ export function JingleVoteModal({ isOpen, onClose, accentColor = "var(--accent)"
                       }
                     >
                       {isSubmitting ? (
-                        <span className="flex items-center justify-center gap-2"><Loader2 size={15} className="animate-spin" /> {t('jingle.voting')}</span>
+                        <span className="flex items-center justify-center gap-2"><HuevSpinner size={15} /> {t('jingle.voting')}</span>
                       ) : selected ? (
                         t('jingle.voted')
                       ) : (

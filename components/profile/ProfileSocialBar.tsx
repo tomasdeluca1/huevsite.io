@@ -207,7 +207,7 @@ export function ProfileSocialBar({
         />
       )}
 
-      <ScoreInfoModal isOpen={isScoreOpen} onClose={() => setIsScoreOpen(false)} returnFocusRef={scoreOpenerRef} accentColor={accentColor} profileId={profileId} />
+      <ScoreInfoModal isOpen={isScoreOpen} onClose={() => setIsScoreOpen(false)} returnFocusRef={scoreOpenerRef} accentColor={accentColor} profileId={profileId} score={builderScore} isOwner={!!currentUserId && currentUserId === profileId} />
     </div>
   );
 }

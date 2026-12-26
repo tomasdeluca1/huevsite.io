@@ -3,8 +3,9 @@
 import { useState, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
-import { Upload, X, Loader2, FileText, AlertTriangle } from "lucide-react";
+import { Upload, X, FileText, AlertTriangle } from "lucide-react";
 import { uploadAsset } from "@/lib/upload-asset";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Props {
   value?: string;
@@ -101,8 +102,8 @@ export function FileUpload({
           >
             {isUploading ? (
               <div className="flex flex-col items-center gap-2">
-                <Loader2 className="animate-spin text-[var(--accent)]" size={32} />
-                <span className="text-[10px] font-mono text-[var(--accent)] uppercase animate-pulse">{t("fileUpload.uploading")}</span>
+                <HuevSpinner size={32} tone="brand" />
+                <span className="text-[10px] font-mono text-[var(--text-dim)] uppercase">{t("fileUpload.uploading")}</span>
               </div>
             ) : (
               <>

@@ -22,6 +22,7 @@ import { StepLinktree } from "@/components/onboarding/StepLinktree";
 import { StepAccent } from "@/components/onboarding/StepAccent";
 import { StepUsername } from "@/components/onboarding/StepUsername";
 import { OnboardingDone } from "@/components/onboarding/OnboardingDone";
+import { HuevLoader } from "@/components/ui/HuevLoader";
 
 interface OnboardingExperienceProps {
   mode: "create" | "configure";
@@ -216,11 +217,8 @@ export function OnboardingExperience({
 }
 
 export function OnboardingExperienceFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-[#050507]">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/10 border-t-white" />
-    </div>
-  );
+  const t = useTranslations("meta");
+  return <HuevLoader variant="page" label={t("loadingCaption")} />;
 }
 
 export function OnboardingExperienceSuspended(props: OnboardingExperienceProps) {

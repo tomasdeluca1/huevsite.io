@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, Link2, Loader2, Sparkles } from "lucide-react";
+import { AlertTriangle, Link2, Sparkles } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface LinktreeRefactorModalProps {
   isOpen: boolean;
@@ -127,7 +128,7 @@ export function LinktreeRefactorModal({
                 >
                   {isSubmitting ? (
                     <span className="inline-flex items-center gap-2">
-                      <Loader2 size={16} className="animate-spin" />
+                      <HuevSpinner size={16} />
                       {t("linktreeRefactor.submitting")}
                     </span>
                   ) : aiCredits < 1 ? (

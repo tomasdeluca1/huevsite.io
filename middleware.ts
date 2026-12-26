@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { hasProAccess } from '@/lib/pro-access'
 import { isBingSiteAuthPath } from '@/lib/bing-site-auth'
 import { postLoginPath } from '@/lib/post-login-path'
+import { isPlatformHost } from '@/lib/platform-host'
 
 function withOauthFrameGuard(response: NextResponse, pathname: string) {
   if (pathname.startsWith('/oauth')) {
@@ -51,16 +52,8 @@ export async function middleware(request: NextRequest) {
     return withOauthFrameGuard(redirect, url.pathname)
   }
 
-  // 1. Definir hosts reservados (la plataforma principal)
-  const reservedHosts = [
-    'huevsite.io',
-    'www.huevsite.io',
-    'localhost:3000',
-    'huevsite-io.vercel.app',
-  ]
-
-  // Si termina en .vercel.app es un preview deployment, no lo tratamos como dominio custom
-  const isReserved = reservedHosts.some(h => hostname === h) || hostname.endsWith('.vercel.app')
+  // 1. ¿Es la plataforma o el dominio propio de un builder?
+  const isReserved = isPlatformHost(hostname)
 
   let response = NextResponse.next({
     request: {

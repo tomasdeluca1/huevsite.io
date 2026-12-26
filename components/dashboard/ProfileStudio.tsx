@@ -33,7 +33,6 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 interface Props {
   profile: ProfileData;
   blocks: BlockData[];
-  isSubSite: boolean;
   saveState: SaveState;
   copied: boolean;
   onLayout: (layout: ProfileLayoutMode) => void;
@@ -51,7 +50,6 @@ interface Props {
   onOpenGrid: () => void;
   onOpenStats: () => void;
   statsLocked: boolean;
-  onBackToMain: () => void;
   previewPath: string;
   previewKey: number;
   /** Dentro del dashboard de pestañas: compartir, stats, formato y estilo
@@ -107,7 +105,6 @@ export function ProfileStudio(props: Props) {
   const {
     profile,
     blocks,
-    isSubSite,
     saveState,
     copied,
     onLayout,
@@ -125,7 +122,6 @@ export function ProfileStudio(props: Props) {
     onOpenGrid,
     onOpenStats,
     statsLocked,
-    onBackToMain,
     previewPath,
     previewKey,
     embedded = false,
@@ -190,7 +186,7 @@ export function ProfileStudio(props: Props) {
   const ink = getContrastColor(profile.accentColor);
   const statusText = saveState === "saving" ? t("saving") : saveState === "saved" ? t("saved") : saveState === "error" ? t("saveError") : "";
 
-  const preview = layout === "links" && !isSubSite ? (
+  const preview = layout === "links" ? (
     <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#070807] py-4">
       <LinksProfile
         blocks={blocks as never}
@@ -202,8 +198,6 @@ export function ProfileStudio(props: Props) {
         accentColor={profile.accentColor}
         borderRadius={profile.borderRadius}
         preview
-        showEcosystem={profile.showEcosystem}
-        subSites={profile.subSites}
       />
     </div>
   ) : (
@@ -320,113 +314,102 @@ export function ProfileStudio(props: Props) {
         </div>
       </div>
 
-      {isSubSite ? (
-        <div className="rounded-2xl border border-dashed border-white/15 p-4 text-left">
-          <p className="text-sm text-white/70">{t("subsiteNote")}</p>
-          <button type="button" onClick={onBackToMain} className="mt-3 min-h-11 rounded-xl px-4 text-sm font-black" style={{ background: profile.accentColor, color: ink }}>
-            {t("backToMain")}
-          </button>
+      {rows.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-white/15 px-4 py-8 text-center">
+          <p className="text-base font-black text-white">{t("emptyTitle")}</p>
+          <p className="mt-1 text-sm text-white/50">{t("emptyBody")}</p>
         </div>
       ) : (
-        <>
-          {rows.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/15 px-4 py-8 text-center">
-              <p className="text-base font-black text-white">{t("emptyTitle")}</p>
-              <p className="mt-1 text-sm text-white/50">{t("emptyBody")}</p>
-            </div>
-          ) : (
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-              <SortableContext items={rows.map((row) => row.blockId)} strategy={verticalListSortingStrategy}>
-                <ul className="space-y-2">
-                  {rows.map((row) => {
-                    const block = blocks.find((item) => item.id === row.blockId);
-                    if (!block) return null;
-                    return (
-                      <SortableRow key={row.blockId} id={row.blockId} title={row.type === "social" ? t("rowSocial") : row.type === "writing" ? t("rowNotes") : row.title} subtitle={row.subtitle} hidden={row.hidden}>
-                        {layout === "links" && row.type !== "github" && (
-                          <select
-                            id={`box-${row.blockId}`}
-                            aria-label={t("boxPerLink")}
-                            value={row.boxStyle ?? ""}
-                            onChange={(event) => onBoxStyle(block, event.target.value ? (event.target.value as LinkBoxStyle) : null)}
-                            className="order-last mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-black/40 px-2 text-xs font-bold text-white sm:mt-0 sm:w-auto sm:max-w-[9.5rem]"
-                          >
-                            <option value="">{t("boxFollowGlobal")}</option>
-                            {LINK_BOX_STYLES.map((style) => (
-                              <option key={style} value={style}>{t(style === "pill" ? "boxPill" : style === "card" ? "boxCard" : style === "compact" ? "boxCompact" : style === "featured" ? "boxFeatured" : "boxExpandable")}</option>
-                            ))}
-                          </select>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onToggleVisible(block)}
-                          aria-label={row.hidden ? t("show") : t("hide")}
-                          className="grid h-11 w-11 place-items-center rounded-xl text-white/60 hover:bg-white/5"
-                        >
-                          {row.hidden ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onEdit(block)}
-                          aria-label={t("editDetails")}
-                          className="grid h-11 w-11 place-items-center rounded-xl text-white/60 hover:bg-white/5"
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        {row.type === "project" && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteProject(block)}
-                            aria-label={t("deleteProject")}
-                            className="grid h-11 w-11 place-items-center rounded-xl text-red-400 hover:bg-red-500/10"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
-                      </SortableRow>
-                    );
-                  })}
-                </ul>
-              </SortableContext>
-            </DndContext>
-          )}
-
-          <form
-            className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const nextTitle = title.trim();
-              if (!nextTitle) return;
-              onAddProject(nextTitle, url.trim());
-              setTitle("");
-              setUrl("");
-            }}
-          >
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder={t("addTitle")}
-              aria-label={t("addTitle")}
-              className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white"
-            />
-            <input
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              placeholder={t("addUrl")}
-              aria-label={t("addUrl")}
-              inputMode="url"
-              className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white"
-            />
-            <button
-              type="submit"
-              className="min-h-11 rounded-xl px-4 text-sm font-black"
-              style={{ background: profile.accentColor, color: ink }}
-            >
-              {t("add")}
-            </button>
-          </form>
-        </>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={rows.map((row) => row.blockId)} strategy={verticalListSortingStrategy}>
+            <ul className="space-y-2">
+              {rows.map((row) => {
+                const block = blocks.find((item) => item.id === row.blockId);
+                if (!block) return null;
+                return (
+                  <SortableRow key={row.blockId} id={row.blockId} title={row.type === "social" ? t("rowSocial") : row.type === "writing" ? t("rowNotes") : row.title} subtitle={row.subtitle} hidden={row.hidden}>
+                    {layout === "links" && row.type !== "github" && (
+                      <select
+                        id={`box-${row.blockId}`}
+                        aria-label={t("boxPerLink")}
+                        value={row.boxStyle ?? ""}
+                        onChange={(event) => onBoxStyle(block, event.target.value ? (event.target.value as LinkBoxStyle) : null)}
+                        className="order-last mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-black/40 px-2 text-xs font-bold text-white sm:mt-0 sm:w-auto sm:max-w-[9.5rem]"
+                      >
+                        <option value="">{t("boxFollowGlobal")}</option>
+                        {LINK_BOX_STYLES.map((style) => (
+                          <option key={style} value={style}>{t(style === "pill" ? "boxPill" : style === "card" ? "boxCard" : style === "compact" ? "boxCompact" : style === "featured" ? "boxFeatured" : "boxExpandable")}</option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onToggleVisible(block)}
+                      aria-label={row.hidden ? t("show") : t("hide")}
+                      className="grid h-11 w-11 place-items-center rounded-xl text-white/60 hover:bg-white/5"
+                    >
+                      {row.hidden ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onEdit(block)}
+                      aria-label={t("editDetails")}
+                      className="grid h-11 w-11 place-items-center rounded-xl text-white/60 hover:bg-white/5"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    {row.type === "project" && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteProject(block)}
+                        aria-label={t("deleteProject")}
+                        className="grid h-11 w-11 place-items-center rounded-xl text-red-400 hover:bg-red-500/10"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </SortableRow>
+                );
+              })}
+            </ul>
+          </SortableContext>
+        </DndContext>
       )}
+
+      <form
+        className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const nextTitle = title.trim();
+          if (!nextTitle) return;
+          onAddProject(nextTitle, url.trim());
+          setTitle("");
+          setUrl("");
+        }}
+      >
+        <input
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder={t("addTitle")}
+          aria-label={t("addTitle")}
+          className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white"
+        />
+        <input
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          placeholder={t("addUrl")}
+          aria-label={t("addUrl")}
+          inputMode="url"
+          className="min-h-11 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white"
+        />
+        <button
+          type="submit"
+          className="min-h-11 rounded-xl px-4 text-sm font-black"
+          style={{ background: profile.accentColor, color: ink }}
+        >
+          {t("add")}
+        </button>
+      </form>
 
       {!embedded && (
         <button type="button" onClick={onOpenGrid} className="text-sm font-bold text-white/50 underline-offset-4 hover:text-white hover:underline">

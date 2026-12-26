@@ -4,12 +4,13 @@ import { useRef, useState } from "react";
 import { useKeyboardInset } from "@/components/dashboard/shell/useKeyboardInset";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { Camera, Loader2, X, Link2, User, AlertTriangle } from "lucide-react";
+import { Camera, X, Link2, User, AlertTriangle } from "lucide-react";
 import CountrySelect from "@/components/CountrySelect";
 import GenderSelect from "@/components/GenderSelect";
 import { createClient } from "@/lib/supabase/client";
 import { uploadAsset } from "@/lib/upload-asset";
 import { getContrastColor } from "@/lib/profile-types";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 export interface ProfileEditData {
     username: string;
@@ -26,8 +27,6 @@ interface Props {
     isOpen: boolean;
     onClose: () => void;
     accentColor: string;
-    selectedSubSiteId: string | null;
-    profileUsername: string;
     data: ProfileEditData;
     setData: React.Dispatch<React.SetStateAction<ProfileEditData>>;
     /** Persists the changes. Returns true on success (modal closes), false on error (stays open). */
@@ -42,8 +41,6 @@ export function ProfileEditModal({
     isOpen,
     onClose,
     accentColor,
-    selectedSubSiteId,
-    profileUsername,
     data,
     setData,
     onSave,
@@ -57,8 +54,6 @@ export function ProfileEditModal({
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [showUrlInput, setShowUrlInput] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-
-    const isSubSite = !!selectedSubSiteId;
 
     const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -107,10 +102,10 @@ export function ProfileEditModal({
                         <div className="shrink-0 flex items-start justify-between px-5 pt-6 pb-5 border-b border-white/5 sm:px-8 sm:pt-8">
                             <div>
                                 <div className="section-label mb-1.5">
-                                    // {t("page.identity")} {isSubSite ? t("page.subSiteParenthetical") : ""}
+                                    // {t("page.identity")}
                                 </div>
                                 <h3 className="text-2xl font-black tracking-tighter">
-                                    {isSubSite ? t("page.editSubSite") : t("page.editProfile")}
+                                    {t("page.editProfile")}
                                 </h3>
                             </div>
                             <button
@@ -136,11 +131,7 @@ export function ProfileEditModal({
                                         )}
                                         {isUploading && (
                                             <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                                                <Loader2
-                                                    size={24}
-                                                    className="animate-spin"
-                                                    style={{ color: accentColor }}
-                                                />
+                                                <HuevSpinner style={{ color: accentColor }} />
                                             </div>
                                         )}
                                     </div>
@@ -189,14 +180,14 @@ export function ProfileEditModal({
                                 />
                             </div>
 
-                            {/* URL (username / slug) */}
+                            {/* URL (username) */}
                             <div className="space-y-2">
                                 <label className={LABEL}>
-                                    {isSubSite ? t("page.subSiteUrl") : t("page.profileUrl")}
+                                    {t("page.profileUrl")}
                                 </label>
                                 <div className="flex items-center gap-2 p-4 rounded-2xl bg-black/40 border border-white/10 focus-within:border-[var(--accent)] transition-all font-mono">
                                     <span className="text-xs text-white/20 shrink-0">
-                                        huevsite.io/{isSubSite ? `${profileUsername}/` : ""}
+                                        huevsite.io/
                                     </span>
                                     <input
                                         value={data.username}
@@ -218,10 +209,10 @@ export function ProfileEditModal({
                                 />
                             </div>
 
-                            {/* Tagline / Description */}
+                            {/* Tagline */}
                             <div className="space-y-2">
                                 <label className={LABEL}>
-                                    {isSubSite ? t("page.description") : t("page.tagline")}
+                                    {t("page.tagline")}
                                 </label>
                                 <input
                                     value={data.tagline}
@@ -230,46 +221,40 @@ export function ProfileEditModal({
                                 />
                             </div>
 
-                            {/* Country (profile only) */}
-                            {!isSubSite && (
-                                <div className="space-y-2">
-                                    <label className={LABEL}>{t("page.countryLabel")}</label>
-                                    <CountrySelect
-                                        value={data.country}
-                                        onChange={(c) => setData((p) => ({ ...p, country: c }))}
-                                        placeholder={t("page.countryPlaceholder")}
-                                        className={`${INPUT} text-white/60 cursor-pointer`}
-                                    />
-                                </div>
-                            )}
+                            {/* Country */}
+                            <div className="space-y-2">
+                                <label className={LABEL}>{t("page.countryLabel")}</label>
+                                <CountrySelect
+                                    value={data.country}
+                                    onChange={(c) => setData((p) => ({ ...p, country: c }))}
+                                    placeholder={t("page.countryPlaceholder")}
+                                    className={`${INPUT} text-white/60 cursor-pointer`}
+                                />
+                            </div>
 
-                            {/* Gender (profile only, optional) */}
-                            {!isSubSite && (
-                                <div className="space-y-2">
-                                    <label className={LABEL}>{t("page.genderLabel")}</label>
-                                    <GenderSelect
-                                        value={data.gender}
-                                        onChange={(gender) => setData((p) => ({ ...p, gender }))}
-                                        ariaLabel={t("page.genderLabel")}
-                                        className={`${INPUT} text-white/60 cursor-pointer`}
-                                    />
-                                </div>
-                            )}
+                            {/* Gender (optional) */}
+                            <div className="space-y-2">
+                                <label className={LABEL}>{t("page.genderLabel")}</label>
+                                <GenderSelect
+                                    value={data.gender}
+                                    onChange={(gender) => setData((p) => ({ ...p, gender }))}
+                                    ariaLabel={t("page.genderLabel")}
+                                    className={`${INPUT} text-white/60 cursor-pointer`}
+                                />
+                            </div>
 
-                            {/* Email (profile only) */}
-                            {!isSubSite && (
-                                <div className="space-y-2">
-                                    <label className={LABEL}>{t("page.emailLabel")}</label>
-                                    <input
-                                        type="email"
-                                        value={data.email}
-                                        onChange={(e) => setData((p) => ({ ...p, email: e.target.value }))}
-                                        placeholder={t("page.emailPlaceholder")}
-                                        className={`${INPUT} text-white/60 font-mono`}
-                                    />
-                                    <p className="text-[10px] text-white/25 px-1">{t("page.emailHelper")}</p>
-                                </div>
-                            )}
+                            {/* Email */}
+                            <div className="space-y-2">
+                                <label className={LABEL}>{t("page.emailLabel")}</label>
+                                <input
+                                    type="email"
+                                    value={data.email}
+                                    onChange={(e) => setData((p) => ({ ...p, email: e.target.value }))}
+                                    placeholder={t("page.emailPlaceholder")}
+                                    className={`${INPUT} text-white/60 font-mono`}
+                                />
+                                <p className="text-[10px] text-white/25 px-1">{t("page.emailHelper")}</p>
+                            </div>
                         </div>
 
                         {/* Footer (fixed) */}
@@ -286,7 +271,7 @@ export function ProfileEditModal({
                                 className="flex-[2] py-4 rounded-2xl font-black text-sm shadow-xl flex items-center justify-center gap-2 disabled:opacity-70 transition-all"
                                 style={{ backgroundColor: accentColor, color: getContrastColor(accentColor) }}
                             >
-                                {isSaving ? <Loader2 size={16} className="animate-spin" /> : t("page.save")}
+                                {isSaving ? <HuevSpinner size={16} /> : t("page.save")}
                             </button>
                         </div>
                     </motion.div>

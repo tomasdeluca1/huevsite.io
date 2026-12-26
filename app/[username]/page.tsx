@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { profileService } from "@/lib/profile-service";
+import { PROFILE_BLOCKS_ANCHOR } from "@/lib/builder-score-breakdown";
 import { ProfileGrid } from "@/components/profile/ProfileGrid";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -26,7 +27,6 @@ import { getLocale } from "@/lib/locale";
 import { Logo } from "@/components/brand/Logo";
 import { LinksProfile } from "@/components/profile/LinksProfile";
 import { safeInternalPath } from "@/lib/safe-url";
-import { TasteMasterBadge } from "@/components/taste/TasteMasterBadge";
 
 interface Props {
   params: { username: string };
@@ -120,8 +120,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
   // Social: verificar si el usuario actual ya sigue este perfil
   let currentUserId: string | null = null;
-  let viewerIsTasteMaster = false;
-  let profileIsTasteMaster = false;
+  let viewerCanSuggest = false;
   let isFollowing = false;
   let visitorUserInfo: { user_id: string; username: string; name: string | null; avatar: string | null } | null = null;
 
@@ -160,7 +159,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         .select("community_role")
         .eq("id", currentUserId)
         .maybeSingle();
-      if (!roleError && roleRow?.community_role === "taste_master") viewerIsTasteMaster = true;
+      if (!roleError && roleRow?.community_role === "taste_master") viewerCanSuggest = true;
     }
   } catch {
     // ignorar errores de auth en perfil público
@@ -209,15 +208,6 @@ export default async function ProfilePage({ params, searchParams }: Props) {
       followingCount = fing || 0;
       nominationsCount = noms || 0;
     } catch {}
-  }
-
-  if (profile.id) {
-    const { data: ownerRole, error: ownerRoleError } = await createServiceRoleClient()
-      .from("profiles")
-      .select("community_role")
-      .eq("id", profile.id)
-      .maybeSingle();
-    if (!ownerRoleError && ownerRole?.community_role === "taste_master") profileIsTasteMaster = true;
   }
 
   const showFollowButton =
@@ -372,7 +362,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         )}
 
         {profile.profileLayout === "links" ? (
-          <div className="relative z-10">
+          <div id={PROFILE_BLOCKS_ANCHOR} className="relative z-10 scroll-mt-20">
             {!embed && profile.winnerWeek && (
               <WinnerBanner
                 winnerWeek={profile.winnerWeek}
@@ -380,12 +370,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                 historyHref="/builders-de-la-semana"
               />
             )}
-            {profileIsTasteMaster && !embed && (
-              <div className="mb-4 flex justify-center">
-                <TasteMasterBadge size="lg" />
-              </div>
-            )}
-            {viewerIsTasteMaster && !embed && (
+            {viewerCanSuggest && !embed && (
               <div className="mb-4 flex justify-end">
                 <Link href={`/taste/${profile.username}`} className="text-sm font-semibold text-[var(--accent)]">
                   Sugerir estructura
@@ -402,8 +387,6 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               accentColor={profile.accentColor}
               borderRadius={profile.borderRadius}
               userId={profile.id}
-              showEcosystem={profile.showEcosystem}
-              subSites={profile.subSites}
             />
             <ProfileSocialBar
               className="mt-8"
@@ -434,12 +417,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               isCustomDomain={isCustomDomain}
               embed={embed}
             />
-            {profileIsTasteMaster && !embed && (
-              <div className="mt-4 flex justify-center md:justify-start">
-                <TasteMasterBadge size="lg" />
-              </div>
-            )}
-            {viewerIsTasteMaster && !embed && (
+            {viewerCanSuggest && !embed && (
               <div className="mt-3 flex justify-end">
                 <Link href={`/taste/${profile.username}`} className="text-sm font-semibold text-[var(--accent)]">
                   Sugerir estructura
@@ -474,7 +452,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           )}
 
           {/* Huevsite Grid (Client Component for animations) */}
-          <div className="order-3 relative z-10 md:order-4">
+          <div id={PROFILE_BLOCKS_ANCHOR} className="order-3 relative z-10 scroll-mt-20 md:order-4">
             <ProfileGrid
               blocks={profile.blocks}
               accentColor={profile.accentColor}
@@ -485,9 +463,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               isWinner={profile.isWinner}
               winnerWeek={profile.winnerWeek}
               badges={profile.badges}
-              subSites={profile.subSites}
               username={username}
-              isCustomDomain={isCustomDomain}
             />
           </div>
         </div>

@@ -13,8 +13,8 @@ interface Props {
 export function TasteSuggestionEmail({ ownerName, authorName, note, href }: Props) {
   const who = ownerName.trim() || "hola";
   return (
-    <EmailLayout category="Taste Master" previewText={`${authorName} te sugirió una estructura para tu huevsite`}>
-      <EmailHero eyebrow="Taste Master">{who}, te armaron una propuesta</EmailHero>
+    <EmailLayout category="Sugerencias" previewText={`${authorName} te sugirió una estructura para tu huevsite`}>
+      <EmailHero eyebrow="Sugerencias">{who}, te armaron una propuesta</EmailHero>
       <p>
         <strong>{authorName}</strong> sugirió una estructura nueva para tu board. Tu perfil no cambió: la ves, y si te cierra la aplicás.
       </p>

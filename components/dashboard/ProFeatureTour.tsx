@@ -4,7 +4,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
-import { X, ArrowRight, BarChart3, LayoutGrid, Globe, Layers, Sparkles } from "lucide-react";
+import { X, ArrowRight, BarChart3, LayoutGrid, Globe, Sparkles } from "lucide-react";
 
 interface ProFeatureTourProps {
   isOpen: boolean;
@@ -47,19 +47,6 @@ export function ProFeatureTour({ isOpen, onClose, accentColor, onFinish }: ProFe
         t("proTour.step2.bullet1"),
         t("proTour.step2.bullet2"),
         t("proTour.step2.bullet3"),
-      ],
-      cta: null,
-      accentOpacity: "15",
-    },
-    {
-      icon: Layers,
-      eyebrow: t("proTour.step3.eyebrow"),
-      title: t("proTour.step3.title"),
-      hook: t("proTour.step3.hook"),
-      bullets: [
-        t("proTour.step3.bullet1"),
-        t("proTour.step3.bullet2"),
-        t("proTour.step3.bullet3"),
       ],
       cta: null,
       accentOpacity: "15",

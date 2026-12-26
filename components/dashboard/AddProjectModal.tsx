@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { X, Globe, Loader2, ArrowRight, Plus } from "lucide-react";
+import { X, Globe, ArrowRight, Plus } from "lucide-react";
 import type { ProjectBlockData } from "@/lib/profile-types";
 import { hiResFaviconUrl } from "@/lib/favicon";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 type Prefill = Partial<ProjectBlockData>;
 
@@ -137,7 +138,7 @@ export function AddProjectModal({
           >
             {loading ? (
               <>
-                <Loader2 size={16} className="animate-spin" /> {t("addAnalyzing")}
+                <HuevSpinner size={16} /> {t("addAnalyzing")}
               </>
             ) : (
               <>

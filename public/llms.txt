@@ -72,7 +72,7 @@ Herramientas, siempre sobre el perfil propio:
 
 Reglas de oro para un board:
 - Hero siempre primero, idealmente 4x2. Un solo proyecto estrella grande (2x2 o 4x2). Después prueba social, stack, métricas, links y contacto.
-- Tamaños: building/github/media 2x2; proyectos secundarios, stack, social y writing 2x1; metric/community/certification/cv 1x1; ecosystem 4x2.
+- Tamaños: building/github/media 2x2; proyectos secundarios, stack, social y writing 2x1; metric/community/certification/cv 1x1.
 - Cada estante suma 4 columnas. Combiná tamaños. No dejes 4 bloques iguales seguidos ni un board de puras tarjetas 2x1.
 - 6 a 12 bloques visibles con contenido real. Nada de placeholders, hero al final, huecos huérfanos ni un 4x2 vacío.
 

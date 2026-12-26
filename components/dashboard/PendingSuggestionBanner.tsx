@@ -3,11 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { TasteMasterBadge } from "@/components/taste/TasteMasterBadge";
 
 type Pending = {
   id: string;
-  author: { username?: string; name?: string | null; image?: string | null; community_role?: string | null } | null;
+  author: { username?: string; name?: string | null; image?: string | null } | null;
 };
 
 export function PendingSuggestionBanner() {
@@ -26,7 +25,7 @@ export function PendingSuggestionBanner() {
   }, []);
 
   if (!pending) return null;
-  const name = pending.author?.name || pending.author?.username || "Taste Master";
+  const name = pending.author?.name || pending.author?.username || t("suggestionAuthorFallback");
 
   return (
     <section className="flex flex-col gap-3 rounded-3xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 p-4 sm:flex-row sm:items-center">
@@ -37,9 +36,6 @@ export function PendingSuggestionBanner() {
       )}
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold text-white">{t("pendingSuggestion", { name })}</p>
-        <div className="mt-1">
-          <TasteMasterBadge size="sm" />
-        </div>
       </div>
       <Link href={`/sugerencias/${pending.id}`} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-sm font-extrabold text-black">
         {t("pendingSuggestionCta")}

@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
-  Loader2,
   Trash2,
   AlertCircle,
   CheckCircle2,
   AlertTriangle,
 } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface AdminAccountLookup {
   id: string;
@@ -177,7 +177,7 @@ export default function DangerPage() {
             className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-sm font-bold text-white transition-all hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {lookingUpAccount ? (
-              <Loader2 size={16} className="animate-spin" />
+              <HuevSpinner size={16} />
             ) : (
               "Buscar cuenta"
             )}
@@ -270,7 +270,7 @@ export default function DangerPage() {
                 className="flex items-center justify-center gap-2 rounded-2xl bg-red-500 px-5 py-4 text-sm font-black text-white transition-all hover:bg-red-400 disabled:cursor-not-allowed disabled:bg-red-500/30 disabled:text-white/40"
               >
                 {deletingAccount ? (
-                  <Loader2 size={16} className="animate-spin" />
+                  <HuevSpinner size={16} />
                 ) : (
                   <Trash2 size={16} />
                 )}

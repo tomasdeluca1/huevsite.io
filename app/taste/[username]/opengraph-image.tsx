@@ -15,9 +15,9 @@ export default function Image({ params }: { params: { username: string } }) {
     const photo = await inlineImage(proxiedImageUrl(profile.avatarUrl, PANEL_WIDTH, PANEL_WIDTH));
     const name = profile.displayName || profile.username;
     return (
-      <OgPage label="Taste Master" path={`taste/${profile.username}`} panel={<PanelPortrait src={photo} name={name} caption={`@${profile.username}`} />}>
+      <OgPage label="Sugerencias" path={`taste/${profile.username}`} panel={<PanelPortrait src={photo} name={name} caption={`@${profile.username}`} />}>
         <OgCopy headline="Sugerile una estructura a" accent={`@${profile.username}`} sub="Reordenás sus bloques y le mandás la propuesta. Nada cambia hasta que la acepte." />
       </OgPage>
     );
-  }, { fallback: "Los Taste Masters proponen una estructura mejor para el huevsite de otros builders." });
+  }, { fallback: "Proponé una estructura mejor para el huevsite de otros builders." });
 }

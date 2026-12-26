@@ -154,9 +154,10 @@ test("dashboard profile shows only the grid: no Projects view switch", () => {
   assert.equal(dash.includes('(["grid", "projects"]'), false);
   // Legacy ?tab=projects links fall back to the profile grid.
   assert.match(dash, /if \(legacy === "projects"\) \{ setTab\("profile"\); return; \}/);
-  // The mobile order editor stays, behind a secondary "Orden en celular" button.
+  // The mobile order editor stays, behind the "Orden en celular" view, and renders the
+  // real board live: no iframe of the saved profile next to it.
   assert.match(dash, /page\.mobileOrderToggle/);
-  assert.match(dash, /<MobileOrderList/);
-  assert.match(dash, /<MobilePreviewFrame/);
+  assert.match(dash, /<MobileBoardEditor/);
+  assert.equal(dash.includes("<MobilePreviewFrame"), false);
   assert.match(dash, /<MobileTabBar/);
 });

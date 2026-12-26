@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Loader2, Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
+import { Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
 
 import { BuilderCard, BuilderCardSkeleton, type ExploreProfile } from "@/components/explore/BuilderCard";
 import { ScoreInfoModal } from "@/components/social/ScoreInfoModal";
@@ -18,6 +18,7 @@ import {
   getUpdatedExploreSearchUrl,
 } from "@/lib/explore-search";
 import { normalizeGender, type Gender } from "@/lib/gender";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 const SORTS = [
   { value: "score", key: "sortScore" },
@@ -394,7 +395,7 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
               )}
               <button type="button" onClick={handleLoadMore} disabled={isFetchingMore} className={SECONDARY_BUTTON}>
                 {isFetchingMore ? (
-                  <><Loader2 size={16} aria-hidden className="animate-spin motion-reduce:animate-none" /> {t("loading")}</>
+                  <><HuevSpinner size={16} /> {t("loading")}</>
                 ) : (
                   t(loadError === "more" ? "retry" : "loadMore")
                 )}

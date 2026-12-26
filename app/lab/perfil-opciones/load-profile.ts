@@ -26,8 +26,6 @@ export interface LabProfile {
   notaHref: string | null;
   badges: ProfileBadge[];
   blocks: BlockData[];
-  subSites: { id: string; title: string; slug: string; description?: string; avatarUrl?: string }[];
-  showEcosystem: boolean;
 }
 
 const PROFILE_COLS = [
@@ -222,7 +220,6 @@ export async function loadLabProfile(username: string): Promise<LabProfile | nul
     userWin,
     windowWin,
     nota,
-    subSitesResult,
   ] = await Promise.all([
     countOf(supabase, "follows", "following_id", row.id),
     countOf(supabase, "follows", "follower_id", row.id),
@@ -248,11 +245,6 @@ export async function loadLabProfile(username: string): Promise<LabProfile | nul
       .eq("is_published", true)
       .order("date", { ascending: false })
       .limit(8),
-    supabase
-      .from("sub_sites")
-      .select("id,title,description,slug,avatar_url")
-      .eq("user_id", row.id)
-      .order("created_at", { ascending: false }),
   ]);
 
   const winnerWeek = (userWin.data as { week?: string } | null)?.week || null;
@@ -268,19 +260,6 @@ export async function loadLabProfile(username: string): Promise<LabProfile | nul
     const tags = post.tags || [];
     return slug.startsWith("builder-de-la-semana-") || tags.includes("builder-de-la-semana");
   });
-
-  const showEcosystem = /Ecosistema|Ecosystem/.test(visibleText);
-  const subSites = showEcosystem
-    ? ((subSitesResult.data || []) as { id: string; title: string; description?: string | null; slug: string; avatar_url?: string | null }[]).map(
-        (site) => ({
-          id: site.id,
-          title: site.title,
-          slug: site.slug,
-          description: site.description || undefined,
-          avatarUrl: site.avatar_url || undefined,
-        })
-      )
-    : [];
 
   const tier: "free" | "pro" =
     row.subscription_tier === "pro" || row.pro_since ? "pro" : "free";
@@ -302,7 +281,5 @@ export async function loadLabProfile(username: string): Promise<LabProfile | nul
     notaHref: notaRow?.slug ? `/blog/${notaRow.slug}` : null,
     badges,
     blocks,
-    subSites,
-    showEcosystem,
   };
 }

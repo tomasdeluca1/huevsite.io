@@ -97,32 +97,16 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    // Obtener sub_sites y check BOTW en paralelo
-    const [
-      { data: subSites, error: subSitesError },
-      { data: botwWin },
-    ] = await Promise.all([
-      supabase
-        .from('sub_sites')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('showcase_winners')
-        .select('id')
-        .eq('user_id', user.id)
-        .limit(1)
-        .maybeSingle(),
-    ])
-
-    if (subSitesError) {
-      console.error('Error fetching subSites:', subSitesError)
-    }
+    const { data: botwWin } = await supabase
+      .from('showcase_winners')
+      .select('id')
+      .eq('user_id', user.id)
+      .limit(1)
+      .maybeSingle()
 
     return NextResponse.json({
       profile,
       blocks: normalizedBlocks,
-      subSites: subSites || [],
       hasWonBuilderOfTheWeek: !!botwWin,
     })
 

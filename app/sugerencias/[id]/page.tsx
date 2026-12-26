@@ -6,7 +6,6 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { profileService } from "@/lib/profile-service";
 import { ProfileGrid } from "@/components/profile/ProfileGrid";
 import { SuggestionActions } from "@/components/taste/SuggestionActions";
-import { TasteMasterBadge } from "@/components/taste/TasteMasterBadge";
 import { boardFingerprint } from "@/lib/board-layout";
 import { isMissingSchema, suggestionToPreviewBlock, type SuggestionBlock } from "@/lib/taste-master";
 
@@ -51,7 +50,7 @@ export default async function SuggestionPreviewPage({ params }: { params: { id: 
 
   const peopleRich = await admin
     .from("profiles")
-    .select("id, username, name, accent_color, image, community_role")
+    .select("id, username, name, accent_color, image")
     .in("id", [ownerId, authorId]);
   const people = peopleRich.error && isMissingSchema(peopleRich.error)
     ? (await admin.from("profiles").select("id, username, name, accent_color, image").in("id", [ownerId, authorId])).data
@@ -104,14 +103,13 @@ export default async function SuggestionPreviewPage({ params }: { params: { id: 
             </span>
           )}
           <div className="min-w-0">
-            <p className="text-sm font-bold">{author?.name || author?.username || "Taste Master"}</p>
-            <p className="font-mono text-xs text-white/40">@{author?.username || "taste"}</p>
+            <p className="text-sm font-bold">{author?.name || author?.username || "Un builder"}</p>
+            <p className="font-mono text-xs text-white/40">@{author?.username || "builder"}</p>
           </div>
-          <TasteMasterBadge size="md" className="ml-auto" />
         </div>
 
         <h1 className="mt-6 text-3xl font-extrabold tracking-tight">
-          {author?.name || author?.username || "Un Taste Master"} te propuso esta estructura
+          {author?.name || author?.username || "Un builder"} te propuso esta estructura
         </h1>
         {typeof suggestion.note === "string" && suggestion.note ? <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/60">{suggestion.note}</p> : null}
         <p className="mt-2 text-xs text-white/35">

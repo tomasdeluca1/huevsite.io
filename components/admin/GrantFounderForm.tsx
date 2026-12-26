@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 export function GrantFounderForm() {
   const [username, setUsername] = useState("");
@@ -69,7 +69,7 @@ export function GrantFounderForm() {
         >
           {pending ? (
             <span className="inline-flex items-center gap-2">
-              <Loader2 size={16} className="animate-spin" />
+              <HuevSpinner size={16} />
               Otorgando
             </span>
           ) : (

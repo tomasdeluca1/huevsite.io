@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Loader2,
   Send,
   Eye,
   Check,
@@ -11,6 +10,7 @@ import {
   RotateCw,
   Trash2,
 } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface InterviewRow {
   id: string;
@@ -215,7 +215,7 @@ export default function InterviewsPage() {
           />
           {searchingBuilders && (
             <div className="absolute right-3 top-1/2 -translate-y-1/2">
-              <Loader2 size={14} className="animate-spin text-[var(--text-muted)]" />
+              <HuevSpinner size={14} className="text-[var(--text-muted)]" />
             </div>
           )}
 
@@ -259,7 +259,7 @@ export default function InterviewsPage() {
         </div>
         {invitingBuilder && (
           <div className="flex items-center gap-2 mt-3 text-sm text-[var(--text-muted)]">
-            <Loader2 size={14} className="animate-spin" />
+            <HuevSpinner size={14} />
             Enviando invitación...
           </div>
         )}
@@ -278,7 +278,7 @@ export default function InterviewsPage() {
       {/* List */}
       {loading ? (
         <div className="text-center py-12">
-          <Loader2 size={20} className="animate-spin text-[var(--accent)] mx-auto" />
+          <HuevSpinner size={20} tone="brand" className="mx-auto" />
         </div>
       ) : interviews.length === 0 ? (
         <p className="text-[var(--text-muted)] text-sm text-center py-12">
@@ -423,7 +423,7 @@ export default function InterviewsPage() {
                         title="Volver a generar el contenido AI desde las respuestas del builder"
                       >
                         {regeneratingId === iv.id ? (
-                          <Loader2 size={12} className="animate-spin" />
+                          <HuevSpinner size={12} />
                         ) : (
                           <RotateCw size={12} />
                         )}
@@ -492,7 +492,7 @@ export default function InterviewsPage() {
                           title="Eliminar la entrevista y su blog draft (no publicado)"
                         >
                           {deletingId === iv.id ? (
-                            <Loader2 size={12} className="animate-spin" />
+                            <HuevSpinner size={12} />
                           ) : (
                             <Trash2 size={12} />
                           )}
@@ -509,7 +509,7 @@ export default function InterviewsPage() {
                           className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--accent)] text-black text-xs font-bold hover:bg-[var(--accent)]/90 disabled:opacity-40 transition-all ml-auto"
                         >
                           {approvingId === iv.id ? (
-                            <Loader2 size={12} className="animate-spin" />
+                            <HuevSpinner size={12} />
                           ) : (
                             <Check size={12} />
                           )}

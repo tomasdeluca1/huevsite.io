@@ -40,7 +40,7 @@ export const Community200Email: React.FC<Community200EmailProps> = ({
     </p>
     <EmailHeading>¿Me ayudás a llegar a los próximos 200?</EmailHeading>
     <p>
-      Con Pro desbloqueás más bloques, dominio propio y sub-sites. Si huevsite te sirve, es la forma más
+      Con Pro desbloqueás más bloques y dominio propio. Si huevsite te sirve, es la forma más
       directa de bancarlo.
     </p>
     <EmailButton href={proHref}>Pasarme a Pro</EmailButton>

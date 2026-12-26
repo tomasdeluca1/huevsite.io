@@ -132,7 +132,6 @@ function Stage({
       isWinner={profile.isWinner}
       winnerWeek={profile.winnerWeek}
       badges={[]}
-      subSites={profile.subSites}
       username={profile.username}
     />
   );

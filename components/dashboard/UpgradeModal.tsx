@@ -1,13 +1,14 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Sparkles, CheckCircle2, Loader2, BadgeCheck } from "lucide-react";
+import { X, Sparkles, CheckCircle2, BadgeCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { openProCheckout } from "@/lib/checkout-browser";
 import { FreeTrialState } from "@/lib/profile-types";
 import { FREE_TRIAL_DAYS } from "@/lib/pro-trial";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface Props {
   isOpen: boolean;
@@ -86,7 +87,7 @@ export function UpgradeModal({ isOpen, onClose, accentColor, freeTrial, onClaimT
                 className="btn btn-accent w-full py-4 text-base font-bold shadow-[0_0_20px_rgba(200,255,0,0.15)] flex justify-center items-center gap-2 disabled:opacity-60"
                 style={{ backgroundColor: accentColor, color: "black" }}
               >
-                {isClaimingTrial ? <Loader2 size={18} className="animate-spin" /> : <BadgeCheck size={18} />}
+                {isClaimingTrial ? <HuevSpinner size={18} /> : <BadgeCheck size={18} />}
                 {t("upgradeModal.claimTrial")}
               </button>
             ) : (

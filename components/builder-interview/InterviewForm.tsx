@@ -7,13 +7,13 @@ import {
   ArrowRight,
   ArrowLeft,
   Send,
-  Loader2,
   Mic,
   X,
   Pencil,
 } from "lucide-react";
 import { VoiceRecorder } from "./VoiceRecorder";
 import { safeInternalPath } from "@/lib/safe-url";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface InterviewFormProps {
   token: string;
@@ -119,7 +119,7 @@ export function InterviewForm({
   if (submitting) {
     return (
       <div className="w-full max-w-lg mx-auto text-center py-24">
-        <Loader2 className="w-10 h-10 animate-spin text-[#C8FF00] mx-auto mb-6" />
+        <HuevSpinner size={40} tone="brand" className="mx-auto mb-6" />
         <h2 className="text-2xl font-extrabold tracking-tight text-white mb-3">
           {t("form.generatingNote")}
         </h2>
@@ -374,7 +374,7 @@ export function InterviewForm({
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <HuevSpinner size={16} />
                     {t("form.generating")}
                   </>
                 ) : (

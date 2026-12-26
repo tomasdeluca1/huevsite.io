@@ -4,7 +4,7 @@ import type { MouseEventHandler, ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Lock, Trophy } from "lucide-react";
 import { getContrastColor, type ProfileData } from "@/lib/profile-types";
-import { ALL_BADGE_KEYS, BADGE_CATALOG } from "@/lib/profile-badges";
+import { ALL_BADGE_KEYS, BADGE_CATALOG, visibleBadges } from "@/lib/profile-badges";
 import { BadgeItem } from "@/components/profile/BadgeItem";
 import { BadgeSnippetCard } from "@/components/dashboard/BadgeSnippetCard";
 
@@ -25,7 +25,7 @@ export function StatsTab({ profile, canSeeInsights, insights, claiming, onClaimT
   const t = useTranslations("dashboard.shell");
   const ink = getContrastColor(profile.accentColor);
   const score = profile.builderScore || 0;
-  const earned = profile.badges || [];
+  const earned = visibleBadges(profile.badges);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8">

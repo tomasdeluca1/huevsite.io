@@ -1,22 +1,6 @@
-import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
-import { getLocale } from "@/lib/locale";
-import { pageMetadata } from "@/lib/seo";
-import { TasteApplyForm } from "@/components/taste/TasteApplyForm";
+import { redirect } from "next/navigation";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("taste");
-  return {
-    ...pageMetadata({
-      path: "/taste-master",
-      title: t("metaTitle"),
-      description: t("metaDescription"),
-      locale: await getLocale(),
-    }),
-    robots: { index: false, follow: false },
-  };
-}
-
+// La postulación se sacó de la UI. Los links viejos caen en Explorar.
 export default function TasteMasterPage() {
-  return <TasteApplyForm />;
+  redirect("/explore");
 }

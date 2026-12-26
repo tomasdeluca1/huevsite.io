@@ -3,11 +3,12 @@
 import { useState, useEffect, Suspense } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
-import { Github, Loader2, Info, AlertTriangle, ArrowRight } from "lucide-react";
+import { Github, Info, AlertTriangle, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Logo } from "@/components/brand/Logo";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 function LoginContent() {
   const t = useTranslations("login");
@@ -144,7 +145,7 @@ function LoginContent() {
               disabled={isLoading}
               className="w-full flex items-center justify-center gap-3 p-4 rounded-2xl border border-[var(--border-bright)] bg-[var(--surface2)] hover:bg-[var(--surface)] hover:border-[var(--accent)] transition-all font-bold text-sm disabled:opacity-50 group"
             >
-              {isLoading ? <Loader2 className="animate-spin" size={20} /> : <Github size={20} className="group-hover:rotate-12 transition-transform" />}
+              {isLoading ? <HuevSpinner size={20} /> : <Github size={20} className="group-hover:rotate-12 transition-transform" />}
               {t("continueWithGithub")}
             </button>
 
@@ -178,7 +179,7 @@ function LoginContent() {
                     disabled={isLoading}
                     className="ou-next !py-4 !flex !items-center !justify-center gap-2 disabled:opacity-50 !text-black shadow-lg"
                   >
-                    {isLoading ? <Loader2 className="animate-spin" size={20} /> : (
+                    {isLoading ? <HuevSpinner size={20} /> : (
                       <>
                         {t("sendMeTheLink")} <ArrowRight size={18} />
                       </>

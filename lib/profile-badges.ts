@@ -76,6 +76,15 @@ export const ALL_BADGE_KEYS: ProfileBadge["key"][] = [
   "builder_of_the_week", "premium", "ambassador",
 ];
 
+// Badges que ya no se muestran. La base puede seguir teniéndolos (community_role o un
+// array viejo): se filtran al mostrar, no se borran.
+const HIDDEN_BADGE_KEYS: ReadonlySet<string> = new Set(["taste_master"]);
+
+/** Los badges que se pueden mostrar: fuera los ocultos y los que no están en el catálogo. */
+export function visibleBadges(badges: readonly ProfileBadge[] | null | undefined): ProfileBadge[] {
+  return (badges || []).filter((badge) => !HIDDEN_BADGE_KEYS.has(badge.key) && Object.hasOwn(BADGE_CATALOG, badge.key));
+}
+
 function createBadge(key: ProfileBadge["key"]): ProfileBadge {
   return { key, ...BADGE_CATALOG[key] };
 }

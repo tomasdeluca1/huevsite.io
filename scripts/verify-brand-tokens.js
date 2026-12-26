@@ -76,9 +76,7 @@ eq('el manifest no tiene el negro a mano', /#000000/.test(manifest), false);
 eq('el manifest sale de la tabla', /BRAND\.color\.bg/.test(manifest), true);
 
 // --- el acento del usuario sigue mandando adentro de su perfil ---
-for (const page of ['app/[username]/page.tsx', 'app/[username]/[slug]/page.tsx']) {
-  eq(`${page} inyecta --accent por usuario`, /--accent:\s*\$\{/.test(read(page)), true);
-}
+eq('app/[username]/page.tsx inyecta --accent por usuario', /--accent:\s*\$\{/.test(read('app/[username]/page.tsx')), true);
 
 // --- las imágenes OG salen de la misma tabla ---
 const ogKit = read('lib/og/shared.tsx');

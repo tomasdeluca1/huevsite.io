@@ -19,7 +19,6 @@ test("dashboard home leaves no sponsor gap and profile completion cannot consume
     displayName: "Builder",
     accentColor: "#C8FF00",
     blocks: [],
-    subSites: [],
     freeTrial: { eligible: false, active: false, claimed: true, canUseLastInsightsView: true },
   } as unknown as ProfileData;
   const noop = () => {};

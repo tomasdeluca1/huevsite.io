@@ -3,16 +3,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, Copy, Globe2, LayoutGrid, Lock, Trash2 } from "lucide-react";
+import { Check, Copy, Lock } from "lucide-react";
 import { getContrastColor, MAX_FREE_BLOCKS, type ProfileData } from "@/lib/profile-types";
 import LocaleToggle from "@/components/LocaleToggle";
 
-export type SettingsSection = "account" | "domain" | "subsites" | "agents" | "referrals" | "newsletter" | "help" | "danger";
+export type SettingsSection = "account" | "domain" | "agents" | "referrals" | "newsletter" | "help" | "danger";
 
 const SECTIONS: Array<{ id: SettingsSection; key: string }> = [
   { id: "account", key: "settingsAccount" },
   { id: "domain", key: "settingsDomain" },
-  { id: "subsites", key: "settingsSubsites" },
   { id: "agents", key: "settingsAgents" },
   { id: "referrals", key: "settingsReferrals" },
   { id: "newsletter", key: "settingsNewsletter" },
@@ -30,9 +29,6 @@ interface Props {
   onEditAccount: () => void;
   onLinktree: () => void;
   onLogout: () => void;
-  onCreateSubsite: () => void;
-  onOpenSubsite: (id: string) => void;
-  onDeleteSubsite: (id: string) => void;
   onMcp: () => void;
   onNewsletter: () => void;
   onFeedback: () => void;
@@ -132,9 +128,6 @@ export function SettingsTab(props: Props) {
           <Row title={t("accountData")} hint={t("accountDataHint")}>
             <Btn onClick={props.onEditAccount}>{t("accountDataCta")}</Btn>
           </Row>
-          <Row title={t("tasteMasterTitle")} hint={t("tasteMasterHint")}>
-            <Link href="/taste-master" className="inline-flex min-h-11 items-center rounded-xl border border-white/10 px-4 text-[13px] font-bold text-white/80 hover:border-white/20 hover:text-white">{t("tasteMasterCta")}</Link>
-          </Row>
           <Row title={t("suggestionsTitle")} hint={t("suggestionsHint")}>
             <Link href="/sugerencias" className="inline-flex min-h-11 items-center rounded-xl border border-white/10 px-4 text-[13px] font-bold text-white/80 hover:border-white/20 hover:text-white">{t("suggestionsCta")}</Link>
           </Row>
@@ -150,35 +143,6 @@ export function SettingsTab(props: Props) {
         </Card>
 
         <Card id="domain">{isPro ? <div className="-mx-1">{domainCard}</div> : <ProGate />}</Card>
-
-        <Card id="subsites">
-          <Row hint={t("subsitesHint")}>
-            <Btn primary={isPro} accent={profile.accentColor} onClick={isPro ? props.onCreateSubsite : onUpgrade}>
-              <span className="flex items-center gap-1.5">{!isPro && <Lock size={12} />}{t("newSubsite")}</span>
-            </Btn>
-          </Row>
-          {profile.subSites.length === 0 ? (
-            <p className="py-4 text-[13px] text-white/40 last:pb-0">{t("subsitesEmpty")}</p>
-          ) : (
-            profile.subSites.map((site) => (
-              <div key={site.id} className="flex items-center gap-3 py-3 last:pb-0">
-                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
-                  {site.avatarUrl ? <img src={site.avatarUrl} alt="" className="h-full w-full object-cover" /> : <Globe2 size={16} className="text-white/30" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-bold text-white">{site.title}</span>
-                  <span className="block truncate font-mono text-[11px] text-white/35">/{profile.username}/{site.slug}</span>
-                </span>
-                <button type="button" onClick={() => props.onOpenSubsite(site.id)} aria-label={t("subsiteEdit")} title={t("subsiteEdit")} className="grid h-11 w-11 place-items-center rounded-xl text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white">
-                  <LayoutGrid size={16} />
-                </button>
-                <button type="button" onClick={() => props.onDeleteSubsite(site.id)} aria-label={t("subsiteDelete")} title={t("subsiteDelete")} className="grid h-11 w-11 place-items-center rounded-xl text-red-400/80 transition-colors hover:bg-red-500/10 hover:text-red-300">
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))
-          )}
-        </Card>
 
         <Card id="agents">
           <Row hint={t("agentsHint")}>

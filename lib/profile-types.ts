@@ -125,14 +125,7 @@ export type BlockType =
   | "certification"
   | "achievement"
   | "collab"
-  | "ecosystem"
   | "custom";
-
-export interface EcosystemBlockData extends BaseBlock {
-  type: "ecosystem";
-  title?: string;
-  hideHeaderEcosystem?: boolean;
-}
 
 export interface BaseBlock {
   id: string;
@@ -323,18 +316,7 @@ export type BlockData =
   | CertificationBlockData
   | AchievementBlockData
   | CollabBlockData
-  | EcosystemBlockData
   | CustomBlockData;
-
-export interface SubSite {
-  id: string;
-  slug: string;
-  title: string;
-  description?: string;
-  created_at: string;
-  avatarUrl?: string;
-  sourceUrl?: string;
-}
 
 export interface ProfileData {
   id?: string;
@@ -357,18 +339,15 @@ export interface ProfileData {
   builderScore?: number;
   aiCredits?: number;
   customDomain?: string;
-  subSiteId?: string;
   isWinner?: boolean;
   winnerWeek?: string | null;
   ogImageVersion?: string;
   isOnboardingTestUser?: boolean;
   newsletterSubscribed?: boolean;
-  subSites: SubSite[];
   blocks: BlockData[];
   // Board presets (Pro): cuál board está publicado y sus nombres.
   publishedBoard?: number;
   boardNames?: Record<string, string>;
-  sourceUrl?: string;
   referralCode?: string;
   referredBy?: string;
   proReferralsCount?: number;
@@ -385,14 +364,4 @@ export interface ProfileData {
   borderRadius?: string;
   profileLayout?: ProfileLayoutMode;
   linkBoxStyle?: LinkBoxStyle;
-  // Mostrar la sección de ecosistema (sub-sitios) en el header. Default true.
-  showEcosystem: boolean;
-  /** Solo dashboard: espeja el criterio de `subscriptionTier` de la vista pública (incluye recompensa de referidos). */
-  publicEcosystemEligible?: boolean;
-  parentProfile?: {
-    username: string;
-    displayName: string;
-    avatarUrl?: string;
-    tagline?: string
-  };
 }

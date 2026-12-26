@@ -31,7 +31,6 @@ const BLOCK_TYPE_LABEL_KEYS: Record<string, string> = {
   achievement: "trialExpired.blockType.achievement",
   custom: "trialExpired.blockType.custom",
   collab: "trialExpired.blockType.collab",
-  ecosystem: "trialExpired.blockType.ecosystem",
 };
 
 export function TrialExpiredBlockChooser({ blocks, extraBlocksFromShare, accentColor, onConfirm, onUpgrade }: Props) {

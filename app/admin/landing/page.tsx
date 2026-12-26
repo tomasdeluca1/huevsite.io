@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Save, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Save, CheckCircle2 } from "lucide-react";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 export default function AdminLandingPage() {
   const [videoUrl, setVideoUrl] = useState("");
@@ -60,7 +61,7 @@ export default function AdminLandingPage() {
       </header>
 
       {loading ? (
-        <div className="flex justify-center py-16"><Loader2 className="animate-spin text-[var(--accent)]" /></div>
+        <div className="flex justify-center py-16"><HuevSpinner tone="brand" /></div>
       ) : (
         <div className="max-w-xl space-y-6">
           <div>
@@ -89,7 +90,7 @@ export default function AdminLandingPage() {
           </div>
 
           <button onClick={save} disabled={saving} className="btn btn-accent inline-flex items-center gap-2 !py-3 !px-6 disabled:opacity-40">
-            {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Guardar
+            {saving ? <HuevSpinner size={14} /> : <Save size={14} />} Guardar
           </button>
 
           {msg && (

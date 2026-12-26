@@ -232,18 +232,6 @@ export async function GET(request: NextRequest) {
 
     let profiles = data || [];
 
-    const ids = profiles.map((profile: { id?: string }) => profile.id).filter(Boolean);
-    if (ids.length) {
-      const roles = await supabase.from("profiles").select("id, community_role").in("id", ids);
-      if (!roles.error && roles.data) {
-        const byId = new Map(roles.data.map((row) => [row.id, row.community_role]));
-        profiles = profiles.map((profile: { id: string }) => ({
-          ...profile,
-          community_role: byId.get(profile.id) || null,
-        }));
-      }
-    }
-
     if (normalizedQuery) {
       profiles = [...profiles].sort((a, b) => {
         const relevanceDiff = getSearchRelevance(a, normalizedQuery) - getSearchRelevance(b, normalizedQuery);

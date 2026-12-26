@@ -97,17 +97,19 @@ html.lang-switching body {
   html.lang-switching body { opacity: 1; filter: none; }
 }
 
-/* ── Branded route loader (app/loading.tsx): a browser window assembling a
-   huevsite bento grid block by block. ───────────────────────────────────── */
-@keyframes loaderCaret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-@keyframes loaderTile {
-  0% { opacity: 0.15; transform: translateY(5px) scale(0.96); }
-  45%, 100% { opacity: 1; transform: translateY(0) scale(1); }
+/* ── Loaders (components/ui/HuevLoader.tsx). Solo transform y opacity; quietos con
+   prefers-reduced-motion. ───────────────────────────────────────────────── */
+@keyframes huevSpin { to { transform: rotate(360deg); } }
+@keyframes huevTile {
+  0%, 100% { opacity: 0.3; transform: scale(0.9); }
+  35%, 65% { opacity: 1; transform: scale(1); }
 }
-.loader-caret { animation: loaderCaret 1.1s steps(1) infinite; }
-.loader-tile { animation: loaderTile 1.7s ease-in-out infinite; }
+@keyframes huevPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.huev-spinner { animation: huevSpin 0.8s linear infinite; }
+.huev-tile { animation: huevTile 1.8s ease-in-out infinite; }
+.huev-skeleton { animation: huevPulse 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .loader-caret, .loader-tile { animation: none; opacity: 1; }
+  .huev-spinner, .huev-tile, .huev-skeleton { animation: none; }
 }
 
 @layer base {
@@ -1095,7 +1097,7 @@ nav {
   }
 }
 
-/* El editor de Taste Master trabaja sobre la grilla real de 4 columnas,
+/* El editor de sugerencias trabaja sobre la grilla real de 4 columnas,
    también en pantallas angostas (con scroll horizontal). */
 .taste-board-grid.huevsite-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;

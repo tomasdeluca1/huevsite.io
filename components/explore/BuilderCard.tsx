@@ -3,9 +3,9 @@
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { BuilderAvatar } from "@/components/discovery/BuilderAvatar";
-import { TasteMasterBadge } from "@/components/taste/TasteMasterBadge";
 import { CARD, FOCUS_RING } from "@/components/ui/classes";
 import { countryName, flagEmoji } from "@/lib/countries";
+import { HuevSkeleton } from "@/components/ui/HuevLoader";
 
 export interface ExploreProfile {
   id: string;
@@ -18,7 +18,6 @@ export interface ExploreProfile {
   builder_score?: number;
   is_winner?: boolean;
   country?: string | null;
-  community_role?: string | null;
 }
 
 /** Una fila del directorio. Toda la tarjeta es el link: no hay nada escondido en hover. */
@@ -66,7 +65,6 @@ export function BuilderCard({ profile }: { profile: ExploreProfile }) {
           </span>
         )}
         {profile.pro_since && <span className="font-bold text-white/80">Pro</span>}
-        {profile.community_role === "taste_master" && <TasteMasterBadge size="sm" />}
       </div>
     </Link>
   );
@@ -74,18 +72,18 @@ export function BuilderCard({ profile }: { profile: ExploreProfile }) {
 
 export function BuilderCardSkeleton() {
   return (
-    <div aria-hidden className={`${CARD} flex h-[148px] flex-col gap-4 p-4 motion-safe:animate-pulse`}>
+    <div aria-hidden className={`${CARD} flex h-[148px] flex-col gap-4 p-4`}>
       <div className="flex items-start gap-3">
-        <div className="h-12 w-12 shrink-0 rounded-xl bg-white/[0.08]" />
+        <HuevSkeleton className="h-12 w-12 shrink-0 rounded-xl" />
         <div className="flex-1 space-y-2 pt-1">
-          <div className="h-4 w-2/3 rounded bg-white/[0.08]" />
-          <div className="h-3 w-1/3 rounded bg-white/[0.05]" />
+          <HuevSkeleton className="h-4 w-2/3 rounded" />
+          <HuevSkeleton soft className="h-3 w-1/3 rounded" />
         </div>
-        <div className="h-5 w-10 rounded bg-white/[0.08]" />
+        <HuevSkeleton className="h-5 w-10 rounded" />
       </div>
       <div className="space-y-2">
-        <div className="h-3 w-full rounded bg-white/[0.05]" />
-        <div className="h-3 w-3/5 rounded bg-white/[0.05]" />
+        <HuevSkeleton soft className="h-3 w-full rounded" />
+        <HuevSkeleton soft className="h-3 w-3/5 rounded" />
       </div>
     </div>
   );

@@ -27,6 +27,7 @@ import { useTranslations } from "next-intl";
 import { Tooltip } from "@/components/ui/Tooltip";
 import Link from "next/link";
 import { insightsVisitorsCsv } from "@/lib/insights-csv";
+import { HuevLoader } from "@/components/ui/HuevLoader";
 
 type TFn = (key: string, values?: Record<string, any>) => string;
 
@@ -717,17 +718,7 @@ export function InsightsTab({ accentColor, blocks, subscriptionTier, onOptimizeB
   }, [selectedVisitorId, visibleVisitors]);
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-32 gap-6">
-        <div className="relative">
-            <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 animate-spin flex items-center justify-center" style={{ animationDuration: '3s' }}>
-                <RefreshCw size={24} className="text-white/20" />
-            </div>
-            <div className="absolute -inset-4 bg-[var(--accent)]/10 blur-2xl rounded-full animate-pulse" />
-        </div>
-        <p className="text-white/20 text-[10px] font-black tracking-[0.3em] uppercase">{t("insights.loading")}</p>
-      </div>
-    );
+    return <HuevLoader label={t("insights.loading")} className="py-32" />;
   }
 
   if (error) {

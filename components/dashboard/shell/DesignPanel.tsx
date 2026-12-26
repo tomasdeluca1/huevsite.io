@@ -7,6 +7,7 @@ import { PRESET_BORDER_RADIUS, getContrastColor, type ProfileData } from "@/lib/
 import type { LinkBoxStyle, ProfileLayoutMode } from "@/lib/profile-layout";
 import { ColorPicker } from "@/components/dashboard/ColorPicker";
 import { BoxStylePicker } from "@/components/dashboard/BoxStylePicker";
+import { FOCUS_RING } from "@/components/ui/classes";
 
 interface Props {
   profile: ProfileData;
@@ -15,7 +16,6 @@ interface Props {
   onRadius: (value: string) => void;
   onLayout: (layout: ProfileLayoutMode) => void;
   onGlobalBox: (style: LinkBoxStyle) => void;
-  onEcosystem: (value: boolean) => void;
   onUpgrade: () => void;
 }
 
@@ -24,10 +24,10 @@ function Section({ label, pro, onUpgrade, children }: { label: string; pro?: boo
   return (
     <section className="flex flex-col gap-2.5 border-t border-white/[0.06] pt-4 first:border-t-0 first:pt-0">
       <div className="flex items-center justify-between">
-        <h3 className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-white/40">{label}</h3>
+        <h3 className="text-[13px] font-bold text-white/70">{label}</h3>
         {pro && (
-          <button type="button" onClick={onUpgrade} className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9.5px] font-black uppercase tracking-wider text-amber-400">
-            <Lock size={9} /> {t("proTag")}
+          <button type="button" onClick={onUpgrade} className={`flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[12px] font-bold text-amber-400 transition-colors hover:bg-amber-500/10 active:bg-amber-500/20 md:min-h-9 ${FOCUS_RING}`}>
+            <Lock size={12} aria-hidden /> {t("proTag")}
           </button>
         )}
       </div>
@@ -38,7 +38,7 @@ function Section({ label, pro, onUpgrade, children }: { label: string; pro?: boo
 
 // Todo lo que cambia cómo se ve el perfil, en un solo lugar. En escritorio
 // grande queda fijo al costado de la grilla; más chico se abre como cajón.
-export function DesignPanel({ profile, isPro, onColor, onRadius, onLayout, onGlobalBox, onEcosystem, onUpgrade }: Props) {
+export function DesignPanel({ profile, isPro, onColor, onRadius, onLayout, onGlobalBox, onUpgrade }: Props) {
   const t = useTranslations("dashboard.shell");
   const layout = profile.profileLayout === "links" ? "links" : "portfolio";
   const ink = getContrastColor(profile.accentColor);
@@ -58,7 +58,7 @@ export function DesignPanel({ profile, isPro, onColor, onRadius, onLayout, onGlo
                 type="button"
                 aria-pressed={active}
                 onClick={() => onLayout(mode)}
-                className={`min-h-9 rounded-lg text-[12.5px] font-bold transition-colors ${active ? "" : "text-white/55 hover:text-white"}`}
+                className={`min-h-11 rounded-lg text-[13px] font-bold transition-colors ${active ? "" : "text-white/65 hover:text-white"} ${FOCUS_RING}`}
                 style={active ? { background: profile.accentColor, color: ink } : undefined}
               >
                 {mode === "portfolio" ? "Portfolio" : "Links"}
@@ -66,7 +66,7 @@ export function DesignPanel({ profile, isPro, onColor, onRadius, onLayout, onGlo
             );
           })}
         </div>
-        <p className="text-[12px] leading-relaxed text-white/40">{t("designFormatHint")}</p>
+        <p className="text-pretty text-[13px] leading-relaxed text-white/60">{t("designFormatHint")}</p>
       </Section>
       )}
 
@@ -82,11 +82,12 @@ export function DesignPanel({ profile, isPro, onColor, onRadius, onLayout, onGlo
               <button
                 key={value}
                 type="button"
+                disabled={!isPro}
                 onClick={() => onRadius(value)}
                 title={label}
                 aria-label={label}
                 aria-pressed={active}
-                className={`h-9 flex-1 border transition-colors ${active ? "border-[var(--accent)] bg-[var(--accent)]/10" : "border-white/10 bg-white/[0.03] hover:border-white/25"}`}
+                className={`h-11 flex-1 border transition-colors ${active ? "border-[var(--accent)] bg-[var(--accent)]/10" : "border-white/10 bg-white/[0.03] hover:border-white/25 active:bg-white/[0.08]"} ${FOCUS_RING}`}
                 style={{ borderRadius: value }}
               />
             );
@@ -97,23 +98,6 @@ export function DesignPanel({ profile, isPro, onColor, onRadius, onLayout, onGlo
       {layout === "links" && (
         <Section label={t("designLinkStyle")}>
           <BoxStylePicker value={profile.linkBoxStyle || "pill"} onChange={(value) => value && onGlobalBox(value)} />
-        </Section>
-      )}
-
-      {profile.publicEcosystemEligible === true && profile.subSites.length > 0 && (
-        <Section label={t("settingsSubsites")}>
-          <label className="flex cursor-pointer items-center justify-between gap-3">
-            <span className="text-[13px] font-semibold text-white/75">{t("designEcosystem")}</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={profile.showEcosystem !== false}
-              onClick={() => onEcosystem(profile.showEcosystem === false)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${profile.showEcosystem !== false ? "bg-[var(--accent)]" : "bg-white/10"}`}
-            >
-              <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${profile.showEcosystem !== false ? "left-6" : "left-1"}`} />
-            </button>
-          </label>
         </Section>
       )}
     </div>

@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/admin-auth";
 import { getWeekString, getCurrentWeek } from "@/lib/showcase-service";
-import { postBuilderOfTheWeek } from "@/lib/twitter";
-import { postBuilderOfTheWeekLinkedIn } from "@/lib/linkedin";
-import { resolveXHandles } from "@/lib/twitter-utils";
 import { scoreService } from "@/lib/score-service";
-import {
-  processWinnerForWeek,
-  regenerateJointCarouselForWeek,
-  type ProcessResult,
-} from "@/lib/bdls-content-pipeline";
+import { announceBuilderOfTheWeek } from "@/lib/bdls-announcement";
+import { processWinnerForWeek, type ProcessResult } from "@/lib/bdls-content-pipeline";
+import { sendOpsAlert } from "@/lib/ops-alert";
+import type { SocialResults } from "@/lib/social-deliveries";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
+const FLOW = "BDLS · elección del ganador";
 
 // The "week to close" is the ISO week that just ended in Argentina time.
 // - If the cron fires Sunday 23:00 ART (= Mon 02:00 UTC), today's argDay is
@@ -61,13 +60,17 @@ async function handlePickWinner(request: NextRequest) {
     }
 
     // 1. Verificar si ya hay ganador para esa semana
-    const { data: existingWinner } = await supabase
+    const { data: existingWinners, error: existingError } = await supabase
       .from("showcase_winners")
       .select("id")
       .eq("week", week)
-      .maybeSingle();
+      .limit(1);
 
-    if (existingWinner) {
+    if (existingError) {
+      await sendOpsAlert({ flow: FLOW, service: "supabase", error: existingError });
+      return NextResponse.json({ error: existingError.message }, { status: 500 });
+    }
+    if (existingWinners.length > 0) {
       return NextResponse.json({ error: `El ganador de la semana ${week} ya fue elegido.` }, { status: 400 });
     }
 
@@ -78,6 +81,7 @@ async function handlePickWinner(request: NextRequest) {
       .eq("week", week);
 
     if (nomError) {
+      await sendOpsAlert({ flow: FLOW, service: "supabase", error: nomError });
       return NextResponse.json({ error: nomError.message }, { status: 500 });
     }
 
@@ -109,11 +113,14 @@ async function handlePickWinner(request: NextRequest) {
       .select("id, username, name")
       .in("id", winnerIds);
 
+    if (profileError) {
+      await sendOpsAlert({ flow: FLOW, service: "supabase", error: profileError });
+    }
     if (profileError || !winnerProfiles || winnerProfiles.length === 0) {
       return NextResponse.json({ error: "No se encontró el perfil de los ganadores." }, { status: 404 });
     }
 
-    // Getting top nominees for Twitter
+    // Los más votados, para el podio del anuncio
     const sortedVotes = Object.entries(votes).sort((a, b) => b[1] - a[1]);
     const topNomineeIds = sortedVotes.slice(0, 5).map(([id]) => id);
     const { data: topNomineeProfiles } = await supabase
@@ -121,7 +128,7 @@ async function handlePickWinner(request: NextRequest) {
       .select("id, username")
       .in("id", topNomineeIds);
     
-    const finalistsForTweet = sortedVotes.slice(0, 5).map(([id, count]) => {
+    const finalists = sortedVotes.slice(0, 5).map(([id, count]) => {
       const p = topNomineeProfiles?.find(tp => tp.id === id);
       return { username: p?.username || "unknown", count };
     }).filter(f => f.username !== "unknown");
@@ -134,95 +141,32 @@ async function handlePickWinner(request: NextRequest) {
     });
 
     if (rpcError) {
-      console.error("RPC Error:", rpcError);
+      await sendOpsAlert({ flow: FLOW, service: "supabase", error: rpcError });
       return NextResponse.json({ error: rpcError.message }, { status: 500 });
     }
 
     // El premio suma puntos al builder score.
     await Promise.all(winnerIds.map((id) => scoreService.recomputeScore(id)));
 
-    // 5. Para cada winner: armar blog draft + interview row + email + drafts
-    //    de Typefully a través del pipeline compartido. El pipeline reusa
-    //    el form previo del builder si está dentro de los últimos 60 días,
-    //    o sintetiza desde su perfil/blocks si no.
-    const fullProfileSelect = "id, username, name, tagline, location, github_handle, image";
-    const { data: enrichedProfiles } = await supabase
-      .from("profiles")
-      .select(fullProfileSelect)
-      .in("id", winnerIds);
-
-    const results: ProcessResult[] = [];
-    for (const winnerProfile of (enrichedProfiles || winnerProfiles)) {
+    // 5. Para cada ganador: el anuncio en X, LinkedIn e Instagram, y la
+    //    invitación a la entrevista con WinnerEmail. El anuncio solo usa datos
+    //    del perfil y no espera a la entrevista, que es opcional.
+    const results: (ProcessResult & { social: SocialResults })[] = [];
+    for (const winner of winnerProfiles) {
+      const social = await announceBuilderOfTheWeek(supabase, { winner, week, finalists });
       try {
-        const r = await processWinnerForWeek(supabase, {
-          profile: winnerProfile as any,
-          week,
-          sendEmail: true,
-        });
-        results.push(r);
-        console.log(`✅ Pipeline OK ${winnerProfile.username} (${r.source})`);
+        results.push({ ...(await processWinnerForWeek(supabase, { profile: winner, week })), social });
       } catch (err: any) {
-        console.error(`❌ Pipeline error ${winnerProfile.username}:`, err);
+        await sendOpsAlert({ flow: FLOW, service: "supabase", error: err });
         results.push({
-          username: winnerProfile.username,
-          blogPostId: null,
+          username: winner.username,
           interviewId: null,
           formUrl: null,
-          source: "synthesized",
           emailSent: false,
           emailError: err?.message || String(err),
+          social,
         });
       }
-    }
-
-    // Multi-winner: regenerar el carrusel JOINT una sola vez después de
-    // armar todos los individuales.
-    if (winnerProfiles.length >= 2) {
-      try {
-        await regenerateJointCarouselForWeek(supabase, week);
-      } catch (e) {
-        console.error("Joint carousel regen error (non-fatal):", e);
-      }
-    }
-
-    // 6. Publicar en X (Twitter)
-    try {
-      const allUsernames = [...winnerProfiles.map(w => w.username), ...finalistsForTweet.map(f => f.username)];
-      const mentionsMap = await resolveXHandles(allUsernames);
-
-      for (const winnerProfile of winnerProfiles) {
-        console.log(`Publicando en X para ${winnerProfile.username}...`);
-        const winnerMention = mentionsMap[winnerProfile.username];
-        
-        // We filter out the winner from the finalists for the "Top 3 was" list
-        const otherFinalists = finalistsForTweet
-          .filter(f => f.username !== winnerProfile.username)
-          .map(f => ({
-            // Plain username fallback — @ is reserved for real X handles.
-            mention: mentionsMap[f.username] || f.username,
-            count: f.count
-          }));
-
-        await postBuilderOfTheWeek(winnerMention, week, winnerProfile.name || winnerProfile.username, otherFinalists, winnerProfile.username);
-        console.log(`✅ Tweet enviado para ${winnerProfile.username}`);
-
-        // Mismo anuncio en la página de LinkedIn de huevsite.io (no-fatal).
-        try {
-          await postBuilderOfTheWeekLinkedIn(
-            { name: winnerProfile.name || winnerProfile.username, username: winnerProfile.username },
-            week,
-            finalistsForTweet
-              .filter(f => f.username !== winnerProfile.username)
-              .map(f => ({ name: f.username, count: f.count }))
-          );
-          console.log(`✅ LinkedIn post enviado para ${winnerProfile.username}`);
-        } catch (liErr) {
-          console.error("❌ Error publicando en LinkedIn:", liErr);
-        }
-      }
-    } catch (twitterErr: any) {
-      console.error("❌ Error publicando en X:", twitterErr);
-      // No fallamos toda la request si falla Twitter
     }
 
     return NextResponse.json({
@@ -234,7 +178,7 @@ async function handlePickWinner(request: NextRequest) {
     }, { status: 200 });
 
   } catch (error) {
-    console.error("Pick winner error:", error);
+    await sendOpsAlert({ flow: FLOW, service: "supabase", error });
     return NextResponse.json({ error: "Algo salió mal." }, { status: 500 });
   }
 }

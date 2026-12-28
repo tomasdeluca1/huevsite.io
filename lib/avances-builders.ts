@@ -106,7 +106,7 @@ export interface AvancesLogInsert {
 export type ChannelAttempt =
   | { status: "posted"; id: string }
   | { status: "skipped_no_config" }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string; /** null si no hubo respuesta HTTP. */ httpStatus?: number | null };
 
 export interface AvancesPublishers {
   xConfigured: boolean;
@@ -542,7 +542,7 @@ function paragraphs(parts: Array<string | null | undefined | false>): string {
   return parts.filter((part): part is string => typeof part === "string" && part.trim().length > 0).join("\n\n");
 }
 
-function fitTweet(render: (title: string) => string, title: string): string {
+export function fitTweet(render: (title: string) => string, title: string): string {
   const full = render(title);
   if (xWeightedLength(full) <= X_LIMIT) return full;
 

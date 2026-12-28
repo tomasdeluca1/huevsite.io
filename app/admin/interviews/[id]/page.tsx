@@ -495,7 +495,7 @@ Cualquier duda me escribís. ¡Gracias por el tiempo! 🙌`;
           )}
           {hasChanges ? "Guardar cambios" : "Sin cambios"}
         </button>
-        {interview.status === "ready" && (
+        {interview.status === "ready" && interview.builder_approved_at && (
           <button
             onClick={approve}
             disabled={saving || hasChanges}
@@ -612,7 +612,7 @@ Cualquier duda me escribís. ¡Gracias por el tiempo! 🙌`;
             placeholder="Tweet aquí..."
           />
           <p className="mt-2 text-[10px] font-mono text-[var(--text-dim)]">
-            {twitterPost.length} caracteres · El draft en Typefully NO se sincroniza automáticamente, editalo ahí también si ya está creado.
+            {twitterPost.length} caracteres · Sale en X por Buffer, tal como está acá, cuando el builder aprueba la nota.
           </p>
         </section>
 
@@ -632,7 +632,7 @@ Cualquier duda me escribís. ¡Gracias por el tiempo! 🙌`;
             placeholder="Post de LinkedIn..."
           />
           <p className="mt-2 text-[10px] font-mono text-[var(--text-dim)]">
-            {linkedinPost.length} caracteres · El draft en Typefully NO se sincroniza automáticamente.
+            {linkedinPost.length} caracteres · Sale en LinkedIn por Buffer cuando el builder aprueba la nota.
           </p>
         </section>
 

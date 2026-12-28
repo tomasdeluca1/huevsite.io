@@ -14,6 +14,9 @@ Movido del `CLAUDE.md` el 13-nov-2026 para que no se cargue en cada sesión. Lee
 | `GET /api/og/[username]` | Dynamic OG image |
 | `POST /api/webhooks` | Lemon Squeezy payment webhooks |
 | `POST /api/cron/monthly-digest` | Monthly digest email (Vercel cron) |
+| `GET /api/admin/pick-winner` | Builder de la Semana: Monday 03:00 UTC cron |
+| `GET /api/cron/pick-build-winner` | Build of the Week: Monday 03:05 UTC cron. `?week=` re-runs a closed week, safe to repeat |
+| `GET /api/cron/bdls-followup-alert` | Daily 19:00 UTC: BDLS reminders, auto-close, BOTW completion, social retries |
 
 ### CSS Architecture
 `.huevsite-block` in `app/globals.css` is the base block style — it has `overflow: hidden` which clips any absolutely-positioned children (tooltips, dropdowns). Use `!overflow-visible` on the element when needed. CSS variables defined in globals: `--radius-sm: 8px`, `--radius: 14px`, `--radius-lg: 20px`, `--radius-xl: 28px` (overridden per-user via style tag).
@@ -33,10 +36,13 @@ LEMON_SQUEEZY_STORE_ID        # Store ID used to create yearly Pro checkouts
 LEMON_SQUEEZY_YEARLY_VARIANT_ID # Optional override for the $79 USD yearly variant (no Lemon trial)
 NEXT_PUBLIC_FF_SOCIAL          # "true" to enable social features
 ADMIN_SECRET
+CRON_SECRET                    # Bearer token Vercel sends to every cron
+RESEND_API_KEY                 # transactional email
+NOTIFY_EMAIL                   # where technical failures of the automatic flows go (lib/ops-alert.ts). Unset: only logged
 BUFFER_API_KEY                 # Buffer API key for X, LinkedIn and Instagram posts
 BUFFER_X_CHANNEL_ID            # Buffer channel id for @huevsite_io on X
 BUFFER_LINKEDIN_CHANNEL_ID     # Buffer channel id for the LinkedIn page
-BUFFER_IG_CHANNEL_ID           # Buffer channel id for Instagram
+BUFFER_IG_CHANNEL_ID           # Buffer channel id for Instagram. Any channel left unset is skipped
 GITHUB_TOKEN                   # app-level GitHub PAT (classic, no scopes needed for public data) used by lib/github-service.ts. Raises the API limit to 5000/h and unlocks GraphQL (real contribution heatmap + per-month commits). Without it, the GitHub block falls back to unauthenticated REST (rate-limited, no heatmap/commits).
 LAUNCHY_WEBHOOK_SECRET         # shared secret for the inbound Launchy webhook (app/api/webhooks/launchy). Must match HUEVSITE_WEBHOOK_SECRET in the launchy repo. Generate with: openssl rand -base64 32
 LEMON_BOOST_VARIANT_ID         # Lemon variant id of the one-time $12 "Launch boost" product — order_created with this variant flips project_launches.featured (webhook validates ownership via custom_data)
@@ -48,7 +54,7 @@ FOUNDER_NEXT_PRICE             # price communicated after the batch sells out (d
 UMAMI_WEBSITE_ID                # server-side checkout_start and verified purchase events (optional)
 GA4_MEASUREMENT_ID / GA4_API_SECRET  # server-side begin_checkout and verified purchase events (optional; both required for GA4)
 NEXT_PUBLIC_LAUNCHY_URL        # base URL of Launchy (default https://launchy.huevsite.com) — used to build the "Lanzar en Launchy" deep link
-TYPEFULLY_API_KEY              # Typefully API key (Settings → API). Used by lib/linkedin.ts (v2 API) for LinkedIn auto-announcements and by lib/typefully.ts (legacy v1) for BDLS drafts
+TYPEFULLY_API_KEY              # Typefully API key (Settings → API). Used by lib/linkedin.ts (v2 API) for the community milestone and weekly digest LinkedIn posts. BDLS and BOTW use Buffer
 TYPEFULLY_SOCIAL_SET_ID        # Typefully social set with the huevsite.io LinkedIn page connected. Without both vars, LinkedIn posts are skipped with a warning (announcements still tweet)
 ```
 
@@ -116,6 +122,8 @@ The feature is gone from the UI. The route only redirects to the profile (`lib/l
 **URLs que escribe el usuario** (`lib/safe-url.ts`): React 18 no bloquea `javascript:` en `href`, y cualquier script en el origen puede crear un token del MCP con la sesión del usuario. Por eso: todo link que salga de datos de un bloque pasa por `safeHref()` (o `withOutboundUtm` de `lib/outbound-utm.ts` / `safeHttpUrl`), todo redirect o "volver a" que venga de la URL pasa por `safeInternalPath()`, y el JSON de un bloque pasa por `sanitizeBlockData()` al guardar y al leer para el perfil público. `scripts/verify-safe-url.ts` lo cubre.
 
 **Regla de Builders Hunt** (`lib/launch-limit.ts`): Build of the Week es una competencia semanal, 1 producto por builder por `launch_week` (ISO, lunes a domingo UTC), en todos los planes. La aplica `createLaunch()`, así cubre la API y el MCP; `POST /api/launches` responde 429 `WEEKLY_LAUNCH_LIMIT` con `nextAvailableAt` y `existingLaunchId`. Free tiene además 1 lanzamiento por mes calendario, y `nextAvailableAt` ya contempla los dos topes. El estado del lugar sale en `GET /api/launches` (`weeklyQuota`) y en `GET /api/launches/quota`.
+
+**Premios semanales sin intervención** (BDLS y BOTW): los dos crons del lunes eligen, avisan por mail y publican; el cron diario completa y reintenta. Todo post pasa por `publishSocial()` (`lib/social-deliveries.ts`), que reclama una fila por red en `social_post_deliveries` antes de llamar a Buffer: si la corrida se corta en el medio no se reintenta, para no duplicar. La entrevista de BDLS es opcional: se genera solo con `form_submitted_at`, se publica solo con la aprobación del builder y si no llega se cierra sola (`status = 'expired'`, `closed_reason`). Ese cierre no avisa a nadie. `sendOpsAlert()` (`lib/ops-alert.ts`) es solo para fallas técnicas, con cooldown de 6 horas por flujo, servicio y status.
 
 **Links compartidos**: la metadata de cada página pública sale de `pageMetadata()` (`lib/seo.ts`), siempre con imagen explícita: una página que define `openGraph` sin `images` pierde la que heredaría. Las imágenes OG se arman con el kit de `lib/og/shared.tsx` y se renderizan con `renderOg()` (`lib/og/render.tsx`), que termina el PNG antes de responder y cae a `BrandFallback` si algo falla. Los títulos van por `FitText` (`lib/og/text.ts`), que mide con los anchos reales de la fuente. Al cambiar el diseño, subí `OG_DESIGN` en `lib/seo.ts`: los crawlers cachean por URL.
 

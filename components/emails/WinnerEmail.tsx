@@ -40,16 +40,17 @@ export const WinnerEmail: React.FC<Readonly<WinnerEmailProps>> = ({ name, userna
     </p>
     {formUrl && (
       <>
-        <EmailHeading>¿Querés que la nota tenga tus palabras?</EmailHeading>
+        <EmailHeading>¿Querés contar tu historia?</EmailHeading>
         <p>
-          Ya armamos un borrador con la info de tu huevsite. Si tenés 5 minutos, contestá 5 preguntas y lo
-          reescribimos con tus respuestas.
+          Es opcional. Contestá la entrevista y armamos una nota para el blog y las redes con tus respuestas. La
+          leés antes y sale solo si la aprobás.
         </p>
         <a href={safeHref(formUrl)} style={link}>
-          Mejorar la nota con tus palabras →
+          Contestar la entrevista →
         </a>
         <p style={{ fontSize: 14, color: muted }}>
-          Si no llegás, no pasa nada: publicamos el borrador como está.
+          El link cierra el viernes a las 16 (hora de Argentina). Si no llegás, no pasa nada: tu premio y tu
+          perfil destacado quedan igual.
         </p>
       </>
     )}

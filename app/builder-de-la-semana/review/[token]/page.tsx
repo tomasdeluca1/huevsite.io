@@ -58,6 +58,7 @@ const ALLOWED_VIDEO_MIME = [
   "video/x-m4v",
 ];
 const MAX_VIDEO_BYTES = 524_288_000; // 500 MB
+const MAX_REVISIONS = 2; // MAX_BDLS_AUTO_REVISIONS en lib/bdls-autonomous.ts
 
 type VideoUploadState =
   | { type: "idle" }
@@ -69,6 +70,7 @@ type PageState =
   | { type: "ready"; data: ReviewData }
   | { type: "not_ready"; status: string }
   | { type: "not_found" }
+  | { type: "closed" }
   | { type: "error"; message: string };
 
 export default function BuilderReviewPage() {
@@ -242,6 +244,10 @@ export default function BuilderReviewPage() {
           setState({ type: "not_found" });
           return;
         }
+        if (res.status === 410) {
+          setState({ type: "closed" });
+          return;
+        }
         const json = await res.json();
         if (res.status === 409) {
           setState({ type: "not_ready", status: json.status ?? "unknown" });
@@ -363,6 +369,15 @@ export default function BuilderReviewPage() {
             <h1 className="text-2xl font-extrabold mb-2">{t("review.notFoundTitle")}</h1>
             <p className="text-zinc-500 text-sm">
               {t("review.notFoundBody")}
+            </p>
+          </div>
+        )}
+
+        {state.type === "closed" && (
+          <div className="text-center py-32">
+            <h1 className="text-2xl font-extrabold mb-2 text-balance">{t("review.closedTitle")}</h1>
+            <p className="text-zinc-400 text-sm max-w-md mx-auto text-pretty">
+              {t("review.closedBody")}
             </p>
           </div>
         )}
@@ -749,6 +764,11 @@ export default function BuilderReviewPage() {
                       {t("review.actions.requestChangesButton")}
                     </button>
                   </div>
+                  {state.data.revisionCount >= MAX_REVISIONS && (
+                    <p className="mt-3 text-sm text-zinc-400 text-pretty">
+                      {t("review.actions.lastRoundHint")}
+                    </p>
+                  )}
                   {feedback.trim().length === 0 && (
                     <p className="mt-3 text-[10px] font-mono text-zinc-600 text-center sm:text-left">
                       {t("review.actions.requestChangesHint")}

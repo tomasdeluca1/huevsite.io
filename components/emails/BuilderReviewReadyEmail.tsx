@@ -24,7 +24,7 @@ export const BuilderReviewReadyEmail: React.FC<
       </p>
       <EmailButton href={reviewUrl}>Revisar mi nota</EmailButton>
       <p style={{ color: muted, fontSize: 14 }}>
-        Podés pedir cambios hasta dos veces. Después lo vemos a mano.
+        Podés pedir cambios hasta dos veces. Si no la aprobás, no se publica.
       </p>
     </EmailLayout>
   );

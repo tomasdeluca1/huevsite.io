@@ -69,6 +69,8 @@ REGLAS GENERALES:
 - Tono: cercano, directo, como contarle a un amigo sobre alguien interesante que conociste
 - Usá quotes textuales del builder (entre comillas) para darle autenticidad
 - No seas corporativo. Sé real.
+- NUNCA inventes citas, datos, métricas, usuarios ni anécdotas. Toda quote tiene que ser copia textual de una respuesta del builder.
+- Si una respuesta dice "(sin respuesta)", omití ese tema: no lo completes ni lo supongas. Si no hay ninguna frase para citar, no pongas quote.
 - El blog post debe usar Markdown
 
 FORMATO DE RESPUESTA (JSON estricto):
@@ -122,6 +124,7 @@ FORMATO DE RESPUESTA (JSON estricto):
 { "prompt": "..." }`;
 
 function formatInterviewForAI(data: InterviewData): string {
+  const answer = (value: string) => value.trim() || "(sin respuesta)";
   const hasCoWinners = (data.coWinners || []).length > 0;
   const coWinnersBlock = hasCoWinners
     ? `\n--- CO-GANADORES DE LA MISMA SEMANA ---\nEsta semana${data.weekLabel ? ` (${data.weekLabel})` : ""} hubo empate. Además de ${data.builderName}, también ganaron:\n${data.coWinners!
@@ -140,39 +143,39 @@ ${coWinnersBlock}
 
 --- INTRO ---
 ¿Quién sos?
-${data.introWhoAreYou}
+${answer(data.introWhoAreYou)}
 
 ¿Cómo arrancaste a buildear?
-${data.introOriginStory}
+${answer(data.introOriginStory)}
 
 ¿Qué significa build in public para vos?
-${data.introBuildInPublic}
+${answer(data.introBuildInPublic)}
 
 --- PROYECTOS ---
 ¿En qué proyecto estás laburando?
-${data.projectsMainProject}
+${answer(data.projectsMainProject)}
 
 ¿Qué problema resuelve?
-${data.projectsProblemSolved}
+${answer(data.projectsProblemSolved)}
 
 ¿Qué stack usás?
-${data.projectsStack}
+${answer(data.projectsStack)}
 
 ¿Cuál fue el momento más difícil?
-${data.projectsBiggestChallenge}
+${answer(data.projectsBiggestChallenge)}
 
 ¿Tenés usuarios reales?
-${data.projectsUsersTraction}
+${answer(data.projectsUsersTraction)}
 
 Links de tus proyectos:
-${data.projectsLinks}
+${answer(data.projectsLinks)}
 
 --- RÁPIDAS ---
-Herramienta que no podrías dejar de usar: ${data.quickfireTool}
-Builder/creador que te inspire: ${data.quickfireInspiration}
-Un consejo para builders: ${data.quickfireAdvice}
-¿Qué viene después?: ${data.quickfireWhatsNext}
-¿Dónde te encuentran?: ${data.quickfireWhereToFind}${
+Herramienta que no podrías dejar de usar: ${answer(data.quickfireTool)}
+Builder/creador que te inspire: ${answer(data.quickfireInspiration)}
+Un consejo para builders: ${answer(data.quickfireAdvice)}
+¿Qué viene después?: ${answer(data.quickfireWhatsNext)}
+¿Dónde te encuentran?: ${answer(data.quickfireWhereToFind)}${
     data.revisionFeedback
       ? `
 
@@ -244,7 +247,7 @@ async function callOpenRouter(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`OpenRouter API error ${res.status}: ${text}`);
+    throw Object.assign(new Error(`OpenRouter API error ${res.status}: ${text}`), { httpStatus: res.status });
   }
 
   const json = await res.json();

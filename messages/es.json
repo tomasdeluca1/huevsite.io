@@ -103,7 +103,7 @@
     },
     "thankYou": {
       "title": "¡Gracias, {name}!",
-      "body": "Tu entrevista fue enviada. Estamos generando tu blog post y los posts para redes sociales. Tomas lo va a revisar y publicar pronto.",
+      "body": "Tu entrevista fue enviada. Estamos generando tu nota y los posts para redes. Cuando los apruebes, se publican solos.",
       "profileLabel": "Tu perfil en huevsite.io",
       "backToHome": "Volver a huevsite.io"
     },
@@ -143,6 +143,8 @@
       "errorSaveAnswer": "No pudimos guardar tu respuesta.",
       "notFoundTitle": "Link inválido",
       "notFoundBody": "No encontramos ninguna entrevista con este link.",
+      "closedTitle": "Esta nota ya se cerró",
+      "closedBody": "Se cerró sin publicarse. Tu premio de Builder of the Week y tu perfil destacado quedan igual.",
       "notReadyTitle": "Todavía no está listo",
       "notReadyBody": "Estamos generando tu contenido. Volvé a abrir este link en unos minutos.",
       "statusLabel": "(status: {status})",
@@ -194,8 +196,9 @@
         "feedbackSentBody": "Recibimos tus comentarios. Los vamos a revisar y te volvemos a pasar el contenido actualizado.",
         "regeneratedTitle": "Nota actualizada",
         "regeneratedBody": "Aplicamos tus cambios. Revisá la nueva versión y aprobalá si ya está bien.",
-        "revisionLimitTitle": "Llegamos al límite de cambios automáticos",
-        "revisionLimitBody": "Ya aplicamos 2 rondas de cambios. Guardamos tu comentario y lo vemos a mano.",
+        "lastRoundHint": "Ya usaste las 2 rondas de cambios. Si pedís otra, la nota se cierra sin publicarse.",
+        "revisionLimitTitle": "Cerramos la nota sin publicarla",
+        "revisionLimitBody": "Ya aplicamos 2 rondas de cambios, así que esta nota no se publica. Tu premio y tu perfil destacado quedan igual.",
         "working": "Estamos trabajando en tu nota...",
         "errorTitle": "Error",
         "feedbackLabel": "Comentarios (opcional si aprobás, requerido si pedís cambios)",
@@ -1604,7 +1607,9 @@
     "activityLoadError": "No pudimos cargar la actividad.",
     "sponsorSlotLabel": "Sponsor destacado",
     "buildOfTheWeekWinners": "Ver ganadores",
-    "exploreBuilders": "Explorar builders"
+    "exploreBuilders": "Explorar builders",
+    "buildWinnerVotes": "{count, plural, one {# voto} other {# votos}}",
+    "buildWinnerVisit": "Ver producto"
   },
   "showcase": {
     "buildYours": "Buildeá el tuyo",

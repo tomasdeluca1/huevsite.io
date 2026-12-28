@@ -16,12 +16,19 @@ export async function POST(
 
   const { data: interview } = await supabase
     .from("builder_interviews")
-    .select("id, blog_post_id, status")
+    .select("id, blog_post_id, status, form_submitted_at, builder_approved_at")
     .eq("id", id)
     .single();
 
   if (!interview) {
     return NextResponse.json({ error: "No encontrada." }, { status: 404 });
+  }
+
+  if (!interview.form_submitted_at || !interview.builder_approved_at) {
+    return NextResponse.json(
+      { error: "Solo se publica con las respuestas y la aprobación del builder." },
+      { status: 409 }
+    );
   }
 
   if (interview.status !== "ready") {

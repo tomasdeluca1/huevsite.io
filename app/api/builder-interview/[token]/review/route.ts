@@ -1,18 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { sendRenderedEmail } from "@/lib/email";
-import { BuilderReviewFeedbackEmail } from "@/components/emails/BuilderReviewFeedbackEmail";
+import { announceInterview } from "@/lib/bdls-announcement";
 import { generateInterviewContent } from "@/lib/openrouter";
-import { createTypefullyDraft, getTypefullyDraftUrl } from "@/lib/typefully";
 import {
   bdlsBlogUrl,
-  bdlsSiteUrl,
   buildApprovePublishUpdates,
   canAutoRegenerate,
+  closeBdlsInterview,
   nextRevisionCount,
   sendBuilderReviewReadyEmail,
 } from "@/lib/bdls-autonomous";
-import React from "react";
+import { sendOpsAlert } from "@/lib/ops-alert";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -26,6 +24,20 @@ function getServiceRoleClient() {
 
 // Statuses where the builder is allowed to see and review content.
 const REVIEWABLE_STATUSES = new Set(["submitted", "generating", "ready", "published"]);
+const FLOW = "BDLS · nota publicada";
+
+/** La respuesta si esta entrevista no se puede revisar, o null si se puede. */
+function notReviewable(interview: { status: string; form_submitted_at: string | null }) {
+  if (interview.status === "expired") {
+    return NextResponse.json({ error: "closed" }, { status: 410 });
+  }
+  // Sin form enviado, lo que haya generado salió del perfil y no se muestra.
+  const hasAnswers = interview.status === "published" || !!interview.form_submitted_at;
+  if (!REVIEWABLE_STATUSES.has(interview.status) || !hasAnswers) {
+    return NextResponse.json({ error: "not_ready", status: interview.status }, { status: 409 });
+  }
+  return null;
+}
 
 async function blogSlugForInterview(
   supabase: ReturnType<typeof getServiceRoleClient>,
@@ -56,6 +68,7 @@ export async function GET(
       builder_name,
       builder_username,
       status,
+      form_submitted_at,
       builder_approved_at,
       builder_feedback,
       revision_count,
@@ -87,12 +100,8 @@ export async function GET(
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  if (!REVIEWABLE_STATUSES.has(interview.status)) {
-    return NextResponse.json(
-      { error: "not_ready", status: interview.status },
-      { status: 409 }
-    );
-  }
+  const blocked = notReviewable(interview);
+  if (blocked) return blocked;
 
   const slug = await blogSlugForInterview(supabase, interview.blog_post_id);
 
@@ -120,26 +129,6 @@ export async function GET(
           mimeType: interview.story_video_mime_type,
         }
       : null,
-  });
-}
-
-async function notifyAdminRevisionLimit(interview: {
-  id: string;
-  builder_name: string | null;
-  builder_username: string;
-  feedback: string;
-}) {
-  const siteUrl = bdlsSiteUrl();
-  await sendRenderedEmail({
-    to: process.env.NOTIFY_EMAIL || "",
-    subject: `✍️ ${interview.builder_name || interview.builder_username} pidió una 3ª ronda de cambios`,
-    react: React.createElement(BuilderReviewFeedbackEmail, {
-      builderName: interview.builder_name || interview.builder_username,
-      builderUsername: interview.builder_username,
-      approved: false,
-      feedback: interview.feedback,
-      adminUrl: `${siteUrl}/admin/interviews/${interview.id}`,
-    }),
   });
 }
 
@@ -188,15 +177,11 @@ export async function POST(
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  if (!REVIEWABLE_STATUSES.has(interview.status)) {
-    return NextResponse.json(
-      { error: "not_ready", status: interview.status },
-      { status: 409 }
-    );
-  }
+  const blocked = notReviewable(interview);
+  if (blocked) return blocked;
 
   if (body.approved) {
-    if (interview.status === "published" && interview.builder_approved_at) {
+    if (interview.status === "published") {
       const slug = await blogSlugForInterview(supabase, interview.blog_post_id);
       return NextResponse.json({
         success: true,
@@ -209,11 +194,35 @@ export async function POST(
     const nowIso = new Date().toISOString();
     const plan = buildApprovePublishUpdates({
       status: interview.status,
+      formSubmittedAt: interview.form_submitted_at,
       blogPostId: interview.blog_post_id,
       nowIso,
     });
     if (!plan.ok) {
       return NextResponse.json({ error: plan.error }, { status: 400 });
+    }
+
+    // Condicionado al status: dos aprobaciones a la vez, o una aprobación que
+    // llega junto con el cierre automático, no publican dos veces.
+    const { data: approved, error: interviewError } = await supabase
+      .from("builder_interviews")
+      .update({
+        ...plan.interview,
+        builder_feedback: feedback,
+      })
+      .eq("id", interview.id)
+      .eq("status", interview.status)
+      .select("id");
+
+    if (interviewError) {
+      await sendOpsAlert({ flow: FLOW, service: "supabase", error: interviewError });
+      return NextResponse.json({ error: interviewError.message }, { status: 500 });
+    }
+    if (approved.length === 0) {
+      return NextResponse.json(
+        { error: "Tu nota cambió recién. Recargá la página." },
+        { status: 409 }
+      );
     }
 
     const { error: blogError } = await supabase
@@ -222,28 +231,27 @@ export async function POST(
       .eq("id", interview.blog_post_id);
 
     if (blogError) {
+      await supabase
+        .from("builder_interviews")
+        .update({ status: interview.status, builder_approved_at: null })
+        .eq("id", interview.id);
+      await sendOpsAlert({ flow: FLOW, service: "supabase", error: blogError });
       return NextResponse.json({ error: blogError.message }, { status: 500 });
     }
 
-    const { error: interviewError } = await supabase
-      .from("builder_interviews")
-      .update({
-        ...plan.interview,
-        builder_feedback: feedback,
-      })
-      .eq("id", interview.id);
-
-    if (interviewError) {
-      return NextResponse.json({ error: interviewError.message }, { status: 500 });
-    }
-
     const slug = await blogSlugForInterview(supabase, interview.blog_post_id);
+    if (slug) await announceInterview(supabase, interview, bdlsBlogUrl(slug));
     return NextResponse.json({
       success: true,
       approved: true,
       published: true,
       blogUrl: slug ? bdlsBlogUrl(slug) : null,
     });
+  }
+
+  // Ya salió en el blog y en las redes: no se vuelve a borrador desde acá.
+  if (interview.status === "published") {
+    return NextResponse.json({ error: "Tu nota ya está publicada." }, { status: 409 });
   }
 
   const revisionCount = interview.revision_count ?? 0;
@@ -258,15 +266,12 @@ export async function POST(
   }
 
   if (!canAutoRegenerate(revisionCount)) {
+    // Se terminaron las rondas automáticas: el ciclo se cierra solo.
     try {
-      await notifyAdminRevisionLimit({
-        id: interview.id,
-        builder_name: interview.builder_name,
-        builder_username: interview.builder_username,
-        feedback: feedback!,
-      });
-    } catch (e) {
-      console.error("Revision-limit admin email error:", e);
+      await closeBdlsInterview(supabase, interview.id, "revision_limit", new Date());
+    } catch (error: any) {
+      await sendOpsAlert({ flow: "BDLS · cierre automático", service: "supabase", error });
+      return NextResponse.json({ error: error?.message || "Algo salió mal." }, { status: 500 });
     }
 
     return NextResponse.json({
@@ -335,6 +340,7 @@ export async function POST(
       previousInstagramCaption: interview.generated_instagram_caption || "",
     });
   } catch (aiError: any) {
+    await sendOpsAlert({ flow: "BDLS · generación de la nota", service: "openrouter", error: aiError });
     await supabase
       .from("builder_interviews")
       .update({
@@ -417,35 +423,12 @@ export async function POST(
     targetBlogId = inserted?.id ?? null;
   }
 
-  let xDraftId: number | null = null;
-  let xDraftUrl: string | null = null;
-  let liDraftId: number | null = null;
-  let liDraftUrl: string | null = null;
-  try {
-    const x = await createTypefullyDraft(generated.twitterPost);
-    xDraftId = x.id;
-    xDraftUrl = getTypefullyDraftUrl(x.id);
-  } catch (e) {
-    console.error("Typefully X draft error:", e);
-  }
-  try {
-    const li = await createTypefullyDraft(generated.linkedinPost);
-    liDraftId = li.id;
-    liDraftUrl = getTypefullyDraftUrl(li.id);
-  } catch (e) {
-    console.error("Typefully LinkedIn draft error:", e);
-  }
-
   await supabase
     .from("builder_interviews")
     .update({
       status: "ready",
       generation_error: null,
       blog_post_id: targetBlogId,
-      typefully_x_draft_id: xDraftId?.toString(),
-      typefully_x_draft_url: xDraftUrl,
-      typefully_linkedin_draft_id: liDraftId?.toString(),
-      typefully_linkedin_draft_url: liDraftUrl,
     })
     .eq("id", interview.id);
 

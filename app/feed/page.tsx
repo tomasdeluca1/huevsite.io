@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import FeedPageClient from "./FeedPageClient";
+import { getLatestBuildWinner } from "@/lib/build-winner-service";
 import { fetchLaunchOg, truncate } from "@/lib/og/shared";
 import { parseLaunchShareParams } from "@/lib/launch-share";
 import { getLocale } from "@/lib/locale";
 import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
 import { isEnabled } from "@/lib/feature-flags";
+
+// El último Build of the Week se lee en cada visita.
+export const dynamic = "force-dynamic";
 
 // Shared-launch deep links (/feed?launch=<id>) get their own OG: the launched
 // product's info with an upvote CTA, rendered by /api/og/launch/[id].
@@ -46,6 +50,6 @@ export async function generateMetadata({
   });
 }
 
-export default function FeedPage() {
-  return <FeedPageClient showBuildOfTheWeek={isEnabled("buildOfTheWeek")} />;
+export default async function FeedPage() {
+  return <FeedPageClient showBuildOfTheWeek={isEnabled("buildOfTheWeek")} buildWinner={await getLatestBuildWinner()} />;
 }

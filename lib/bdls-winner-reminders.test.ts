@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { NextRequest } from "next/server";
 import {
-  BDLS_ADMIN_ALERT_WEEKDAY,
   BDLS_WINNER_REMINDER_WEEKDAYS,
   MAX_BDLS_WINNER_REMINDERS,
   nextWinnerReminder,
@@ -19,7 +18,7 @@ const REVIEW_URL = "https://huevsite.io/builder-de-la-semana/review/tok-1";
 const ADMIN = "admin@example.test";
 const BUILDER = "gianni@example.test";
 
-type Row = WinnerReminderInterview & { admin_alerted_at: string | null };
+type Row = WinnerReminderInterview & { closed_at?: string; closed_reason?: string };
 type Mail = { to: string; subject: string; html: string };
 
 function interview(overrides: Partial<Row> = {}): Row {
@@ -36,7 +35,6 @@ function interview(overrides: Partial<Row> = {}): Row {
     form_submitted_at: null,
     builder_review_sent_at: null,
     builder_approved_at: null,
-    admin_alerted_at: null,
     winner_reminder_count: 0,
     winner_reminder_sent_at: null,
     winner_reminder_error: null,
@@ -81,6 +79,7 @@ function setup(
 
     if (url.origin === "https://api.resend.com") {
       state.mails.push(body);
+      if (body.to === ADMIN) return Response.json({ id: "email_123" });
       return state.resend === "ok"
         ? Response.json({ id: "email_123" })
         : Response.json(
@@ -89,7 +88,11 @@ function setup(
           );
     }
 
-    assert.equal(url.origin + url.pathname, "http://supabase.test/rest/v1/builder_interviews");
+    assert.equal(url.origin, "http://supabase.test");
+    // El resto del cron diario tiene sus propios tests: acá esas tablas no existen.
+    if (url.pathname !== "/rest/v1/builder_interviews") {
+      return Response.json({ code: "PGRST205", message: "not in the schema cache" }, { status: 404 });
+    }
     if (opts.migrated === false && (url.search + init?.body).includes("winner_reminder")) {
       return Response.json(
         { code: "42703", message: "column builder_interviews.winner_reminder_count does not exist" },
@@ -131,12 +134,11 @@ async function runCron(t: TestContext, now: Date) {
   return { status: response.status, json: await response.json() };
 }
 
-test("el cron es diario y los recordatorios caen antes de la alerta", async () => {
+test("el cron es diario y los recordatorios caen antes del cierre", async () => {
   const { default: config } = await import("../vercel.json");
   const cron = config.crons.find((c) => c.path === "/api/cron/bdls-followup-alert");
   assert.equal(cron?.schedule, "0 19 * * *");
   assert.deepEqual(BDLS_WINNER_REMINDER_WEEKDAYS, [3, 4]);
-  assert.equal(BDLS_ADMIN_ALERT_WEEKDAY, 5);
   assert.equal(MAX_BDLS_WINNER_REMINDERS, 2);
 });
 
@@ -147,14 +149,14 @@ test("miércoles sin form: el ganador recibe el link del form", async (t) => {
   const { json } = await runCron(t, WEDNESDAY);
 
   assert.deepEqual(json.reminders.sent, [{ username: "giannidona", step: "form", reminder: 1 }]);
-  assert.equal(json.alerted, 0);
+  assert.deepEqual(json.closed, []);
   assert.equal(state.mails.length, 1);
   assert.equal(state.mails[0].to, BUILDER);
   assert.ok(state.mails[0].html.includes(`href="${FORM_URL}"`));
   assert.ok(!state.mails[0].html.includes(REVIEW_URL));
   assert.equal(rows[0].winner_reminder_count, 1);
   assert.equal(rows[0].winner_reminder_sent_at, WEDNESDAY.toISOString());
-  assert.equal(rows[0].admin_alerted_at, null);
+  assert.equal(rows[0].status, "ready");
 });
 
 test("miércoles con la nota sin aprobar: el ganador recibe el link de la review", async (t) => {
@@ -168,7 +170,7 @@ test("miércoles con la nota sin aprobar: el ganador recibe el link de la review
   assert.ok(state.mails[0].html.includes(`href="${REVIEW_URL}"`));
 });
 
-test("la semana completa: dos recordatorios distintos al ganador y la alerta a Tomás", async (t) => {
+test("la semana completa sin respuesta: dos recordatorios, cierre el viernes y nada a Tomás", async (t) => {
   const rows = [interview()];
   const state = setup(t, rows);
 
@@ -176,11 +178,13 @@ test("la semana completa: dos recordatorios distintos al ganador y la alerta a T
     await runCron(t, new Date(`2026-12-${day}T19:00:00.000Z`));
   }
 
-  assert.deepEqual(state.mails.map((mail) => mail.to), [BUILDER, BUILDER, ADMIN]);
+  assert.deepEqual(state.mails.map((mail) => mail.to), [BUILDER, BUILDER]);
   assert.notEqual(state.mails[0].subject, state.mails[1].subject);
   assert.equal(rows[0].winner_reminder_count, 2);
   assert.equal(rows[0].winner_reminder_sent_at, THURSDAY.toISOString());
-  assert.equal(rows[0].admin_alerted_at, FRIDAY.toISOString());
+  assert.equal(rows[0].status, "expired");
+  assert.equal(rows[0].closed_reason, "no_form");
+  assert.equal(rows[0].closed_at, FRIDAY.toISOString());
 });
 
 test("repetir el cron el mismo día no reenvía", async (t) => {
@@ -211,64 +215,52 @@ test("si Resend falla queda registrado, no reintenta ese día y el jueves va el 
   assert.equal(rows[0].winner_reminder_error, "Mailbox unavailable");
 
   await runCron(t, WEDNESDAY);
-  assert.equal(state.mails.length, 1);
+  const toBuilder = () => state.mails.filter((mail) => mail.to === BUILDER);
+  assert.equal(toBuilder().length, 1);
+  const alerts = state.mails.filter((mail) => mail.to === ADMIN);
+  assert.equal(alerts.length, 1, "una falla de Resend sí es técnica");
+  assert.match(alerts[0].subject, /resend, 422/);
 
   state.resend = "ok";
   await runCron(t, THURSDAY);
-  assert.equal(state.mails.length, 2);
-  assert.equal(state.mails[1].subject, state.mails[0].subject);
+  assert.equal(toBuilder().length, 2);
+  assert.equal(toBuilder()[1].subject, toBuilder()[0].subject);
   assert.equal(rows[0].winner_reminder_count, 2);
   assert.equal(rows[0].winner_reminder_error, null);
 });
 
-test("sin la migración los recordatorios avisan el error y la alerta del viernes sale igual", async (t) => {
+test("sin la migración los recordatorios avisan el error y el cierre del viernes corre igual", async (t) => {
   const rows = [interview()];
   const state = setup(t, rows, { migrated: false });
 
   const wednesday = await runCron(t, WEDNESDAY);
   assert.equal(wednesday.json.success, false);
   assert.match(wednesday.json.reminders.error, /does not exist/);
-  assert.equal(state.mails.length, 0);
+  assert.deepEqual(state.mails.map((mail) => mail.to), [ADMIN]);
 
   const friday = await runCron(t, FRIDAY);
   assert.equal(friday.status, 200);
-  assert.equal(friday.json.alerted, 1);
-  assert.deepEqual(state.mails.map((mail) => mail.to), [ADMIN]);
+  assert.deepEqual(friday.json.closed, [{ username: "giannidona", reason: "no_form" }]);
+  assert.equal(state.mails.length, 1);
 });
 
-test("aunque se configure el viernes como recordatorio, un error ahí no frena la alerta", async (t) => {
-  BDLS_WINNER_REMINDER_WEEKDAYS.push(BDLS_ADMIN_ALERT_WEEKDAY);
-  t.after(() => {
-    BDLS_WINNER_REMINDER_WEEKDAYS.pop();
-  });
-  const state = setup(t, [interview()], { migrated: false });
-
-  const { json } = await runCron(t, FRIDAY);
-
-  assert.equal(json.alerted, 1);
-  assert.deepEqual(state.mails.map((mail) => mail.to), [ADMIN]);
-});
-
-test("la alerta a Tomás sale el viernes una sola vez y ningún otro día", async (t) => {
-  // Recordatorios agotados: cualquier mail que salga es la alerta.
-  const rows = [interview({ winner_reminder_count: MAX_BDLS_WINNER_REMINDERS })];
+test("el cierre pasa una sola vez, el viernes, y no manda ningún mail", async (t) => {
+  // Recordatorios agotados: cualquier mail que salga sería un aviso del cierre.
+  const rows = [
+    interview({ winner_reminder_count: MAX_BDLS_WINNER_REMINDERS }),
+    interview({ ...IN_REVIEW, id: "interview-2", winner_reminder_count: MAX_BDLS_WINNER_REMINDERS }),
+  ];
   const state = setup(t, rows);
 
   for (const day of [14, 15, 16, 17]) {
     const { json } = await runCron(t, new Date(`2026-12-${day}T19:00:00.000Z`));
-    assert.equal(json.alerted, 0);
+    assert.deepEqual(json.closed, []);
   }
-  assert.equal(state.mails.length, 0);
-
   const friday = await runCron(t, FRIDAY);
-  assert.deepEqual(friday.json, {
-    success: true,
-    alerted: 1,
-    builders: [{ username: "giannidona", step: "form" }],
-  });
-  await runCron(t, FRIDAY);
-  assert.deepEqual(state.mails.map((mail) => mail.to), [ADMIN]);
-  assert.equal(state.mails[0].subject, "BDLS: Gianni Dona todavía no respondió");
+  assert.equal(friday.json.success, true);
+  assert.deepEqual(friday.json.closed.map((c: { reason: string }) => c.reason), ["no_form", "not_approved"]);
+  assert.deepEqual((await runCron(t, FRIDAY)).json.closed, []);
+  assert.equal(state.mails.length, 0);
 });
 
 test("no le escribe al builder cuando no hay nada pendiente de su lado", () => {

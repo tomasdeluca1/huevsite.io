@@ -4,8 +4,8 @@ import {
   MAX_BDLS_AUTO_REVISIONS,
   buildApprovePublishUpdates,
   canAutoRegenerate,
-  followupPendingStep,
-  isBdlsFollowupCandidate,
+  bdlsCloseReason,
+  bdlsDeadline,
   nextRevisionCount,
 } from "./bdls-autonomous";
 
@@ -20,6 +20,7 @@ test("approving a ready interview publishes the linked blog post", () => {
   const nowIso = NOW.toISOString();
   const updates = buildApprovePublishUpdates({
     status: "ready",
+    formSubmittedAt: daysAgo(1),
     blogPostId: "post-1",
     nowIso,
   });
@@ -39,6 +40,7 @@ test("approving a ready interview publishes the linked blog post", () => {
 test("approving without a blog post is rejected", () => {
   const updates = buildApprovePublishUpdates({
     status: "ready",
+    formSubmittedAt: daysAgo(1),
     blogPostId: null,
     nowIso: NOW.toISOString(),
   });
@@ -50,6 +52,7 @@ test("approving without a blog post is rejected", () => {
 test("approving while content is still generating is rejected", () => {
   const updates = buildApprovePublishUpdates({
     status: "generating",
+    formSubmittedAt: daysAgo(1),
     blogPostId: "post-1",
     nowIso: NOW.toISOString(),
   });
@@ -69,81 +72,53 @@ test("automatic regeneration stops after two rounds", () => {
   assert.equal(canAutoRegenerate(3), false);
 });
 
-test("follow-up cron flags interviews from the last 7 days that never submitted the form", () => {
-  const row = {
+test("without a real form submit there is nothing to publish, even with a draft armed", () => {
+  const updates = buildApprovePublishUpdates({
     status: "ready",
-    invited_at: daysAgo(3),
-    created_at: daysAgo(3),
-    form_submitted_at: null,
-    builder_review_sent_at: null,
-    builder_approved_at: null,
-    admin_alerted_at: null,
-  };
-  assert.equal(isBdlsFollowupCandidate(row, NOW), true);
-  assert.equal(followupPendingStep(row), "form");
+    formSubmittedAt: null,
+    blogPostId: "post-1",
+    nowIso: NOW.toISOString(),
+  });
+  assert.equal(updates.ok, false);
 });
 
-test("follow-up cron flags interviews whose review was sent but not approved", () => {
-  const row = {
-    status: "ready",
-    invited_at: daysAgo(2),
-    created_at: daysAgo(2),
-    form_submitted_at: daysAgo(2),
-    builder_review_sent_at: daysAgo(2),
-    builder_approved_at: null,
-    admin_alerted_at: null,
-  };
-  assert.equal(isBdlsFollowupCandidate(row, NOW), true);
-  assert.equal(followupPendingStep(row), "review");
+const row = {
+  status: "invited",
+  invited_at: "2026-12-14T03:00:00.000Z", // lunes, corrida de pick-winner
+  created_at: null,
+  form_submitted_at: null as string | null,
+  builder_review_sent_at: null as string | null,
+  builder_approved_at: null as string | null,
+};
+
+test("the cycle closes on Friday 19:00 UTC, with at least 3 days to answer", () => {
+  const deadline = (invited_at: string) => bdlsDeadline({ ...row, invited_at })?.toISOString();
+  assert.equal(deadline("2026-12-14T03:00:00.000Z"), "2026-12-18T19:00:00.000Z");
+  assert.equal(deadline("2026-12-15T19:00:00.000Z"), "2026-12-18T19:00:00.000Z");
+  assert.equal(deadline("2026-12-15T19:00:01.000Z"), "2026-12-25T19:00:00.000Z");
+  assert.equal(deadline("2026-12-17T12:00:00.000Z"), "2026-12-25T19:00:00.000Z");
+  assert.equal(deadline("2026-12-19T12:00:00.000Z"), "2026-12-25T19:00:00.000Z");
 });
 
-test("follow-up cron skips published, expired, already alerted, approved, and older than 7 days", () => {
-  const base = {
+test("a builder who answered on the last minute gets 48 more hours to review", () => {
+  const answered = {
+    ...row,
     status: "ready",
-    invited_at: daysAgo(2),
-    created_at: daysAgo(2),
-    form_submitted_at: null as string | null,
-    builder_review_sent_at: null as string | null,
-    builder_approved_at: null as string | null,
-    admin_alerted_at: null as string | null,
+    form_submitted_at: "2026-12-18T18:50:00.000Z",
+    builder_review_sent_at: "2026-12-18T18:55:00.000Z",
   };
-
-  assert.equal(isBdlsFollowupCandidate({ ...base, status: "published" }, NOW), false);
-  assert.equal(isBdlsFollowupCandidate({ ...base, status: "expired" }, NOW), false);
-  assert.equal(
-    isBdlsFollowupCandidate({ ...base, admin_alerted_at: daysAgo(1) }, NOW),
-    false
-  );
-  assert.equal(
-    isBdlsFollowupCandidate(
-      {
-        ...base,
-        form_submitted_at: daysAgo(1),
-        builder_review_sent_at: daysAgo(1),
-        builder_approved_at: daysAgo(1),
-      },
-      NOW
-    ),
-    false
-  );
-  assert.equal(
-    isBdlsFollowupCandidate({ ...base, invited_at: daysAgo(8), created_at: daysAgo(8) }, NOW),
-    false
-  );
+  assert.equal(bdlsCloseReason(answered, NOW), null);
+  assert.equal(bdlsCloseReason(answered, new Date("2026-12-20T18:55:00.000Z")), "not_approved");
 });
 
-test("cron-armed Monday drafts without a real form submit still count as pending form", () => {
-  // Pipeline pre-fills submitted_at/status=ready; form_submitted_at stays null
-  // until the builder actually completes the interview form.
-  const row = {
-    status: "ready",
-    invited_at: daysAgo(4),
-    created_at: daysAgo(4),
-    form_submitted_at: null,
-    builder_review_sent_at: null,
-    builder_approved_at: null,
-    admin_alerted_at: null,
-  };
-  assert.equal(isBdlsFollowupCandidate(row, NOW), true);
-  assert.equal(followupPendingStep(row), "form");
+test("only open interviews past their deadline close, each with its reason", () => {
+  assert.equal(bdlsCloseReason(row, new Date(NOW.getTime() - 1)), null);
+  assert.equal(bdlsCloseReason(row, NOW), "no_form");
+  assert.equal(bdlsCloseReason({ ...row, status: "ready" }, NOW), "no_form");
+  assert.equal(
+    bdlsCloseReason({ ...row, status: "ready", form_submitted_at: daysAgo(3), builder_review_sent_at: daysAgo(3) }, NOW),
+    "not_approved"
+  );
+  for (const status of ["published", "expired"]) assert.equal(bdlsCloseReason({ ...row, status }, NOW), null);
+  assert.equal(bdlsCloseReason({ ...row, builder_approved_at: daysAgo(1) }, NOW), null);
 });

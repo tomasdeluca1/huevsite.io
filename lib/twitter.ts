@@ -1,4 +1,4 @@
-import { bufferChannelConfigured, createBufferPost } from './buffer-post';
+import { BufferPostError, bufferChannelConfigured, createBufferPost } from './buffer-post';
 import { postCommunityMilestoneLinkedIn } from './linkedin';
 
 /**
@@ -24,50 +24,7 @@ export async function sendTweet(text: string) {
   }
 
   console.error("Error posting tweet:", result.message);
-  throw new Error(result.message);
-}
-
-/**
- * Specifically formats and posts a "Builder of the Week" tweet with top nominees information
- */
-export async function postBuilderOfTheWeek(
-  mention: string | undefined,
-  week: string,
-  name?: string,
-  finalists?: { mention: string, count: number }[],
-  username?: string
-) {
-  // `mention` is the Twitter handle ("@handle") when the user has X linked,
-  // otherwise a fallback profile URL. The handle is ONLY for the @mention.
-  // `username` is the huevsite profile — the URL must always point to it, never
-  // to the Twitter handle.
-  const hasHandle = mention?.startsWith('@');
-  const displayName =
-    name || username || (hasHandle ? mention!.replace('@', '') : mention?.split('/').pop() || 'builder');
-
-  const profileUrl = username
-    ? `${process.env.NEXT_PUBLIC_SITE_URL}/${username}`
-    : (mention?.startsWith('http') ? mention : `${process.env.NEXT_PUBLIC_SITE_URL}/${(mention || displayName).replace('@', '')}`);
-
-  // Use the @handle as the mention; if there's no handle, just the name.
-  const winnerLabel = hasHandle
-    ? (mention === displayName ? mention : `${mention} (${displayName})`)
-    : displayName;
-
-  let text = `🏆 ¡Atención builders! \n\nFelicitaciones a ${winnerLabel} por ser el Builder de la Semana (${week}) en Huevsite! 🥚✨\n\nMirá lo que está buildiando acá:\n${profileUrl}`;
-
-  if (finalists && finalists.length > 0) {
-    text += `\n\nLos finalistas:\n`;
-    finalists.slice(0, 3).forEach((f, i) => {
-      const fIsUrl = f.mention.startsWith('http');
-      const fMentionText = fIsUrl ? (f.mention.split('/').pop() || 'builder') : f.mention;
-      text += `${i === 0 ? '🥈' : i === 1 ? '🥉' : '🔹'} ${fMentionText} (${f.count} votos)\n`;
-    });
-  }
-
-  text += `\n#buildinpublic #huevsite`;
-
-  return sendTweet(text);
+  throw new BufferPostError(result.message, result.httpStatus ?? null);
 }
 
 /**

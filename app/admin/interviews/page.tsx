@@ -499,7 +499,7 @@ export default function InterviewsPage() {
                           Eliminar borrador
                         </button>
                       )}
-                      {iv.status === "ready" && (
+                      {iv.status === "ready" && iv.builder_approved_at && (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();

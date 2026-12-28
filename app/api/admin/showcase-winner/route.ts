@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/admin-auth";
-import { postBuilderOfTheWeek } from "@/lib/twitter";
-import { postBuilderOfTheWeekLinkedIn } from "@/lib/linkedin";
-import { resolveXHandles } from "@/lib/twitter-utils";
 import { scoreService } from "@/lib/score-service";
+import { announceBuilderOfTheWeek } from "@/lib/bdls-announcement";
 import { processManualShowcaseWinner } from "@/lib/bdls-content-pipeline";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 // POST /api/admin/showcase-winner — alternar winner de la semana
 export async function POST(request: NextRequest) {
@@ -65,60 +64,36 @@ export async function POST(request: NextRequest) {
         console.error("[showcase-winner] pipeline error:", pipelineErr);
       }
 
-      // Publicar en X (Twitter)
-      try {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("username, name")
-          .eq("id", userId)
-          .single();
-        
-        if (profile) {
-          // Obtener otros nominados para el tweet
-          const { data: nominations } = await supabase
-            .from("showcase_nominations")
-            .select(`
-              user_id,
-              user:profiles!showcase_nominations_user_id_fkey (username)
-            `)
-            .eq("week", week);
-          
-          const counts = (nominations ?? []).reduce<Record<string, { count: number; username: string }>>((acc, n: any) => {
-            if (n.user_id === userId) return acc;
-            if (!acc[n.user_id]) acc[n.user_id] = { count: 0, username: n.user?.username || "unknown" };
-            acc[n.user_id].count++;
-            return acc;
-          }, {});
+      // Anuncio en X, LinkedIn e Instagram. Si ya se había anunciado para esta
+      // semana (se quitó y se volvió a poner), no se repite.
+      let social: Awaited<ReturnType<typeof announceBuilderOfTheWeek>> | null = null;
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("id, username, name")
+        .eq("id", userId)
+        .single();
 
-          const finalists = Object.values(counts)
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 3);
+      if (profile) {
+        // Obtener otros nominados para el podio
+        const { data: nominations } = await supabase
+          .from("showcase_nominations")
+          .select(`
+            user_id,
+            user:profiles!showcase_nominations_user_id_fkey (username)
+          `)
+          .eq("week", week);
 
-          const allUsernames = [profile.username, ...finalists.map(f => f.username)];
-          const mentionsMap = await resolveXHandles(allUsernames);
+        const counts = (nominations ?? []).reduce<Record<string, { count: number; username: string }>>((acc, n: any) => {
+          if (n.user_id === userId || !n.user?.username) return acc;
+          if (!acc[n.user_id]) acc[n.user_id] = { count: 0, username: n.user.username };
+          acc[n.user_id].count++;
+          return acc;
+        }, {});
 
-          const winnerMention = mentionsMap[profile.username];
-          const finalistsWithMentions = finalists.map(f => ({
-            // Plain username fallback — @ is reserved for real X handles.
-            mention: mentionsMap[f.username] || f.username,
-            count: f.count
-          }));
-
-          await postBuilderOfTheWeek(winnerMention, week, profile.name || undefined, finalistsWithMentions, profile.username);
-
-          // Mismo anuncio en la página de LinkedIn de huevsite.io (no-fatal).
-          try {
-            await postBuilderOfTheWeekLinkedIn(
-              { name: profile.name || profile.username, username: profile.username },
-              week,
-              finalists.map(f => ({ name: f.username, count: f.count }))
-            );
-          } catch (liErr) {
-            console.error("Error publicando en LinkedIn:", liErr);
-          }
-        }
-      } catch (twitterErr) {
-        console.error("Error publicando en X:", twitterErr);
+        const finalists = Object.values(counts)
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 3);
+        social = await announceBuilderOfTheWeek(supabase, { winner: profile, week, finalists });
       }
 
       return NextResponse.json({
@@ -126,6 +101,7 @@ export async function POST(request: NextRequest) {
         action: "added",
         winner: data,
         pipeline,
+        social,
       });
     }
   } catch (error: any) {

@@ -32,3 +32,12 @@ export async function sendRenderedEmail({
     html,
   });
 }
+
+export type EmailFailure = { message: string; httpStatus: number | null };
+
+/** null si Resend aceptó el mail; si no, el motivo y el status HTTP. Resend devuelve { error }, no tira. */
+export function emailFailure(result: Awaited<ReturnType<typeof sendRenderedEmail>>): EmailFailure | null {
+  if (!result) return { message: "RESEND_API_KEY is not configured", httpStatus: null };
+  if (!result.error) return null;
+  return { message: result.error.message || "Resend send failed", httpStatus: result.error.statusCode ?? null };
+}

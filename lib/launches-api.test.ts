@@ -5,7 +5,7 @@ import { requestAsyncStorage } from "next/dist/client/components/request-async-s
 import { RequestAsyncStorageWrapper } from "next/dist/server/async-storage/request-async-storage-wrapper";
 import { NextRequest } from "next/server";
 import { GET } from "@/app/api/launches/route";
-import { currentLaunchWeek, launchWeekStart } from "@/lib/launch-week";
+import { currentLaunchWeek, launchWeekStart, nextLaunchWeek } from "@/lib/launch-week";
 
 const launch = {
   id: "launch",
@@ -14,6 +14,7 @@ const launch = {
   upvote_count: 4,
   featured: false,
   launched_at: "2026-11-02T12:00:00.000Z",
+  launch_week: "2026-W45",
 };
 
 async function getLaunches(t: TestContext, responses: Record<string, Response>, query = "") {
@@ -37,10 +38,13 @@ async function getLaunches(t: TestContext, responses: Record<string, Response>, 
       return responses[url.pathname] ?? Response.json([]);
     }
     if (url.pathname === "/rest/v1/project_launches") {
-      assert.equal(url.searchParams.get("launch_week"), null);
+      // El feed pide una semana ya empezada; el calendario, solo las semanas.
+      const calendar = url.searchParams.get("select") === "launch_week";
+      const current = currentLaunchWeek();
+      assert.equal(url.searchParams.get("launch_week"), calendar ? `lte.${nextLaunchWeek()}` : `eq.${current}`);
     }
     assert.ok(responses[url.pathname], `Unexpected Supabase request: ${url}`);
-    return responses[url.pathname];
+    return responses[url.pathname].clone();
   });
 
   const req = new NextRequest(`http://localhost/api/launches${query}`);
@@ -93,7 +97,7 @@ test("launches API returns the current week's paid sponsor even with no launches
   assert.equal(body.sort, "trending");
 });
 
-test("launches API honors sort=top and sort=new without requiring a week", async (t) => {
+test("launches API honors sort=top and sort=new within the current week", async (t) => {
   const older = { ...launch, id: "older", upvote_count: 9, launched_at: "2026-10-01T00:00:00.000Z" };
   const newer = { ...launch, id: "newer", block_id: "block-2", upvote_count: 2, launched_at: "2026-12-20T00:00:00.000Z" };
   const blocks = [

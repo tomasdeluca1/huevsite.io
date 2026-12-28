@@ -1,6 +1,6 @@
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
-import { currentLaunchWeek, compareWeeks } from "@/lib/launch-week";
-import { isWeeklyLimitReached, launchAvailability, weeklyLaunchQuota, type LaunchAvailability, type LaunchSlot, type WeeklyQuota } from "@/lib/launch-limit";
+import { compareWeeks, currentLaunchWeek, hasLaunchWeekStarted, launchWeekStartsAt, nextLaunchWeek } from "@/lib/launch-week";
+import { launchLiveAt, launchQuotas, weeklyLaunchQuota, type LaunchQuotas, type LaunchSlot, type WeeklyQuota } from "@/lib/launch-limit";
 import { faviconToPersist, hiResFaviconUrl } from "@/lib/favicon";
 import { parseLaunchSort, sortLaunches, type LaunchSort } from "@/lib/launch-sort";
 
@@ -22,7 +22,9 @@ export interface LaunchFeedItem {
   launch: { total: number; live: number; submitted: number } | null;
   upvoteCount: number;
   featured: boolean;
+  /** Cuándo se empezó a ver. Un agendado no envejece antes de su lunes. */
   launchedAt: string;
+  launchWeek: string;
   user: {
     username: string;
     name: string;
@@ -43,7 +45,10 @@ type LaunchRow = {
   upvote_count: number | null;
   featured: boolean | null;
   launched_at: string;
+  launch_week: string;
 };
+
+const LAUNCH_COLUMNS = "id, block_id, user_id, upvote_count, featured, launched_at, launch_week";
 
 async function hydrateLaunches(
   rows: LaunchRow[],
@@ -100,7 +105,8 @@ async function hydrateLaunches(
         launch: d.launch || null,
         upvoteCount: r.upvote_count || 0,
         featured: !!r.featured,
-        launchedAt: r.launched_at,
+        launchedAt: launchLiveAt(r),
+        launchWeek: r.launch_week,
         user: {
           username: p.username,
           name: p.name || p.username,
@@ -115,16 +121,22 @@ async function hydrateLaunches(
   return { launches: items, votedIds };
 }
 
-/** All launches, ranked, plus which the viewer has upvoted. */
+/**
+ * El feed público de una semana, ordenado, más lo que ya votó quien mira. Una
+ * semana que todavía no arrancó vuelve vacía: los agendados no se muestran.
+ */
 export async function getLaunches(
+  week: string,
   sort: LaunchSort = "trending",
   viewerId?: string | null,
 ): Promise<{ launches: LaunchFeedItem[]; votedIds: string[] }> {
+  if (!hasLaunchWeekStarted(week)) return { launches: [], votedIds: [] };
   const db = createServiceRoleClient();
 
   const { data: rows, error } = await db
     .from("project_launches")
-    .select("id, block_id, user_id, upvote_count, featured, launched_at");
+    .select(LAUNCH_COLUMNS)
+    .eq("launch_week", week);
 
   if (error) throw error;
   if (!rows || rows.length === 0) return { launches: [], votedIds: [] };
@@ -133,12 +145,47 @@ export async function getLaunches(
   return { launches: sortLaunches(hydrated.launches, sort), votedIds: hydrated.votedIds };
 }
 
+/** La semana de un lanzamiento. null si no existe o si todavía no arrancó. */
+export async function getStartedLaunchWeek(launchId: string): Promise<string | null> {
+  const { data, error } = await createServiceRoleClient()
+    .from("project_launches")
+    .select("launch_week")
+    .eq("id", launchId)
+    .maybeSingle();
+  if (error) throw error;
+  return data && hasLaunchWeekStarted(data.launch_week) ? data.launch_week : null;
+}
+
+export interface LaunchCalendar {
+  /** Las semanas con lanzamientos, de la más nueva a la más vieja, hasta la que está en curso. */
+  weeks: { week: string; count: number }[];
+  /** Cuántos hay agendados para la próxima semana. Solo la cantidad: no se adelanta quiénes son. */
+  scheduledNextWeek: number;
+}
+
+export async function getLaunchCalendar(now = new Date()): Promise<LaunchCalendar> {
+  const next = nextLaunchWeek(now);
+  const { data, error } = await createServiceRoleClient()
+    .from("project_launches")
+    .select("launch_week")
+    .lte("launch_week", next)
+    .order("launch_week", { ascending: false });
+  if (error) throw error;
+
+  const counts = new Map<string, number>();
+  for (const { launch_week } of data || []) counts.set(launch_week, (counts.get(launch_week) || 0) + 1);
+  return {
+    weeks: Array.from(counts, ([week, count]) => ({ week, count })).filter(({ week }) => hasLaunchWeekStarted(week, now)),
+    scheduledNextWeek: counts.get(next) || 0,
+  };
+}
+
 /** Launches by id, in no particular order. */
 export async function getLaunchesByIds(ids: string[]): Promise<LaunchFeedItem[]> {
   if (!ids.length) return [];
   const { data: rows, error } = await createServiceRoleClient()
     .from("project_launches")
-    .select("id, block_id, user_id, upvote_count, featured, launched_at")
+    .select(LAUNCH_COLUMNS)
     .in("id", ids);
   if (error) throw error;
   return (await hydrateLaunches((rows || []) as LaunchRow[])).launches;
@@ -153,7 +200,7 @@ export async function getWeekLaunches(
 
   const { data: rows, error } = await db
     .from("project_launches")
-    .select("id, block_id, user_id, upvote_count, featured, launched_at")
+    .select(LAUNCH_COLUMNS)
     .eq("launch_week", week);
 
   if (error) throw error;
@@ -186,9 +233,10 @@ export async function getMonthTopLaunches(
   const db = createServiceRoleClient();
   const { data: rows, error } = await db
     .from("project_launches")
-    .select("id, block_id, user_id, upvote_count, featured, launched_at")
+    .select(LAUNCH_COLUMNS)
     .gte("launched_at", startIso)
-    .lte("launched_at", endIso);
+    .lte("launched_at", endIso)
+    .lte("launch_week", currentLaunchWeek());
   if (error) throw error;
   if (!rows || rows.length === 0) return [];
 
@@ -202,18 +250,17 @@ export async function getMonthTopLaunches(
     }));
 }
 
-/** Los lanzamientos de un builder desde `week` en adelante (Pro puede tener programados). */
-async function getLaunchSlots(userId: string, week: string): Promise<LaunchSlot[]> {
+/** Todos los lanzamientos de un builder, también los agendados. */
+async function getLaunchSlots(userId: string): Promise<(LaunchSlot & { block_id: string })[]> {
   const { data, error } = await createServiceRoleClient()
     .from("project_launches")
-    .select("id, launch_week, launched_at")
-    .eq("user_id", userId)
-    .gte("launch_week", week);
+    .select("id, block_id, launch_week, launched_at")
+    .eq("user_id", userId);
   if (error) {
     if (isMissingTable(error)) return [];
     throw error;
   }
-  return (data || []) as LaunchSlot[];
+  return data || [];
 }
 
 /** El plan que cuenta para lanzar: el trial y el Pro por referidos no cambian el cupo. */
@@ -226,48 +273,55 @@ export async function getLaunchPlanIsPro(userId: string): Promise<boolean> {
   return data?.subscription_tier === "pro" || !!data?.pro_since;
 }
 
-/** El lugar semanal del builder en Build of the Week, para que la UI lo sepa de entrada. */
-export async function getWeeklyQuota(userId: string, week = currentLaunchWeek()): Promise<WeeklyQuota> {
-  const [launches, isPro] = await Promise.all([getLaunchSlots(userId, week), getLaunchPlanIsPro(userId)]);
-  return weeklyLaunchQuota(launches, { week, isPro });
+/** Los lugares del builder en esta semana y en la próxima, para que la UI los sepa de entrada. */
+export async function getLaunchQuotas(userId: string, now = new Date()): Promise<LaunchQuotas> {
+  const [launches, isPro] = await Promise.all([getLaunchSlots(userId), getLaunchPlanIsPro(userId)]);
+  return launchQuotas(launches, { isPro, now });
 }
 
-export interface LaunchStatus extends LaunchAvailability {
-  weeklyQuota: WeeklyQuota;
+/** El build que ocupa un lugar, para mostrárselo a su dueño aunque todavía no sea público. */
+export type SlotLaunch = Pick<LaunchFeedItem, "id" | "title" | "link" | "faviconUrl" | "upvoteCount"> & {
+  /** Lunes en que se publica. null si ya se ve. */
+  scheduledFor: string | null;
+};
+
+export type SlotStatus = WeeklyQuota & { launch: SlotLaunch | null };
+
+export interface LaunchStatus {
   isPro: boolean;
-  /** El build que ocupa el lugar, para mostrarlo en vez de un formulario que va a fallar. */
-  launch: Pick<LaunchFeedItem, "id" | "title" | "link" | "faviconUrl" | "upvoteCount"> | null;
+  weeklyQuota: SlotStatus;
+  nextWeekQuota: SlotStatus;
   /** Cada proyecto entra una sola vez: estos ya no se pueden volver a postular. */
   launchedBlockIds: string[];
 }
 
 /** Todo lo que el flujo de postulación necesita saber antes de mostrar un formulario. */
 export async function getLaunchStatus(userId: string, now = new Date()): Promise<LaunchStatus> {
-  const [{ data, error }, isPro] = await Promise.all([
-    createServiceRoleClient()
-      .from("project_launches")
-      .select("id, block_id, launch_week, launched_at")
-      .eq("user_id", userId),
-    getLaunchPlanIsPro(userId),
-  ]);
-  if (error && !isMissingTable(error)) throw error;
+  const [launches, isPro] = await Promise.all([getLaunchSlots(userId), getLaunchPlanIsPro(userId)]);
+  const { weeklyQuota, nextWeekQuota } = launchQuotas(launches, { isPro, now });
+  const ids = [weeklyQuota.existingLaunchId, nextWeekQuota.existingLaunchId].filter((id): id is string => !!id);
+  const existing = new Map((await getLaunchesByIds(Array.from(new Set(ids)))).map((launch) => [launch.id, launch]));
 
-  const launches = (data || []) as (LaunchSlot & { block_id: string })[];
-  const availability = launchAvailability(launches, { isPro, now });
-  const [existing] = availability.existingLaunchId ? await getLaunchesByIds([availability.existingLaunchId]) : [];
+  const withLaunch = (quota: WeeklyQuota): SlotStatus => {
+    const launch = existing.get(quota.existingLaunchId ?? "");
+    return {
+      ...quota,
+      launch: launch
+        ? {
+            id: launch.id,
+            title: launch.title,
+            link: launch.link,
+            faviconUrl: launch.faviconUrl,
+            upvoteCount: launch.upvoteCount,
+            scheduledFor: hasLaunchWeekStarted(launch.launchWeek, now) ? null : launchWeekStartsAt(launch.launchWeek),
+          }
+        : null,
+    };
+  };
   return {
-    ...availability,
-    weeklyQuota: weeklyLaunchQuota(launches, { week: currentLaunchWeek(now), isPro }),
     isPro,
-    launch: existing
-      ? {
-          id: existing.id,
-          title: existing.title,
-          link: existing.link,
-          faviconUrl: existing.faviconUrl,
-          upvoteCount: existing.upvoteCount,
-        }
-      : null,
+    weeklyQuota: withLaunch(weeklyQuota),
+    nextWeekQuota: withLaunch(nextWeekQuota),
     launchedBlockIds: launches.map((launch) => launch.block_id),
   };
 }
@@ -280,7 +334,13 @@ export type CreateLaunchResult =
       error: "not_owner" | "no_link" | "already_launched" | "monthly_limit" | "missing_table";
     };
 
-/** Create a launch row for a project block. Week stays on the row for sponsors/history. */
+/** El índice de 20261228150000_weekly_builders_hunt_scheduling.sql. */
+const USER_WEEK_INDEX = "uq_project_launches_user_week";
+
+/**
+ * Create a launch row for a project block. `week` is the target week: the
+ * current one goes live now, a later one stays hidden until its Monday.
+ */
 export async function createLaunch(
   blockId: string,
   userId: string,
@@ -308,32 +368,36 @@ export async function createLaunch(
   if (existingError && !isMissingTable(existingError)) throw existingError;
   if (existing && existing.length > 0) return { ok: false, error: "already_launched" };
 
-  // Build of the Week: 1 product per builder per week, on every plan.
-  const quota = weeklyLaunchQuota(await getLaunchSlots(userId, week), { week, isPro });
-  if (isWeeklyLimitReached(quota)) return { ok: false, error: "weekly_limit", quota };
+  // 1 product per builder per target week on every plan, plus 1 per month on Free.
+  const readQuota = async () => weeklyLaunchQuota(await getLaunchSlots(userId), { week, isPro });
+  const quota = await readQuota();
+  if (quota.blockedBy === "weekly_limit") return { ok: false, error: "weekly_limit", quota };
+  if (quota.blockedBy === "monthly_limit") return { ok: false, error: "monthly_limit" };
 
-  // Free tier: also 1 launch per calendar month (any project).
-  if (!isPro) {
-    const now = new Date();
-    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
-    const { count, error: ce } = await db
-      .from("project_launches")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .gte("launched_at", monthStart);
-    if (!ce && (count || 0) >= 1) return { ok: false, error: "monthly_limit" };
-  }
-
+  // launched_at is when it goes live, so a scheduled launch neither ages nor
+  // uses up a month before its Monday. `scheduled` only records how it was
+  // created: visibility always comes from launch_week.
   const scheduled = compareWeeks(week, currentLaunchWeek()) > 0;
 
   const { data: inserted, error } = await db
     .from("project_launches")
-    .insert({ block_id: blockId, user_id: userId, launch_week: week, scheduled, featured: isPro })
+    .insert({
+      block_id: blockId,
+      user_id: userId,
+      launch_week: week,
+      scheduled,
+      featured: isPro,
+      ...(scheduled ? { launched_at: quota.startsAt } : {}),
+    })
     .select("id")
     .single();
 
   if (error) {
     if (isMissingTable(error)) return { ok: false, error: "missing_table" };
+    if (error.code === "23505" && error.message?.includes(USER_WEEK_INDEX)) {
+      // Dos pedidos a la vez: el otro llegó primero.
+      return { ok: false, error: "weekly_limit", quota: await readQuota() };
+    }
     if (error.code === "23505") return { ok: false, error: "already_launched" };
     throw error;
   }
@@ -360,7 +424,7 @@ export interface LaunchBadge {
   closeDays: number;
 }
 
-/** Badge data for a launched project block. Always live on the evergreen hunt. */
+/** Badge data for a launched project block. null while it is only scheduled. */
 export async function getLaunchBadge(blockId: string): Promise<LaunchBadge | null> {
   const db = createServiceRoleClient();
 
@@ -368,6 +432,7 @@ export async function getLaunchBadge(blockId: string): Promise<LaunchBadge | nul
     .from("project_launches")
     .select("launch_week, upvote_count")
     .eq("block_id", blockId)
+    .lte("launch_week", currentLaunchWeek())
     .order("launched_at", { ascending: false })
     .limit(1);
   if (error || !rows || rows.length === 0) return null;

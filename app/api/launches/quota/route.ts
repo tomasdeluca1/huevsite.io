@@ -4,8 +4,9 @@ import { getLaunchStatus } from "@/lib/launch-service";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/launches/quota: whether the signed-in builder can submit a build now
-// (weekly slot + Free monthly cap), plus the build that holds the slot if not.
+// GET /api/launches/quota: whether the signed-in builder can submit a build for
+// this week and for the next one (weekly slot + Free monthly cap), plus the build
+// that holds each slot if not. Own data only, so it includes scheduled builds.
 export async function GET() {
   const supabase = await createClient();
   const {

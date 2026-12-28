@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { hasLaunchWeekStarted, launchWeekStartsAt } from "@/lib/launch-week";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ async function recount(db: ReturnType<typeof createServiceRoleClient>, launchId:
 }
 
 // POST /api/launches/[id]/upvote — add the current user's upvote (idempotent).
+// A launch scheduled for a later week cannot be voted until its Monday 00:00 UTC.
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
   const supabase = await createClient();
   const {
@@ -28,6 +30,23 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
 
   const launchId = params.id;
   const db = createServiceRoleClient();
+
+  const { data: launch, error: launchError } = await db
+    .from("project_launches")
+    .select("launch_week")
+    .eq("id", launchId)
+    .maybeSingle();
+  if (launchError) {
+    if (isMissingTable(launchError)) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+    // 22P02 = the id is not a uuid.
+    if (launchError.code === "22P02") return NextResponse.json({ error: "not_found" }, { status: 404 });
+    console.error("[upvote] launch lookup error:", launchError);
+    return NextResponse.json({ error: "server_error" }, { status: 500 });
+  }
+  if (!launch) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!hasLaunchWeekStarted(launch.launch_week)) {
+    return NextResponse.json({ error: "not_started", startsAt: launchWeekStartsAt(launch.launch_week) }, { status: 403 });
+  }
 
   const { error } = await db
     .from("project_upvotes")

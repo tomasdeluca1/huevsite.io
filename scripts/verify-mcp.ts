@@ -17,6 +17,7 @@ import { PUBLISH_PROMPT, STARTER_PROMPT } from "../lib/mcp/guide";
 import { claudeConfig, cursorConfig, tokenConfig, vscodeConfig } from "../lib/mcp/install-links";
 import { generateMcpToken, hashMcpToken, parseBearer } from "../lib/mcp/tokens";
 import type { CreateLaunchResult } from "../lib/launch-service";
+import { launchWeekStartsAt, nextLaunchWeek } from "../lib/launch-week";
 import type { McpBlock, McpProfile, McpStore } from "../lib/mcp/types";
 import enMessages from "../messages/en.json";
 import esMessages from "../messages/es.json";
@@ -320,12 +321,17 @@ async function run() {
   const future = await announceLaunch(memory({
     blocks: [block({ id: "10000000-0000-4000-8000-000000000005", type: "project", data: { title: "Ship", link: "https://ship.dev" } })],
   }), USER, { project_id: "10000000-0000-4000-8000-000000000005", week: "2099-W01" });
-  ok("programar una semana futura pide Pro", !future.ok && future.error === "pro_required");
+  ok("programar más allá de la próxima semana pide Pro", !future.ok && future.error === "pro_required");
+  const nextWeek = await announceLaunch(memory({
+    blocks: [block({ id: "10000000-0000-4000-8000-000000000005", type: "project", data: { title: "Ship", link: "https://ship.dev" } })],
+  }), USER, { project_id: "10000000-0000-4000-8000-000000000005", week: nextLaunchWeek() });
+  ok("free agenda para la próxima semana y sabe cuándo se publica", nextWeek.ok && nextWeek.data.scheduled === true &&
+    nextWeek.data.live_at === launchWeekStartsAt(nextLaunchWeek()) && nextWeek.data.counts_for_avances === false);
 
   const ghostWeek = await announceLaunch(launchStore, USER, { project_id: "10000000-0000-4000-8000-000000000005", week: "2026-W99" });
   ok("una semana que no existe no se cuela como la actual", !ghostWeek.ok && ghostWeek.error === "invalid");
   const weekly = await announceLaunch(
-    { ...launchStore, createLaunch: async () => ({ ok: false, error: "weekly_limit", quota: { used: 1, limit: 1, launchWeek: "2026-W52", nextAvailableAt: "2026-12-28T00:00:00.000Z", existingLaunchId: "launch-1" } }) },
+    { ...launchStore, createLaunch: async () => ({ ok: false, error: "weekly_limit", quota: { used: 1, limit: 1, launchWeek: "2026-W52", startsAt: "2026-12-21T00:00:00.000Z", blockedBy: "weekly_limit", nextAvailableAt: "2026-12-28T00:00:00.000Z", existingLaunchId: "launch-1" } }) },
     USER,
     { project_id: "10000000-0000-4000-8000-000000000005" },
   );

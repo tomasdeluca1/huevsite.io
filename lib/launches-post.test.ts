@@ -6,7 +6,7 @@ import { RequestAsyncStorageWrapper } from "next/dist/server/async-storage/reque
 import { NextRequest } from "next/server";
 import { GET as GET_FEED, POST } from "@/app/api/launches/route";
 import { GET as GET_QUOTA } from "@/app/api/launches/quota/route";
-import { currentLaunchWeek } from "@/lib/launch-week";
+import { DELETE as UNVOTE, POST as VOTE } from "@/app/api/launches/[id]/upvote/route";
 
 // El camino entero (ruta + servicio) contra un PostgREST mínimo en memoria.
 
@@ -15,9 +15,9 @@ const BETO = "7f82fa55-8d26-4ead-89a1-b5a4d71f947b";
 const WEDNESDAY = "2026-12-16T15:00:00.000Z"; // 2026-W51
 const NEXT_MONDAY = "2026-12-21T00:00:00.000Z"; // 2026-W52
 
-type Launch = { id: string; block_id: string; user_id: string; launch_week: string; launched_at: string };
+type Launch = { id: string; block_id: string; user_id: string; launch_week: string; launched_at: string; upvote_count?: number; scheduled?: boolean };
 
-function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[] } = {}) {
+function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[], insertError = null as null | { code: string; message: string } } = {}) {
   const env = process.env;
   process.env = {
     ...env,
@@ -36,6 +36,7 @@ function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[] } 
       const cell = String(row[column]);
       if (op === "eq") return cell === value;
       if (op === "gte") return cell >= value;
+      if (op === "lte") return cell <= value;
       if (op === "in") return value.slice(1, -1).split(",").includes(cell);
       return assert.fail(`Unexpected filter ${column}=${filter}`);
     });
@@ -47,8 +48,9 @@ function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[] } 
     id, username: id.slice(0, 4), name: null, image: null, builder_score: 0,
     subscription_tier: pro.includes(id) ? "pro" : "free", pro_since: null,
   }));
+  const upvotes: Record<string, unknown>[] = [];
   const tables: Record<string, Record<string, unknown>[]> = {
-    project_launches: launches, blocks, profiles, project_upvotes: [], sponsor_bookings: [],
+    project_launches: launches, blocks, profiles, project_upvotes: upvotes, sponsor_bookings: [],
   };
 
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -57,24 +59,34 @@ function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[] } 
     const table = url.pathname.replace("/rest/v1/", "");
     const rows = tables[table] ?? assert.fail(`Unexpected request: ${url}`);
     if (init?.method === "POST") {
+      if (insertError && table === "project_launches") {
+        // El otro pedido ganó la carrera: su fila ya está.
+        launches.push({ id: "launch-race", block_id: `${ANA}-b`, user_id: ANA, launch_week: "2026-W51", launched_at: WEDNESDAY });
+        return Response.json(insertError, { status: 409 });
+      }
       const row = { id: `launch-${launches.length + 1}`, launched_at: new Date().toISOString(), ...JSON.parse(String(init.body)) };
       rows.push(row);
       return Response.json(row, { status: 201 });
     }
     const found = rows.filter((row) => matches(row, url.searchParams));
+    if (init?.method === "DELETE") {
+      for (const row of found) rows.splice(rows.indexOf(row), 1);
+      return new Response(null, { status: 204 });
+    }
     if (init?.method === "PATCH") {
       for (const row of found) Object.assign(row, JSON.parse(String(init.body)));
       return new Response(null, { status: 204 });
     }
+    if (url.searchParams.get("order") === "launch_week.desc") found.sort((a, b) => (String(a.launch_week) < String(b.launch_week) ? 1 : -1));
     const headers = { "content-range": `0-0/${found.length}` };
     if (init?.method === "HEAD") return new Response(null, { headers });
     const single = new Headers(init?.headers).get("accept")?.includes("vnd.pgrst.object");
     return Response.json(single ? found[0] : found, { headers });
   });
 
-  const run = (as: string | null, handler: (req: NextRequest) => Promise<Response>, body?: unknown) => {
+  const run = (as: string | null, handler: (req: NextRequest) => Promise<Response>, body?: unknown, query = "") => {
     viewer = as;
-    const req = new NextRequest("http://localhost/api/launches", body ? { method: "POST", body: JSON.stringify(body) } : undefined);
+    const req = new NextRequest(`http://localhost/api/launches${query}`, body ? { method: "POST", body: JSON.stringify(body) } : undefined);
     if (as) {
       req.cookies.set("sb-supabase-auth-token", JSON.stringify({
         access_token: "mock-access-token",
@@ -88,9 +100,12 @@ function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[] } 
   return {
     launches,
     blocks,
+    upvotes,
     launch: (as: string, block: "a" | "b", week?: string) => run(as, POST, { blockId: `${as}-${block}`, week }),
     quota: (as: string | null) => run(as, GET_QUOTA),
-    feed: (as: string | null) => run(as, GET_FEED),
+    feed: (as: string | null, query = "") => run(as, GET_FEED, undefined, query),
+    vote: (as: string | null, id: string) => run(as, (req) => VOTE(req, { params: { id } })),
+    unvote: (as: string | null, id: string) => run(as, (req) => UNVOTE(req, { params: { id } })),
     travel: (iso: string) => t.mock.timers.setTime(Date.parse(iso)),
   };
 }
@@ -99,7 +114,9 @@ test("the first launch of the week goes through", async (t) => {
   const { launch, launches } = setup(t);
   const response = await launch(ANA, "a");
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, launchId: "launch-1", week: "2026-W51" });
+  assert.deepEqual(await response.json(), {
+    ok: true, launchId: "launch-1", week: "2026-W51", scheduled: false, startsAt: "2026-12-14T00:00:00.000Z",
+  });
   assert.equal(launches.length, 1);
 });
 
@@ -170,32 +187,153 @@ test("a made-up week cannot be used to skip the limit", async (t) => {
   assert.equal(launches.length, 1);
 });
 
-test("the quota endpoint and the feed tell the UI whether the slot is taken", async (t) => {
+test("every plan can hold one build this week and one next week, never two in the same one", async (t) => {
+  for (const pro of [[ANA], []]) {
+    await t.test(pro.length ? "Pro" : "Free", async (t) => {
+      const { launch, launches, travel } = setup(t, { pro });
+      // Con la próxima semana en otro mes, Free también entra en las dos.
+      travel("2026-12-30T12:00:00.000Z"); // 2026-W53
+      assert.equal((await launch(ANA, "a")).status, 200);
+      const scheduled = await launch(ANA, "b", "2027-W01");
+      assert.equal(scheduled.status, 200);
+      assert.deepEqual(await scheduled.json(), {
+        ok: true, launchId: "launch-2", week: "2027-W01", scheduled: true, startsAt: "2027-01-04T00:00:00.000Z",
+      });
+      assert.deepEqual(launches.map((row) => [row.launch_week, row.scheduled, row.launched_at]), [
+        ["2026-W53", false, "2026-12-30T12:00:00.000Z"],
+        ["2027-W01", true, "2027-01-04T00:00:00.000Z"],
+      ]);
+    });
+  }
+});
+
+test("Free: the monthly cap also covers next week when it falls in the same month", async (t) => {
+  const { launch, launches } = setup(t, { pro: [] });
+  await launch(ANA, "a");
+  const response = await launch(ANA, "b", "2026-W52"); // lunes 21, sigue siendo diciembre
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "monthly_limit" });
+  assert.equal(launches.length, 1);
+});
+
+test("nobody on Free schedules past next week, and past weeks are rejected", async (t) => {
+  const { launch, launches } = setup(t, { pro: [BETO] });
+  const tooFar = await launch(ANA, "a", "2026-W53");
+  assert.equal(tooFar.status, 403);
+  assert.deepEqual(await tooFar.json(), { error: "pro_required_to_schedule" });
+  assert.equal((await launch(BETO, "a", "2026-W53")).status, 200, "Pro keeps what it had");
+  assert.deepEqual(await (await launch(ANA, "a", "2026-W50")).json(), { error: "past_week" });
+  assert.equal(launches.length, 1);
+});
+
+test("two requests at once: the unique index turns the loser into the weekly limit", async (t) => {
+  const { launch } = setup(t, {
+    insertError: { code: "23505", message: 'duplicate key value violates unique constraint "uq_project_launches_user_week"' },
+  });
+  const response = await launch(ANA, "a");
+  assert.equal(response.status, 429);
+  const { code, existingLaunchId } = await response.json();
+  assert.deepEqual([code, existingLaunchId], ["WEEKLY_LAUNCH_LIMIT", "launch-race"]);
+});
+
+const feedIds = async (response: Response) => (await response.json()).launches.map((item: { id: string }) => item.id);
+
+test("a scheduled build stays out of every public response until its Monday, then shows up by itself", async (t) => {
+  const { launch, feed, travel } = setup(t);
+  await launch(BETO, "a");
+  await launch(ANA, "a", "2026-W52");
+
+  const sneaky = ["", "?week=2026-W52", "?launch=launch-2", "?week=2026-W99", "?sort=new"];
+  travel("2026-12-20T23:59:59.999Z");
+  for (const query of sneaky) {
+    const body = await (await feed(BETO, query)).json();
+    assert.equal(body.week, "2026-W51", query);
+    assert.deepEqual(body.launches.map((item: { id: string }) => item.id), ["launch-1"], query);
+    assert.deepEqual(body.weeks, [{ week: "2026-W51", count: 1 }]);
+    assert.deepEqual(body.nextWeek, { week: "2026-W52", startsAt: NEXT_MONDAY, scheduledCount: 1 });
+    assert.equal(JSON.stringify(body).includes("launch-2"), false, "not even its id");
+  }
+
+  travel(NEXT_MONDAY);
+  const body = await (await feed(BETO)).json();
+  assert.equal(body.week, "2026-W52");
+  assert.deepEqual(body.launches.map((item: { id: string }) => item.id), ["launch-2"]);
+  assert.equal(body.launches[0].launchedAt, NEXT_MONDAY);
+  assert.deepEqual(body.weeks, [{ week: "2026-W52", count: 1 }, { week: "2026-W51", count: 1 }]);
+  assert.equal(body.nextWeek.scheduledCount, 0);
+});
+
+test("past weeks are reachable by ?week=, and a shared launch opens the week it ran", async (t) => {
+  const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  const { launch, feed } = setup(t, {
+    launches: [{ id, block_id: `${BETO}-a`, user_id: BETO, launch_week: "2026-W49", launched_at: "2026-12-02T12:00:00.000Z" }],
+  });
+  await launch(ANA, "a");
+  assert.deepEqual(await feedIds(await feed(null)), ["launch-2"]);
+  assert.deepEqual(await feedIds(await feed(null, "?week=2026-W49")), [id]);
+  assert.deepEqual(await feedIds(await feed(null, `?launch=${id}`)), [id]);
+  assert.deepEqual(await feedIds(await feed(null, `?launch=${id}%26week=2026-W51`)), [id], "the launch wins over a mangled week");
+  assert.deepEqual(await feedIds(await feed(null, "?week=2026-W48")), [], "an empty week is empty, not the current one");
+});
+
+test("the vote is rejected before the launch week starts and accepted from Monday 00:00 UTC", async (t) => {
+  const { launch, vote, unvote, upvotes, launches, travel } = setup(t);
+  await launch(ANA, "a", "2026-W52");
+  travel("2026-12-20T23:59:59.999Z");
+  for (const voter of [BETO, ANA]) {
+    const early = await vote(voter, "launch-1");
+    assert.equal(early.status, 403);
+    assert.deepEqual(await early.json(), { error: "not_started", startsAt: NEXT_MONDAY });
+  }
+  assert.equal(upvotes.length, 0);
+  assert.equal((await vote(BETO, "nope")).status, 404);
+  assert.equal((await vote(null, "launch-1")).status, 401);
+
+  travel(NEXT_MONDAY);
+  const onTime = await vote(BETO, "launch-1");
+  assert.equal(onTime.status, 200);
+  assert.deepEqual(await onTime.json(), { upvoteCount: 1, voted: true });
+  assert.equal(launches[0].upvote_count, 1);
+  assert.deepEqual(await (await unvote(BETO, "launch-1")).json(), { upvoteCount: 0, voted: false });
+});
+
+test("the quota endpoint and the feed tell the UI about both slots", async (t) => {
   const { launch, quota, feed } = setup(t);
   assert.equal((await quota(null)).status, 401);
-  assert.equal("weeklyQuota" in (await (await feed(null)).json()), false);
+  const anonymous = await (await feed(null)).json();
+  assert.equal("weeklyQuota" in anonymous || "nextWeekQuota" in anonymous, false);
 
-  const free = { used: 0, limit: 1, launchWeek: currentLaunchWeek(), nextAvailableAt: null, existingLaunchId: null };
+  const free = {
+    used: 0, limit: 1, launchWeek: "2026-W51", startsAt: "2026-12-14T00:00:00.000Z",
+    blockedBy: null, nextAvailableAt: null, existingLaunchId: null,
+  };
+  const nextFree = { ...free, launchWeek: "2026-W52", startsAt: NEXT_MONDAY };
   assert.deepEqual(await (await quota(ANA)).json(), {
-    blockedBy: null, nextAvailableAt: null, existingLaunchId: null, weeklyQuota: free, isPro: true, launch: null, launchedBlockIds: [],
+    isPro: true,
+    weeklyQuota: { ...free, launch: null },
+    nextWeekQuota: { ...nextFree, launch: null },
+    launchedBlockIds: [],
   });
 
   await launch(ANA, "a");
-  const used = { ...free, used: 1, nextAvailableAt: NEXT_MONDAY, existingLaunchId: "launch-1" };
+  const used = { ...free, used: 1, blockedBy: "weekly_limit", nextAvailableAt: NEXT_MONDAY, existingLaunchId: "launch-1" };
+  const slotLaunch = (n: string, extra: object) => ({
+    title: n, link: `https://${n}.dev`, faviconUrl: `https://www.google.com/s2/favicons?domain=${n}.dev&sz=128`, upvoteCount: 0, ...extra,
+  });
   assert.deepEqual(await (await quota(ANA)).json(), {
-    blockedBy: "weekly_limit",
-    nextAvailableAt: NEXT_MONDAY,
-    existingLaunchId: "launch-1",
-    weeklyQuota: used,
     isPro: true,
-    launch: {
-      id: "launch-1", title: "a", link: "https://a.dev",
-      faviconUrl: "https://www.google.com/s2/favicons?domain=a.dev&sz=128", upvoteCount: 0,
-    },
+    weeklyQuota: { ...used, launch: slotLaunch("a", { id: "launch-1", scheduledFor: null }) },
+    nextWeekQuota: { ...nextFree, launch: null },
     launchedBlockIds: [`${ANA}-a`],
   });
-  assert.deepEqual((await (await feed(ANA)).json()).weeklyQuota, used);
+  const mine = await (await feed(ANA)).json();
+  assert.deepEqual([mine.weeklyQuota, mine.nextWeekQuota], [used, nextFree]);
   assert.deepEqual((await (await feed(BETO)).json()).weeklyQuota, free);
+
+  await launch(ANA, "b", "2026-W52");
+  const both = await (await quota(ANA)).json();
+  assert.deepEqual(both.nextWeekQuota.launch, slotLaunch("b", { id: "launch-2", scheduledFor: NEXT_MONDAY }), "the owner sees it, marked as scheduled");
+  assert.equal(both.weeklyQuota.nextAvailableAt, "2026-12-28T00:00:00.000Z");
 });
 
 test("the quota endpoint warns a Free builder about the monthly cap before POST rejects it", async (t) => {
@@ -203,14 +341,14 @@ test("the quota endpoint warns a Free builder about the monthly cap before POST 
   await launch(ANA, "a");
   travel(NEXT_MONDAY); // semana libre, mes usado
   const status = await (await quota(ANA)).json();
-  assert.equal(status.blockedBy, "monthly_limit");
-  assert.equal(status.nextAvailableAt, "2027-01-01T00:00:00.000Z");
-  assert.equal(status.launch.title, "a");
+  assert.equal(status.weeklyQuota.blockedBy, "monthly_limit");
+  assert.equal(status.weeklyQuota.nextAvailableAt, "2027-01-01T00:00:00.000Z");
+  assert.equal(status.weeklyQuota.launch.title, "a");
   assert.equal(status.weeklyQuota.used, 0);
   assert.equal((await launch(ANA, "b")).status, 403);
 
-  travel(status.nextAvailableAt);
-  assert.equal((await (await quota(ANA)).json()).blockedBy, null);
+  travel(status.weeklyQuota.nextAvailableAt);
+  assert.equal((await (await quota(ANA)).json()).weeklyQuota.blockedBy, null);
 });
 
 test("launching stores the product favicon only when the project has none", async (t) => {

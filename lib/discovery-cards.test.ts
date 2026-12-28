@@ -21,7 +21,7 @@ function render(child: ReactElement) {
 const launch: LaunchFeedItem = {
   id: "l1", blockId: "b1", userId: "u1", title: "Ship", description: "Barcos", imageUrl: "https://ship.dev/og.png",
   faviconUrl: "", link: "https://ship.dev", stack: ["React"], status: null, launch: null, upvoteCount: 12, featured: false,
-  launchedAt: "2026-12-20T00:00:00Z", user: { username: "ana", name: "Ana", image: null, pro: false, builderScore: 1 },
+  launchWeek: "2026-W52", launchedAt: "2026-12-20T00:00:00Z", user: { username: "ana", name: "Ana", image: null, pro: false, builderScore: 1 },
 };
 const card = (extra: Partial<LaunchFeedItem> = {}, voted = false) =>
   render(createElement(LaunchCard, { launch: { ...launch, ...extra }, rank: 1, voted, highlighted: false, onVote() {} }));

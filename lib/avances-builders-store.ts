@@ -1,3 +1,4 @@
+import { currentLaunchWeek } from "@/lib/launch-week";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import {
   launchCandidate,
@@ -65,14 +66,14 @@ export function createSupabaseAvancesStore(): AvancesStore {
       const [liveLaunches, nullLaunched] = await Promise.all([
         db
           .from("project_launches")
-          .select("id, block_id, user_id, upvote_count, featured, launched_at, created_at, launch_week, scheduled")
-          .eq("scheduled", false)
+          .select("id, block_id, user_id, upvote_count, featured, launched_at, created_at, launch_week")
+          .lte("launch_week", currentLaunchWeek())
           .gte("launched_at", sinceIso)
           .limit(200),
         db
           .from("project_launches")
-          .select("id, block_id, user_id, upvote_count, featured, launched_at, created_at, launch_week, scheduled")
-          .eq("scheduled", false)
+          .select("id, block_id, user_id, upvote_count, featured, launched_at, created_at, launch_week")
+          .lte("launch_week", currentLaunchWeek())
           .is("launched_at", null)
           .gte("created_at", sinceIso)
           .limit(50),

@@ -81,7 +81,7 @@ import { TrialExpiredBlockChooser } from "@/components/dashboard/TrialExpiredBlo
 import { ProfileStudio } from "@/components/dashboard/ProfileStudio";
 import { ConfirmDeleteDialog } from "@/components/dashboard/ConfirmDeleteDialog";
 import { LaunchOnHuevsiteModal } from "@/components/dashboard/LaunchOnHuevsiteModal";
-import { hasLaunchIntent, withoutLaunchIntent, type CreateProjectResult, type ProjectDraft } from "@/lib/launch-submission";
+import { launchIntent, withoutLaunchIntent, type CreateProjectResult, type LaunchTarget, type ProjectDraft } from "@/lib/launch-submission";
 import { applyLinkOrder } from "@/lib/link-layout";
 import { parseLinkBoxStyle, parseProfileLayout, type LinkBoxStyle, type ProfileLayoutMode } from "@/lib/profile-layout";
 import { HuevLoader } from "@/components/ui/HuevLoader";
@@ -121,7 +121,7 @@ export default function DashboardPage() {
   const [isShareProfileOpen, setIsShareProfileOpen] = useState(false);
   const [shareCelebrate, setShareCelebrate] = useState(false);
   // El flujo "Postular build". blockId: el proyecto desde el que se abrió, si hubo uno.
-  const [submitBuild, setSubmitBuild] = useState<{ blockId: string | null } | null>(null);
+  const [submitBuild, setSubmitBuild] = useState<{ blockId: string | null; target?: LaunchTarget } | null>(null);
   const dashboardShareButtonRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const shareOpenerRef = useRef<HTMLButtonElement | null>(null);
@@ -470,8 +470,9 @@ export default function DashboardPage() {
   // cae en su lugar nuevo. Sin ?tab=, se abre Inicio en todos los dispositivos.
   useEffect(() => {
     // /dashboard?launch=1 (el rail de /feed) abre el flujo de postulación una sola vez.
-    if (hasLaunchIntent(window.location.search)) {
-      setSubmitBuild({ blockId: null });
+    const target = launchIntent(window.location.search);
+    if (target) {
+      setSubmitBuild({ blockId: null, target });
       window.history.replaceState(null, "", withoutLaunchIntent(window.location.href));
     }
     const params = new URLSearchParams(window.location.search);
@@ -2141,6 +2142,7 @@ export default function DashboardPage() {
         onClose={() => setSubmitBuild(null)}
         blocks={profile.blocks}
         initialBlockId={submitBuild?.blockId}
+        initialTarget={submitBuild?.target}
         atBlockLimit={publishedVisibleBlocks.length >= (isPro ? MAX_PRO_BLOCKS : MAX_FREE_BLOCKS + (profile.extraBlocksFromShare || 0))}
         onCreateProject={createProjectForLaunch}
         onEditProject={(project) => { setSubmitBuild(null); goTab("profile"); setEditingBlock(project); }}

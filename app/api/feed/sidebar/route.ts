@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { getActiveBuildersThisWeek } from "@/lib/showcase-service";
 import { getLaunches } from "@/lib/launch-service";
+import { currentLaunchWeek } from "@/lib/launch-week";
 import { BLOG_POSTS } from "@/lib/blog-data";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ export async function GET() {
 
   let weekTopLaunches: { title: string; username: string; upvoteCount: number }[] = [];
   try {
-    const { launches } = await getLaunches("trending");
+    const { launches } = await getLaunches(currentLaunchWeek(), "trending");
     weekTopLaunches = launches.slice(0, 3).map((l) => ({
       title: l.title,
       username: l.user.username,

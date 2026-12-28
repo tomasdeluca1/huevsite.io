@@ -177,7 +177,6 @@ const bAna = block({ id: "block-ana", user_id: ana.id, data: { title: "Nave", de
       launched_at: "2026-11-12T12:00:00.000Z",
       created_at: "2026-11-12T12:00:00.000Z",
       launch_week: "2026-W46",
-      scheduled: false,
     },
     { ...bAna, visible: false },
     ana
@@ -192,22 +191,23 @@ const bAna = block({ id: "block-ana", user_id: ana.id, data: { title: "Nave", de
   const subsite = projectCandidate({ ...bAna, sub_site_id: "sub-1" }, ana);
   check("bloque de sub-sitio no entra", subsite === null);
 
-  const scheduled = launchCandidate(
+  const scheduled = (now: string) => launchCandidate(
     {
       id: "l2",
       block_id: bAna.id,
       user_id: ana.id,
       upvote_count: 3,
       featured: true,
-      launched_at: "2026-11-12T12:00:00.000Z",
+      launched_at: "2026-11-16T00:00:00.000Z",
       created_at: "2026-11-12T12:00:00.000Z",
-      launch_week: "2026-W46",
-      scheduled: true,
+      launch_week: "2026-W47",
     },
     bAna,
-    ana
+    ana,
+    new Date(now)
   );
-  check("launch scheduled no esta live", scheduled === null);
+  check("un launch agendado no esta live antes de su lunes", scheduled("2026-11-15T23:59:59.999Z") === null);
+  check("un launch agendado entra desde el lunes 00:00 UTC", scheduled("2026-11-16T00:00:00.000Z")?.sourceId === "l2");
 
   const echo = updateCandidate(
     { id: "act-1", user_id: ana.id, created_at: "2026-11-12T13:00:00.000Z", data: { blockType: "project", blockId: bAna.id } },
@@ -235,7 +235,7 @@ const bAna = block({ id: "block-ana", user_id: ana.id, data: { title: "Nave", de
   check("la imagen de IG de un proyecto nuevo es la del proyecto, no la del perfil", projectImage(built?.imageUrl) && built!.imageUrl.includes("kind=new_project"));
   check("la imagen de IG de un avance es la del proyecto", projectImage(realUpdate?.imageUrl) && realUpdate!.imageUrl.includes("kind=update"));
   const liveLaunch = launchCandidate(
-    { id: "l3", block_id: bAna.id, user_id: ana.id, upvote_count: 2, featured: false, launched_at: "2026-11-12T12:00:00.000Z", created_at: "2026-11-12T12:00:00.000Z", launch_week: "2026-W46", scheduled: false },
+    { id: "l3", block_id: bAna.id, user_id: ana.id, upvote_count: 2, featured: false, launched_at: "2026-11-12T12:00:00.000Z", created_at: "2026-11-12T12:00:00.000Z", launch_week: "2026-W46" },
     bAna,
     ana
   );

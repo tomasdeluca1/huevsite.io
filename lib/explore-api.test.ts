@@ -12,8 +12,7 @@ const ROWS = [
   { id: "3", username: "caro", name: "Caro", gender: null },
 ];
 
-/** migrated = false: PostgREST responde como si profiles_explore no tuviera gender. */
-async function explore(t: TestContext, query: string, { migrated = true } = {}) {
+async function explore(t: TestContext, query: string) {
   const env = process.env;
   process.env = {
     ...env,
@@ -27,12 +26,7 @@ async function explore(t: TestContext, query: string, { migrated = true } = {}) 
     if (url.pathname === "/rest/v1/profiles") return Response.json([]);
     assert.equal(url.pathname, "/rest/v1/profiles_explore");
     queries.push(url.searchParams);
-    const filter = url.searchParams.get("gender");
-    if (filter && !migrated) {
-      return Response.json({ code: "42703", message: "column profiles_explore.gender does not exist" }, { status: 400 });
-    }
-    const rows = filter ? ROWS.filter((row) => `eq.${row.gender}` === filter) : ROWS;
-    return Response.json(rows, { headers: { "content-range": `0-${rows.length}/${rows.length}` } });
+    return Response.json(ROWS, { headers: { "content-range": `0-${ROWS.length}/${ROWS.length}` } });
   });
   const req = new NextRequest(`http://localhost/api/explore${query}`);
   const response = await RequestAsyncStorageWrapper.wrap(requestAsyncStorage, { req }, () => GET(req));
@@ -40,34 +34,25 @@ async function explore(t: TestContext, query: string, { migrated = true } = {}) 
   return { status: response.status, body, queries, names: body.profiles?.map((p: { username: string }) => p.username) };
 }
 
-test("explore filters by gender", async (t) => {
-  const { status, body, names } = await explore(t, "?gender=female");
-  assert.equal(status, 200);
-  assert.deepEqual(names, ["ana"]);
-  assert.equal("genderUnavailable" in body, false);
+test("an old ?gender= link is ignored and lists everyone", async (t) => {
+  for (const value of ["male", "female", "otro"]) {
+    const { status, body, queries, names } = await explore(t, `?gender=${value}`);
+    assert.equal(status, 200);
+    assert.deepEqual(names, ["ana", "beto", "caro"]);
+    assert.equal(queries.length, 1);
+    assert.equal(queries[0].has("gender"), false);
+    assert.equal("genderUnavailable" in body, false);
+  }
 });
 
-test("gender combines with country, search and sort", async (t) => {
+test("country, search, sort and paging still reach the query", async (t) => {
   const { queries } = await explore(t, "?gender=male&country=AR&q=beto&sort=followers");
   assert.equal(queries.length, 1);
-  assert.equal(queries[0].get("gender"), "eq.male");
   assert.equal(queries[0].get("country"), "in.(AR)");
   assert.match(queries[0].get("or") || "", /beto/);
   assert.match(queries[0].get("order") || "", /followers_count/);
-});
 
-test("an unknown gender shows everyone", async (t) => {
-  const { queries, names } = await explore(t, "?gender=otro");
-  assert.equal(queries[0].get("gender"), null);
-  assert.deepEqual(names, ["ana", "beto", "caro"]);
-});
-
-test("without the migration explore keeps working, unfiltered, and says so", async (t) => {
-  const { status, body, queries, names } = await explore(t, "?gender=female&country=AR", { migrated: false });
-  assert.equal(status, 200);
-  assert.equal(body.genderUnavailable, true);
-  assert.deepEqual(names, ["ana", "beto", "caro"]);
-  assert.equal(queries.length, 2);
-  assert.equal(queries[1].get("gender"), null);
-  assert.equal(queries[1].get("country"), "in.(AR)");
+  const { queries: [second] } = await explore(t, "?page=1&limit=24");
+  assert.equal(second.get("offset"), "24");
+  assert.equal(second.get("limit"), "24");
 });

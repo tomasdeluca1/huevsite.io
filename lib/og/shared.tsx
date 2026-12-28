@@ -26,6 +26,7 @@
 import type { ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
 import { hiResFaviconUrl } from "@/lib/favicon";
+import { currentLaunchWeek, hasLaunchWeekStarted } from "@/lib/launch-week";
 import { isPublicProjectBlock } from "@/lib/avances-builders";
 import { LOGO_DATA_URI, LOGO_HEIGHT, LOGO_WIDTH } from "@/lib/og/logo-data";
 import { fitText, TRACKING, type FitOptions } from "@/lib/og/text";
@@ -427,7 +428,8 @@ export async function fetchLaunchOg(launchId: string): Promise<LaunchOg | null> 
     );
     if (!lRes.ok) return null;
     const [launch] = (await lRes.json()) as any[];
-    if (!launch) return null;
+    // Un agendado no se adelanta: hasta su lunes, el link muestra la imagen genérica.
+    if (!launch || !hasLaunchWeekStarted(launch.launch_week)) return null;
 
     const [bRes, pRes] = await Promise.all([
       fetch(`${c.baseUrl}/rest/v1/blocks?id=eq.${launch.block_id}&select=data&limit=1`, {
@@ -476,7 +478,7 @@ export async function fetchTopLaunches(n: number): Promise<TopLaunch[]> {
   };
   try {
     // Se piden de más: un bloque o un perfil borrado no puede dejar un hueco.
-    const launches = await get(`project_launches?select=block_id,user_id,upvote_count&order=upvote_count.desc.nullslast,launched_at.desc&limit=${n * 2}`);
+    const launches = await get(`project_launches?select=block_id,user_id,upvote_count&launch_week=lte.${currentLaunchWeek()}&order=upvote_count.desc.nullslast,launched_at.desc&limit=${n * 2}`);
     if (launches.length === 0) return [];
     const ids = (key: string) => Array.from(new Set(launches.map((row) => row[key]))).join(",");
     const [blocks, profiles] = await Promise.all([
@@ -545,7 +547,7 @@ export async function fetchAvanceOg(
         cache: "no-store",
       }),
       kind === "launch" && launchId && UUID.test(launchId)
-        ? fetch(`${c.baseUrl}/rest/v1/project_launches?id=eq.${launchId}&block_id=eq.${blockId}&select=upvote_count&limit=1`, {
+        ? fetch(`${c.baseUrl}/rest/v1/project_launches?id=eq.${launchId}&block_id=eq.${blockId}&launch_week=lte.${currentLaunchWeek()}&select=upvote_count&limit=1`, {
             headers: c.headers,
             cache: "no-store",
           })

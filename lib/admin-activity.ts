@@ -209,8 +209,9 @@ const SOURCES: Source[] = [
     key: "project_launches",
     label: "lanzamientos",
     table: "project_launches",
-    columns: "id, block_id, user_id, launch_week, featured, scheduled, launched_at",
-    tsCol: "launched_at",
+    columns: "id, block_id, user_id, launch_week, featured, scheduled, created_at",
+    // launched_at de un agendado es un lunes futuro: acá interesa cuándo lo postuló.
+    tsCol: "created_at",
     userCol: "user_id",
     categories: ["lanzamientos"],
     limit: 30,
@@ -218,8 +219,8 @@ const SOURCES: Source[] = [
       userId: row.user_id,
       category: "lanzamientos",
       blockId: row.block_id,
-      text: (ctx) => `lanzó ${ctx.block(row.block_id) ?? "un proyecto"}`,
-      detail: join([row.launch_week, row.featured && "destacado", row.scheduled && "programado"]),
+      text: (ctx) => `${row.scheduled ? "agendó" : "lanzó"} ${ctx.block(row.block_id) ?? "un proyecto"}`,
+      detail: join([row.launch_week, row.featured && "destacado"]),
     }),
   },
   {

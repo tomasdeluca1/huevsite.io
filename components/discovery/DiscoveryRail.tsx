@@ -79,7 +79,7 @@ export function DiscoveryRail({
 }: {
   currentUserId?: string | null;
   weekLaunches?: RailWeekLaunch[];
-  /** false si ya usó su lugar de la semana. */
+  /** false si ya usó su lugar de esta semana y el de la próxima. */
   canSubmit?: boolean;
 }) {
   const t = useTranslations("discovery");
@@ -159,7 +159,7 @@ export function DiscoveryRail({
           </>
         ) : (
           <>
-            <p className="mb-3 text-pretty text-[13px] text-white/70">{t(currentUserId ? "railNotLaunched" : "railLoggedOut")}</p>
+            <p className="mb-3 text-pretty text-[13px] text-white/70">{t(currentUserId && weekLaunches ? "railNotLaunched" : "railLoggedOut")}</p>
             <Link href={currentUserId ? SUBMIT_BUILD_HREF : "/login"} className={`${PRIMARY_BUTTON} w-full !px-3 !text-[13px]`}>
               {currentUserId && <Rocket size={14} aria-hidden />}
               {t(currentUserId ? "railLaunchCta" : "railCreateCta")}

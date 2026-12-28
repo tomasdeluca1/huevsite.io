@@ -203,49 +203,26 @@ function restoreEnv(t: TestContext, keys: string[]) {
 function configureEnv(t: TestContext) {
   restoreEnv(t, [
     "RESEND_API_KEY",
-    "OPENROUTER_API_KEY",
+    "NOTIFY_EMAIL",
     "NEXT_PUBLIC_SITE_URL",
-    "TYPEFULLY_API_KEY",
     "NEXT_PUBLIC_SUPABASE_URL",
     "SUPABASE_SERVICE_ROLE_KEY",
     "CRON_SECRET",
   ]);
   process.env.RESEND_API_KEY = "re_test_winner_email";
-  process.env.OPENROUTER_API_KEY = "or_test_winner_email";
   process.env.NEXT_PUBLIC_SITE_URL = "https://huevsite.io";
-  delete process.env.TYPEFULLY_API_KEY;
+  delete process.env.NOTIFY_EMAIL;
 }
-
-const AI_OK = {
-  blogTitle: "Gianni builder",
-  blogExcerpt: "Una semana de Gianni",
-  blogTags: ["builder-de-la-semana"],
-  blogMarkdown: "# Gianni",
-  linkedinPost: "LinkedIn",
-  twitterPost: "Tweet https://huevsite.io/blog/builder-de-la-semana-giannidona-2026-w51",
-  instagramCaption: "IG",
-  instagramCarouselPrompt: "carousel",
-  instagramStoryPrompt: "story",
-};
 
 function mockNetwork(
   t: TestContext,
-  opts: { openRouter?: "ok" | "fail"; resend?: "ok" | "fail" } = {},
+  opts: { resend?: "ok" | "fail" } = {},
 ) {
   const calls: { url: string; body: string }[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const body = typeof init?.body === "string" ? init.body : "";
     calls.push({ url, body });
-
-    if (url.startsWith("https://openrouter.ai/")) {
-      if (opts.openRouter === "fail") {
-        return new Response("upstream down", { status: 502 });
-      }
-      return Response.json({
-        choices: [{ message: { content: JSON.stringify(AI_OK) } }],
-      });
-    }
 
     if (url.startsWith("https://api.resend.com/")) {
       if (opts.resend === "fail") {
@@ -266,16 +243,14 @@ const PROFILE = {
   id: "user-1",
   username: "giannidona",
   name: "Gianni",
-  tagline: "builder",
-  location: "AR",
-  github_handle: null,
-  image: null,
 };
 
-test("si OpenRouter falla igual se crea la entrevista y sale WinnerEmail", async (t) => {
+// mockNetwork falla ante cualquier URL que no sea Resend, así que estos tests
+// también prueban que elegir al ganador no llama a la IA.
+test("elegir al ganador crea la invitación y manda WinnerEmail, sin armar ninguna nota", async (t) => {
   configureEnv(t);
   const db = createFakeDb();
-  const calls = mockNetwork(t, { openRouter: "fail", resend: "ok" });
+  const calls = mockNetwork(t, { resend: "ok" });
   const { processWinnerForWeek } = await import("./bdls-content-pipeline");
 
   const result = await processWinnerForWeek(createFakeSupabase(db), {
@@ -288,7 +263,9 @@ test("si OpenRouter falla igual se crea la entrevista y sale WinnerEmail", async
   assert.equal(db.builder_interviews[0].builder_username, "giannidona");
   assert.equal(db.builder_interviews[0].status, "invited");
   assert.ok(db.builder_interviews[0].token);
-  assert.ok(db.builder_interviews[0].generation_error);
+  assert.equal(db.builder_interviews[0].intro_who_are_you, undefined);
+  assert.equal(db.builder_interviews[0].generated_blog_markdown, undefined);
+  assert.equal(db.blog_posts.length, 0);
   assert.equal(result.interviewId, db.builder_interviews[0].id);
   assert.ok(result.formUrl?.includes(db.builder_interviews[0].token));
   assert.equal(result.emailSent, true);
@@ -301,7 +278,7 @@ test("si OpenRouter falla igual se crea la entrevista y sale WinnerEmail", async
 test("si Resend devuelve { error } no reporta sent: true", async (t) => {
   configureEnv(t);
   const db = createFakeDb();
-  mockNetwork(t, { openRouter: "ok", resend: "fail" });
+  mockNetwork(t, { resend: "fail" });
   const { processWinnerForWeek } = await import("./bdls-content-pipeline");
 
   const result = await processWinnerForWeek(createFakeSupabase(db), {
@@ -317,7 +294,7 @@ test("si Resend devuelve { error } no reporta sent: true", async (t) => {
 test("el ganador manual dispara WinnerEmail", async (t) => {
   configureEnv(t);
   const db = createFakeDb();
-  const calls = mockNetwork(t, { openRouter: "ok", resend: "ok" });
+  const calls = mockNetwork(t, { resend: "ok" });
   const { processManualShowcaseWinner } = await import("./bdls-content-pipeline");
 
   const result = await processManualShowcaseWinner(createFakeSupabase(db), {
@@ -347,7 +324,7 @@ test("el ganador manual no duplica la invitación si ya existía para esa semana
       },
     ],
   });
-  mockNetwork(t, { openRouter: "fail", resend: "ok" });
+  mockNetwork(t, { resend: "ok" });
   const { processManualShowcaseWinner } = await import("./bdls-content-pipeline");
 
   const result = await processManualShowcaseWinner(createFakeSupabase(db), {
@@ -359,4 +336,25 @@ test("el ganador manual no duplica la invitación si ya existía para esa semana
   assert.equal(db.builder_interviews[0].token, "existing-token");
   assert.equal(result.formUrl, "https://huevsite.io/builder-de-la-semana/existing-token");
   assert.equal(result.emailSent, true);
+});
+
+test("una entrevista abierta de un ciclo anterior no se reusa", async (t) => {
+  configureEnv(t);
+  const db = createFakeDb({
+    builder_interviews: [
+      {
+        id: "interview-old",
+        token: "old-token",
+        builder_username: "giannidona",
+        status: "ready",
+        expires_at: new Date(Date.now() + 86400000).toISOString(),
+        invited_at: new Date(Date.now() - 21 * 86400000).toISOString(),
+      },
+    ],
+  });
+  mockNetwork(t);
+  const { processManualShowcaseWinner } = await import("./bdls-content-pipeline");
+  const result = await processManualShowcaseWinner(createFakeSupabase(db), { userId: "user-1", week: "2026-W51" });
+  assert.equal(db.builder_interviews.length, 2);
+  assert.doesNotMatch(result.formUrl!, /old-token/);
 });

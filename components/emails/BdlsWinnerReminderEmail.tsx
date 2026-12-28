@@ -23,7 +23,7 @@ const COPY = {
       title: "Todavía estás a tiempo",
       body: "te escribimos una vez más porque nos encantaría contar tu historia esta semana y solo falta tu entrevista. No hace falta que quede perfecta: contalo como te salga y nosotros lo ordenamos.",
       button: "Completar entrevista",
-      note: "Si esta semana no llegás, respondé este mail y lo coordinamos.",
+      note: "Es opcional: el link cierra el viernes a las 16 (hora de Argentina) y tu premio queda igual.",
     },
   },
   review: {

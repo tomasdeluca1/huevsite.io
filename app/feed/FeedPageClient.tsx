@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Activity as ActivityIcon, AlertCircle, ArrowUpRight, CalendarClock, Rocket, UserPlus, type LucideIcon } from "lucide-react";
 import { formatLaunchDate, isWeeklyLimitReached, type WeeklyQuota } from "@/lib/launch-limit";
+import type { BuildWinnerItem } from "@/lib/build-winner-service";
 import type { LaunchFeedItem } from "@/lib/launch-service";
 import { parseLaunchShareParams } from "@/lib/launch-share";
 import { parseLaunchSort, type LaunchSort } from "@/lib/launch-sort";
@@ -15,6 +16,7 @@ import { ActivityCard, type Activity } from "@/components/discovery/ActivityCard
 import { DiscoveryRail } from "@/components/discovery/DiscoveryRail";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { BuildOfTheWeek } from "@/components/discovery/BuildOfTheWeek";
+import { BuildWinnerCard } from "@/components/discovery/BuildWinnerCard";
 import { LaunchCard } from "@/components/discovery/LaunchCard";
 import { CARD, FOCUS_RING, PAGE_SHELL, PRIMARY_BUTTON, SCROLL_ROW, SECONDARY_BUTTON, STICKY_TOOLBAR } from "@/components/ui/classes";
 import { Segmented } from "@/components/ui/Segmented";
@@ -71,7 +73,14 @@ function ActivitySkeletons({ count }: { count: number }) {
   );
 }
 
-function FeedContent({ showBuildOfTheWeek }: { showBuildOfTheWeek: boolean }) {
+interface FeedPageProps {
+  /** El espacio del sponsor, no el premio. */
+  showBuildOfTheWeek: boolean;
+  /** El último Build of the Week. Sin ganador no se muestra nada. */
+  buildWinner?: BuildWinnerItem | null;
+}
+
+function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
   const t = useTranslations("feed");
   const locale = useLocale();
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -342,6 +351,8 @@ function FeedContent({ showBuildOfTheWeek }: { showBuildOfTheWeek: boolean }) {
         </div>
       )}
 
+      {buildWinner && <BuildWinnerCard build={buildWinner} />}
+
       <div className="flex flex-wrap items-center justify-between gap-x-6">
         <p className="min-w-0 flex-1 basis-72 text-pretty text-[13px] leading-relaxed text-white/65">
           <span className="font-bold text-white">{t("buildOfTheWeek")}.</span> {t("buildOfTheWeekRule")}
@@ -502,10 +513,10 @@ function FeedSkeleton() {
   );
 }
 
-export default function FeedPageClient({ showBuildOfTheWeek }: { showBuildOfTheWeek: boolean }) {
+export default function FeedPageClient(props: FeedPageProps) {
   return (
     <Suspense fallback={<FeedSkeleton />}>
-      <FeedContent showBuildOfTheWeek={showBuildOfTheWeek} />
+      <FeedContent {...props} />
     </Suspense>
   );
 }

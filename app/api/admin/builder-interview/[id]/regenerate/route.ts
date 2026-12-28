@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/admin-auth";
 import { generateInterviewContent } from "@/lib/openrouter";
-import { createTypefullyDraft, getTypefullyDraftUrl } from "@/lib/typefully";
 import { sendBuilderReviewReadyEmail } from "@/lib/bdls-autonomous";
 
 export const dynamic = "force-dynamic";
@@ -39,9 +38,10 @@ export async function POST(
     return NextResponse.json({ error: "Entrevista no encontrada." }, { status: 404 });
   }
 
-  // Need the builder's real answers to regenerate from — auto-synthesized
-  // winner rows (created by the cron without a submitted form) have these null.
-  if (!iv.intro_who_are_you && !iv.projects_main_project) {
+  // Need the builder's real answers to regenerate from. Older rows can hold
+  // answers the cron synthesized from the profile: form_submitted_at tells them
+  // apart.
+  if (!iv.form_submitted_at || (!iv.intro_who_are_you && !iv.projects_main_project)) {
     return NextResponse.json(
       { error: "Esta entrevista no tiene respuestas del builder para regenerar." },
       { status: 400 }
@@ -137,7 +137,7 @@ export async function POST(
   );
 
   // 4. Upsert the blog_post: prefer the already-linked row, then a slug match,
-  //    else insert. Always is_published=false so the admin still reviews it.
+  //    else insert. Always is_published=false until the builder approves it.
   let targetBlogId: string | null = iv.blog_post_id || null;
   if (!targetBlogId) {
     const { data: bySlug } = await supabase
@@ -194,37 +194,11 @@ export async function POST(
       .eq("id", iv.id);
   }
 
-  // 5. Typefully drafts (best-effort — never block the regen on these).
-  let xDraftId: number | null = null;
-  let xDraftUrl: string | null = null;
-  let liDraftId: number | null = null;
-  let liDraftUrl: string | null = null;
-  try {
-    const x = await createTypefullyDraft(generated.twitterPost);
-    xDraftId = x.id;
-    xDraftUrl = getTypefullyDraftUrl(x.id);
-  } catch (e) {
-    console.error("Typefully X draft error:", e);
-  }
-  try {
-    const li = await createTypefullyDraft(generated.linkedinPost);
-    liDraftId = li.id;
-    liDraftUrl = getTypefullyDraftUrl(li.id);
-  } catch (e) {
-    console.error("Typefully LinkedIn draft error:", e);
-  }
-
-  // 6. Finalize: status ready + draft refs + error cleared.
+  // 5. Finalize: status ready + error cleared. The builder approved the previous
+  // text, not this one, so the approval starts over.
   await supabase
     .from("builder_interviews")
-    .update({
-      status: "ready",
-      generation_error: null,
-      typefully_x_draft_id: xDraftId?.toString(),
-      typefully_x_draft_url: xDraftUrl,
-      typefully_linkedin_draft_id: liDraftId?.toString(),
-      typefully_linkedin_draft_url: liDraftUrl,
-    })
+    .update({ status: "ready", generation_error: null, builder_approved_at: null })
     .eq("id", iv.id);
 
   try {
@@ -247,7 +221,5 @@ export async function POST(
     success: true,
     status: "ready",
     blogPostId,
-    typefully_x_draft_url: xDraftUrl,
-    typefully_linkedin_draft_url: liDraftUrl,
   });
 }

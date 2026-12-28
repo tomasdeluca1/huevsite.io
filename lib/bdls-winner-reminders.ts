@@ -1,6 +1,6 @@
 import React from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { sendRenderedEmail } from "@/lib/email";
+import { emailFailure, sendRenderedEmail, type EmailFailure } from "@/lib/email";
 import { BdlsWinnerReminderEmail } from "@/components/emails/BdlsWinnerReminderEmail";
 import {
   BDLS_FOLLOWUP_WINDOW_DAYS,
@@ -10,22 +10,23 @@ import {
   isBdlsBuilderPending,
   type FollowupInterview,
 } from "@/lib/bdls-autonomous";
+import { sendOpsAlert } from "@/lib/ops-alert";
 
 // Días en UTC, con 0 = domingo. El ganador se elige el lunes, así que el primer
-// recordatorio cae el miércoles y el segundo el jueves, un día antes de la
-// alerta a Tomás. El día habilita el envío; cuál toca sale del contador.
+// recordatorio cae el miércoles y el segundo el jueves, un día antes del cierre
+// automático. El día habilita el envío; cuál toca sale del contador.
 export const BDLS_WINNER_REMINDER_WEEKDAYS = [3, 4];
-export const BDLS_ADMIN_ALERT_WEEKDAY = 5;
 export const MAX_BDLS_WINNER_REMINDERS = 2;
 // Mínimo desde el último mail de BDLS que recibió el builder (invitación, nota
 // lista o recordatorio). Menos de 24 porque Vercel no dispara a la hora exacta.
 export const BDLS_WINNER_REMINDER_MIN_GAP_HOURS = 20;
 
 const HOUR_MS = 60 * 60 * 1000;
+const FLOW = "BDLS · recordatorio al ganador";
 const REMINDER_COLS =
   "id, token, builder_name, builder_username, builder_email, status, invited_at, created_at, expires_at, form_submitted_at, builder_review_sent_at, builder_approved_at, winner_reminder_count, winner_reminder_sent_at, winner_reminder_error";
 
-export type WinnerReminderInterview = Omit<FollowupInterview, "admin_alerted_at"> & {
+export type WinnerReminderInterview = FollowupInterview & {
   id: string;
   token: string;
   builder_name: string | null;
@@ -64,10 +65,6 @@ const SUBJECTS = {
 
 export function isBdlsWinnerReminderDay(now: Date): boolean {
   return BDLS_WINNER_REMINDER_WEEKDAYS.includes(now.getUTCDay());
-}
-
-export function isBdlsAdminAlertDay(now: Date): boolean {
-  return now.getUTCDay() === BDLS_ADMIN_ALERT_WEEKDAY;
 }
 
 /** El recordatorio que le toca hoy a este builder, o null si no hay que escribirle. */
@@ -126,14 +123,14 @@ async function claimReminder(
     .eq("id", row.id)
     .eq("winner_reminder_count", row.winner_reminder_count)
     .select("id");
-  if (error) throw new Error(`No se pudo reclamar el envío: ${error.message}`);
+  if (error) throw error;
   return data?.length === 1;
 }
 
 async function deliverReminder(
   row: WinnerReminderInterview,
   mail: WinnerReminder
-): Promise<string | null> {
+): Promise<EmailFailure | null> {
   try {
     const result = await sendRenderedEmail({
       to: mail.to,
@@ -145,10 +142,9 @@ async function deliverReminder(
         actionUrl: mail.actionUrl,
       }),
     });
-    if (!result) return "RESEND_API_KEY is not configured";
-    return result.error ? result.error.message || "Resend send failed" : null;
+    return emailFailure(result);
   } catch (e: any) {
-    return e?.message || String(e);
+    return { message: e?.message || String(e), httpStatus: null };
   }
 }
 
@@ -166,19 +162,19 @@ export async function sendBdlsWinnerReminders(
       .from("builder_interviews")
       .select(REMINDER_COLS)
       .gte("invited_at", since);
-    if (error) throw new Error(error.message);
+    if (error) throw error;
 
     for (const row of (data || []) as WinnerReminderInterview[]) {
       const mail = nextWinnerReminder(row, now);
       if (!mail) continue;
       const username = row.builder_username;
 
-      let failure: string | null;
+      let failure: EmailFailure | null;
       try {
         if (!(await claimReminder(supabase, row, now))) continue;
         failure = await deliverReminder(row, mail);
       } catch (e: any) {
-        console.error("[bdls-winner-reminders] claim error:", row.id, e);
+        await sendOpsAlert({ flow: FLOW, service: "supabase", error: e });
         result.failed.push({ username, error: e?.message || String(e) });
         continue;
       }
@@ -188,18 +184,18 @@ export async function sendBdlsWinnerReminders(
         continue;
       }
 
-      console.error("[bdls-winner-reminders] email error:", row.id, failure);
-      result.failed.push({ username, error: failure });
+      await sendOpsAlert({ flow: FLOW, service: "resend", httpStatus: failure.httpStatus, error: failure.message });
+      result.failed.push({ username, error: failure.message });
       const { error: markErr } = await supabase
         .from("builder_interviews")
-        .update({ winner_reminder_error: failure })
+        .update({ winner_reminder_error: failure.message })
         .eq("id", row.id);
       if (markErr) {
         console.error("[bdls-winner-reminders] mark error:", row.id, markErr);
       }
     }
   } catch (e: any) {
-    console.error("[bdls-winner-reminders] error:", e);
+    await sendOpsAlert({ flow: FLOW, service: "supabase", error: e });
     result.error = e?.message || String(e);
   }
   return result;

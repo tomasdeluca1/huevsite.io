@@ -91,6 +91,15 @@ test("high-open transactional mail invites a Builders Hunt vote or a nomination"
   }
 });
 
+test("the winner mail offers the interview as optional and never promises a note without approval", async () => {
+  const html = await render(
+    createElement(WinnerEmail, { name: "Luz", username: "luz", week: "2026-W52", formUrl: "https://huevsite.io/f" }),
+  );
+  assert.match(html, /Es opcional/);
+  assert.match(html, /sale solo si la aprobás/);
+  assert.doesNotMatch(html, /borrador/);
+});
+
 test("weekly recap without a video pick links to the channel and keeps the sponsor and campaign links", async () => {
   const html = await render(
     createElement(WeeklyDigestEmail, {

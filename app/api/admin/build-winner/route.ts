@@ -4,8 +4,9 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { getWeekLaunches } from "@/lib/launch-service";
 import { addWeeks, compareWeeks, launchWeekStart } from "@/lib/launch-week";
 import { getCurrentWeek } from "@/lib/showcase-service";
-import { isMissingBuildWinnersTable, rankByVotes } from "@/lib/build-winner-service";
+import { rankByVotes } from "@/lib/build-winner-service";
 import { scoreService } from "@/lib/score-service";
+import { isMissingTable } from "@/lib/supabase/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
         .select("week, project_launch_id, user_id")
         .in("week", Array.from(new Set([week, ...weeks]))),
     ]);
-    if (error && !isMissingBuildWinnersTable(error)) throw error;
+    if (error && !isMissingTable(error)) throw error;
 
     const winners = new Map(((data || []) as WinnerRow[]).map((row) => [row.week, row]));
     const winner = winners.get(week);
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
     if (launch.launch_week !== week) return bad(`Ese lanzamiento es de la semana ${launch.launch_week}.`);
 
     const { data: previous, error: previousError } = await findWinner(week);
-    if (isMissingBuildWinnersTable(previousError)) return missingTable();
+    if (isMissingTable(previousError)) return missingTable();
     if (previousError) throw previousError;
 
     const { error } = await db
@@ -119,7 +120,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     const { data: previous, error: previousError } = await findWinner(week);
-    if (isMissingBuildWinnersTable(previousError)) return missingTable();
+    if (isMissingTable(previousError)) return missingTable();
     if (previousError) throw previousError;
     if (!previous) return NextResponse.json({ success: true, week });
 

@@ -103,7 +103,7 @@
     },
     "thankYou": {
       "title": "Thanks, {name}!",
-      "body": "Your interview has been submitted. We're generating your blog post and your social media posts. Tomas will review it and publish it soon.",
+      "body": "Your interview has been submitted. We're generating your story and your social posts. They go live as soon as you approve them.",
       "profileLabel": "Your profile on huevsite.io",
       "backToHome": "Back to huevsite.io"
     },
@@ -143,6 +143,8 @@
       "errorSaveAnswer": "We couldn't save your answer.",
       "notFoundTitle": "Invalid link",
       "notFoundBody": "We couldn't find any interview with this link.",
+      "closedTitle": "This story is closed",
+      "closedBody": "It closed without being published. Your Builder of the Week award and your featured profile stay the same.",
       "notReadyTitle": "Not ready yet",
       "notReadyBody": "We're generating your content. Open this link again in a few minutes.",
       "statusLabel": "(status: {status})",
@@ -194,8 +196,9 @@
         "feedbackSentBody": "We got your comments. We'll review them and send you the updated content again.",
         "regeneratedTitle": "Story updated",
         "regeneratedBody": "We applied your changes. Review the new version and approve it if it looks good.",
-        "revisionLimitTitle": "Automatic changes limit reached",
-        "revisionLimitBody": "We already applied 2 rounds of changes. We saved your comment and will handle it by hand.",
+        "lastRoundHint": "You've used both rounds of changes. If you ask for another one, the story closes without being published.",
+        "revisionLimitTitle": "Story closed without publishing",
+        "revisionLimitBody": "We already applied 2 rounds of changes, so this story won't be published. Your award and your featured profile stay the same.",
         "working": "We're working on your story...",
         "errorTitle": "Error",
         "feedbackLabel": "Comments (optional if you approve, required if you request changes)",
@@ -1604,7 +1607,9 @@
     "activityLoadError": "We couldn't load the activity.",
     "sponsorSlotLabel": "Featured sponsor",
     "buildOfTheWeekWinners": "See winners",
-    "exploreBuilders": "Explore builders"
+    "exploreBuilders": "Explore builders",
+    "buildWinnerVotes": "{count, plural, one {# vote} other {# votes}}",
+    "buildWinnerVisit": "View product"
   },
   "showcase": {
     "buildYours": "Build yours",

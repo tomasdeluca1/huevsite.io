@@ -1,10 +1,20 @@
-// Buffer GraphQL createPost. Used by sendTweet (X) and by the avances cron
-// for Instagram and LinkedIn. shareNow publishes immediately and does not
-// take a queue slot. Missing API key or channel id skips the channel.
+// Buffer GraphQL createPost. Used by sendTweet (X), by the avances cron and by
+// lib/social-deliveries.ts (Builder de la Semana and Build of the Week).
+// shareNow publishes immediately and does not take a queue slot. Missing API
+// key or channel id skips the channel. Errors carry the real HTTP status:
+// Buffer also answers 200 with a GraphQL error in the body.
 
 import { redactForLog, type ChannelAttempt } from "@/lib/avances-builders";
 
 const BUFFER_ENDPOINT = "https://api.buffer.com";
+
+/** What sendTweet throws, so callers can still read the HTTP status. */
+export class BufferPostError extends Error {
+  constructor(message: string, readonly httpStatus: number | null) {
+    super(message);
+    this.name = "BufferPostError";
+  }
+}
 
 const CREATE_POST = `
   mutation CreatePost($input: CreatePostInput!) {
@@ -81,12 +91,15 @@ export async function createBufferPost(input: {
       signal: AbortSignal.timeout(20_000),
     });
     const body = await res.json().catch(() => null);
-    if (!res.ok) return { status: "error", message: `http_${res.status}` };
     const parsed = parseBufferCreateBody(body);
-    if (!parsed.ok) return { status: "error", message: redactForLog(parsed.message) };
+    if (!res.ok) {
+      const detail = parsed.ok || parsed.message === "empty_response" ? "" : `: ${parsed.message}`;
+      return { status: "error", message: redactForLog(`http_${res.status}${detail}`), httpStatus: res.status };
+    }
+    if (!parsed.ok) return { status: "error", message: redactForLog(parsed.message), httpStatus: res.status };
     return { status: "posted", id: parsed.id };
   } catch (error) {
-    return { status: "error", message: redactForLog(error) };
+    return { status: "error", message: redactForLog(error), httpStatus: null };
   }
 }
 

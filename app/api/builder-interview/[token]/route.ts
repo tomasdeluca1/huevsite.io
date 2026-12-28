@@ -5,8 +5,8 @@ import {
   generateJointCarouselPrompt,
   type JointCarouselBuilder,
 } from "@/lib/openrouter";
-import { createTypefullyDraft, getTypefullyDraftUrl } from "@/lib/typefully";
 import { sendBuilderReviewReadyEmail } from "@/lib/bdls-autonomous";
+import { sendOpsAlert } from "@/lib/ops-alert";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -36,11 +36,13 @@ export async function GET(
     return NextResponse.json({ error: "Entrevista no encontrada." }, { status: 404 });
   }
 
-  if (new Date(interview.expires_at) < new Date()) {
+  // "expired" también es el cierre automático del viernes (lib/bdls-autonomous.ts).
+  if (interview.status === "expired" || new Date(interview.expires_at) < new Date()) {
     await supabase
       .from("builder_interviews")
       .update({ status: "expired" })
-      .eq("id", interview.id);
+      .eq("id", interview.id)
+      .neq("status", "published");
     return NextResponse.json({ error: "expired" }, { status: 410 });
   }
 
@@ -103,6 +105,10 @@ export async function POST(
     return NextResponse.json({ error: "Entrevista no encontrada." }, { status: 404 });
   }
 
+  if (interview.status === "expired") {
+    return NextResponse.json({ error: "Token expirado." }, { status: 410 });
+  }
+
   // Same gate as GET — accept submits while `invited` (initial flow)
   // or `ready` without a real form submit (builder upgrading the
   // cron-armed draft). After the builder submitted, lock the form.
@@ -119,6 +125,17 @@ export async function POST(
 
   try {
     const body = await request.json();
+
+    // Una entrevista vacía le dejaría a la IA inventar las respuestas.
+    const answered = [body.intro_who_are_you, body.projects_main_project].every(
+      (value) => typeof value === "string" && value.trim()
+    );
+    if (!answered) {
+      return NextResponse.json(
+        { error: "Contanos al menos quién sos y en qué proyecto estás." },
+        { status: 400 }
+      );
+    }
 
     const previousStatus = interview.status;
     const submittedAt = new Date().toISOString();
@@ -225,6 +242,7 @@ export async function POST(
         blogUrl,
       });
     } catch (aiError: any) {
+      await sendOpsAlert({ flow: "BDLS · generación de la nota", service: "openrouter", error: aiError });
       await supabase
         .from("builder_interviews")
         .update({
@@ -276,6 +294,7 @@ export async function POST(
               "id, status, builder_name, builder_username, intro_who_are_you, projects_main_project, projects_problem_solved, projects_stack"
             )
             .in("builder_username", usernames)
+            .not("form_submitted_at", "is", null)
             .in("status", ["submitted", "generating", "ready", "published"]);
 
           // Treat the row we just touched as "submitted" too — it's still
@@ -376,8 +395,8 @@ export async function POST(
     let blogPost: { id: string } | null = null;
     if (targetBlogId) {
       // Builder is upgrading a draft we (or the cron) already armed.
-      // Update in place; keep is_published=false so the admin still
-      // gets to review the regenerated copy.
+      // Update in place; keep is_published=false until the builder
+      // approves the note.
       const { error: updErr } = await supabase
         .from("blog_posts")
         .update({
@@ -422,38 +441,9 @@ export async function POST(
         .eq("id", interview.id);
     }
 
-    // Create Typefully drafts
-    let xDraftId: number | null = null;
-    let xDraftUrl: string | null = null;
-    let linkedinDraftId: number | null = null;
-    let linkedinDraftUrl: string | null = null;
-
-    try {
-      const xDraft = await createTypefullyDraft(generated.twitterPost);
-      xDraftId = xDraft.id;
-      xDraftUrl = getTypefullyDraftUrl(xDraft.id);
-    } catch (e) {
-      console.error("Typefully X draft error:", e);
-    }
-
-    try {
-      const liDraft = await createTypefullyDraft(generated.linkedinPost);
-      linkedinDraftId = liDraft.id;
-      linkedinDraftUrl = getTypefullyDraftUrl(liDraft.id);
-    } catch (e) {
-      console.error("Typefully LinkedIn draft error:", e);
-    }
-
-    // Update interview with draft refs and final status
     await supabase
       .from("builder_interviews")
-      .update({
-        status: "ready",
-        typefully_x_draft_id: xDraftId?.toString(),
-        typefully_x_draft_url: xDraftUrl,
-        typefully_linkedin_draft_id: linkedinDraftId?.toString(),
-        typefully_linkedin_draft_url: linkedinDraftUrl,
-      })
+      .update({ status: "ready" })
       .eq("id", interview.id);
 
     try {

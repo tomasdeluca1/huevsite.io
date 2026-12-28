@@ -1,6 +1,8 @@
 /**
- * LinkedIn auto-announcements for the huevsite.io company page, published
- * through the Typefully v2 API (the LinkedIn page is connected to the
+ * Community milestone and weekly digest posts for the huevsite.io LinkedIn
+ * page. Builder de la Semana and Build of the Week go out through Buffer
+ * instead (lib/social-deliveries.ts). These are published through the
+ * Typefully v2 API (the LinkedIn page is connected to the
  * "Huevsite" social set in Typefully, which handles LinkedIn auth/tokens).
  *
  * LinkedIn plain-text posts can't @mention people (mentions need URNs), so
@@ -53,37 +55,6 @@ export async function postToLinkedIn(text: string) {
   const data = await res.json();
   console.log("LinkedIn post published via Typefully, draft id:", data?.id);
   return data;
-}
-
-/**
- * Builder de la Semana announcement.
- */
-export async function postBuilderOfTheWeekLinkedIn(
-  winner: { name: string; username: string },
-  week: string,
-  finalists?: { name: string; count: number }[],
-  preview = false
-) {
-  const lines = [
-    `🏆 Builder de la Semana (${week})`,
-    "",
-    `Felicitaciones a ${winner.name} por ser elegido Builder de la Semana en huevsite 🥚`,
-    "",
-    `Mirá lo que está construyendo: ${SITE_URL}/${winner.username}`,
-  ];
-
-  if (finalists && finalists.length > 0) {
-    lines.push("", "También estuvieron en el podio:");
-    finalists.slice(0, 3).forEach((f, i) => {
-      lines.push(`${i === 0 ? "🥈" : i === 1 ? "🥉" : "🔹"} ${f.name} (${f.count} votos)`);
-    });
-  }
-
-  lines.push("", "#buildinpublic");
-
-  const text = lines.join("\n");
-  if (preview) return text;
-  return postToLinkedIn(text);
 }
 
 /**

@@ -1,5 +1,5 @@
-// Género opcional del perfil (filtro Hombre / Mujer de Explorar). null = no lo
-// cargó o prefiere no decirlo. Nunca se infiere del nombre.
+// Género opcional del perfil. null = no lo cargó o prefiere no decirlo. Nunca
+// se muestra ni se infiere del nombre.
 
 export const GENDERS = ["male", "female"] as const;
 

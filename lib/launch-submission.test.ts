@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { BlockData, ProjectBlockData } from "@/lib/profile-types";
-import { findProjectByUrl, hasLaunchIntent, submittableProjects, withoutLaunchIntent, SUBMIT_BUILD_HREF } from "./launch-submission";
+import { findProjectByUrl, launchIntent, submittableProjects, withoutLaunchIntent, SCHEDULE_BUILD_HREF, SUBMIT_BUILD_HREF } from "./launch-submission";
 
 const project = (id: string, extra: Partial<ProjectBlockData> = {}): ProjectBlockData => ({
   id, type: "project", order: 0, col_span: 1, row_span: 2, visible: true,
@@ -33,11 +33,13 @@ test("pasting the link of an existing project finds it instead of duplicating it
   assert.equal(findProjectByUrl(items, "   "), undefined);
 });
 
-test("the ?launch=1 intent is read once and removed without touching the rest of the URL", () => {
+test("the ?launch= intent is read once and removed without touching the rest of the URL", () => {
   assert.equal(SUBMIT_BUILD_HREF, "/dashboard?launch=1");
-  assert.equal(hasLaunchIntent("?launch=1"), true);
-  assert.equal(hasLaunchIntent("?launch=f3eb3815"), false);
-  assert.equal(hasLaunchIntent(""), false);
+  assert.equal(SCHEDULE_BUILD_HREF, "/dashboard?launch=next");
+  assert.equal(launchIntent("?launch=1"), "this");
+  assert.equal(launchIntent("?launch=next"), "next");
+  assert.equal(launchIntent("?launch=f3eb3815"), null);
+  assert.equal(launchIntent(""), null);
   assert.equal(withoutLaunchIntent("https://huevsite.io/dashboard?launch=1"), "/dashboard");
   assert.equal(withoutLaunchIntent("https://huevsite.io/dashboard?tab=stats&launch=1#x"), "/dashboard?tab=stats#x");
 });

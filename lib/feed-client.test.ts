@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import { NextIntlClientProvider } from "next-intl";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
@@ -9,10 +9,11 @@ import { createClient } from "@/lib/supabase/client";
 import messages from "@/messages/en.json";
 import FeedPageClient from "@/app/feed/FeedPageClient";
 
-test("Builders Hunt retries the selected sort and only shows empty after success", async (t) => {
-  const sort = "top";
-  const { window } = new JSDOM("<main></main>", { url: `http://localhost/feed?sort=${sort}` });
-  const { feed, discovery, nav } = messages;
+const { feed, discovery, nav, shared } = messages;
+
+/** Renderiza /feed con `respond` contestando GET /api/launches. */
+async function renderFeed(t: TestContext, search: string, respond: (params: URLSearchParams, attempt: number) => Response) {
+  const { window } = new JSDOM("<main></main>", { url: `http://localhost/feed${search}` });
   const globals = {
     window,
     self: window,
@@ -21,6 +22,8 @@ test("Builders Hunt retries the selected sort and only shows empty after success
     localStorage: window.localStorage,
     IS_REACT_ACT_ENVIRONMENT: true,
     BroadcastChannel: undefined,
+    requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
+    cancelAnimationFrame: clearTimeout,
   };
   const restoreGlobals = Object.entries(globals).map(([key, value]) => {
     const previous = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -46,7 +49,7 @@ test("Builders Hunt retries the selected sort and only shows empty after success
     process.env = env;
   });
 
-  const requestedSorts: (string | null)[] = [];
+  const requests: URLSearchParams[] = [];
   let started!: () => void;
   const requestStarted = new Promise<void>((resolve) => { started = resolve; });
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
@@ -60,11 +63,9 @@ test("Builders Hunt retries the selected sort and only shows empty after success
       latestPosts: [],
     });
     assert.equal(url.pathname, "/api/launches");
-    requestedSorts.push(url.searchParams.get("sort"));
+    requests.push(url.searchParams);
     started();
-    return requestedSorts.length === 1
-      ? Response.json({ error: "server_error" }, { status: 500 })
-      : Response.json({ sort, launches: [], votedIds: [] });
+    return respond(url.searchParams, requests.length);
   });
 
   const feedPage = createElement(PathnameContext.Provider, { value: "/feed" },
@@ -73,23 +74,101 @@ test("Builders Hunt retries the selected sort and only shows empty after success
     ),
   );
   await act(async () => root.render(createElement(NextIntlClientProvider, {
-    locale: "en", timeZone: "UTC", messages: { feed, discovery, nav }, children: feedPage,
+    locale: "en", timeZone: "UTC", messages: { feed, discovery, nav, shared }, children: feedPage,
   })));
   await act(async () => { await requestStarted; });
 
-  const alert = () => container.querySelector('[role="alert"]');
-  const empty = () => container.textContent?.includes(messages.feed.launchesEmptyTitle);
-  assert.ok(alert(), `Expected a load error, got: ${empty() ? "empty state" : "no alert"}`);
-  assert.equal(empty(), false);
-  const retry = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Retry");
-  assert.ok(retry, "Expected a Retry button");
-  await act(async () => retry.click());
+  const button = (label: string) => Array.from(container.querySelectorAll("button")).find((el) => el.textContent?.trim() === label);
+  const click = async (label: string) => {
+    const el = button(label);
+    assert.ok(el, `Expected a "${label}" button in: ${container.textContent}`);
+    await act(async () => el.click());
+  };
+  return { window, container, requests, button, click, text: () => container.textContent! };
+}
 
-  assert.deepEqual(requestedSorts, [sort, sort]);
+test("Builders Hunt retries the selected sort and only shows empty after success", async (t) => {
+  const { container, requests, click, text } = await renderFeed(t, "?sort=top", (_params, attempt) =>
+    attempt === 1
+      ? Response.json({ error: "server_error" }, { status: 500 })
+      : Response.json({ sort: "top", launches: [], votedIds: [] }));
+
+  const alert = () => container.querySelector('[role="alert"]');
+  assert.ok(alert(), "Expected a load error");
+  assert.equal(text().includes(feed.launchesEmptyTitle), false);
+  await click("Retry");
+
+  assert.deepEqual(requests.map((params) => params.get("sort")), ["top", "top"]);
   assert.equal(alert(), null);
-  assert.equal(empty(), true);
-  assert.equal(container.textContent?.includes("Previous week"), false);
-  assert.ok(container.textContent?.includes("Trending"));
-  assert.ok(container.textContent?.includes("Top voted"));
-  assert.ok(container.textContent?.includes("Recent"));
+  assert.ok(text().includes(feed.launchesEmptyTitle));
+  for (const label of ["Trending", "Top voted", "Recent"]) assert.ok(text().includes(label));
+});
+
+const item = (id: string, launchWeek: string) => ({
+  id, blockId: `b-${id}`, userId: `u-${id}`, title: `Build ${id}`, description: "", imageUrl: "", faviconUrl: "", link: `https://${id}.dev`,
+  stack: [], status: null, launch: null, upvoteCount: 1, featured: false, launchedAt: "2026-12-29T00:00:00.000Z", launchWeek,
+  user: { username: id, name: id, image: null, pro: false, builderScore: 1 },
+});
+/** El servidor un miércoles de la 2026-W53, con historial y 2 agendados. */
+const server = (params: URLSearchParams) => {
+  const week = params.get("launch") ? "2026-W50" : params.get("week") ?? "2026-W53";
+  return Response.json({
+    week, currentWeek: "2026-W53", votedIds: [],
+    launches: week === "2026-W51" ? [] : [item(week, week)],
+    weeks: [{ week: "2026-W53", count: 1 }, { week: "2026-W52", count: 3 }, { week: "2026-W50", count: 1 }],
+    nextWeek: { week: "2027-W01", startsAt: "2027-01-04T00:00:00.000Z", scheduledCount: 2 },
+  });
+};
+const freeze = (t: TestContext) => t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-30T12:00:00.000Z") });
+
+test("the feed opens on the current week, with the scheduled count and a way to schedule", async (t) => {
+  freeze(t);
+  const { container, requests, text } = await renderFeed(t, "", server);
+  assert.equal(requests[0].has("week"), false);
+  assert.match(text(), /Build 2026-W53/);
+  assert.ok(text().includes(feed.launchesOfWeek));
+  assert.match(text(), /2 builds are scheduled for next week/);
+  const cta = container.querySelector('a[href="/dashboard?launch=next"]');
+  assert.equal(cta?.textContent, feed.scheduleCta);
+  assert.ok(container.querySelector('a[href="/builders-de-la-semana?tab=builds"]'));
+});
+
+test("past weeks can be picked from the feed, and coming back is one click", async (t) => {
+  freeze(t);
+  const { window, container, requests, click, text } = await renderFeed(t, "", server);
+  const trigger = container.querySelector<HTMLButtonElement>(`button[aria-label="${feed.weekSelectLabel}"]`)!;
+  assert.ok(trigger, "the history selector is on the page");
+  await act(async () => trigger.click());
+  const options = Array.from(window.document.querySelectorAll<HTMLElement>('[role="option"]'));
+  assert.deepEqual(options.map((option) => option.textContent), ["This week", "Dec 21 – Dec 27 · 3 builds", "Dec 7 – Dec 13 · 1 build"]);
+  await act(async () => options[1].click());
+
+  assert.equal(requests.at(-1)!.get("week"), "2026-W52");
+  assert.equal(window.location.search, "?week=2026-W52");
+  assert.match(text(), /Build 2026-W52/);
+  assert.ok(text().includes(feed.weekPastTitle));
+  assert.equal(text().includes("scheduled for next week"), false);
+
+  await click(feed.weekBack);
+  assert.equal(requests.at(-1)!.has("week"), false);
+  assert.equal(window.location.search, "");
+  assert.match(text(), /Build 2026-W53/);
+});
+
+test("old links keep working: ?week= opens that week, ?launch= the one it ran, and a future week the current one", async (t) => {
+  for (const [search, week, launch, shown] of [
+    ["?week=2026-W52", "2026-W52", null, /Dec 21 – Dec 27/],
+    ["?week=2026-W51", "2026-W51", null, new RegExp(feed.weekPastEmpty)],
+    ["?launch=0f8fad5b-d9cb-469f-a165-70867728950e", null, "0f8fad5b-d9cb-469f-a165-70867728950e", /Dec 7 – Dec 13/],
+    ["?week=2027-W01", null, null, /Build 2026-W53/],
+    ["?week=basura", null, null, /Build 2026-W53/],
+  ] as const) {
+    await t.test(search, async (t) => {
+      freeze(t);
+      const { requests, text } = await renderFeed(t, search, server);
+      assert.deepEqual([requests[0].get("week"), requests[0].get("launch")], [week, launch]);
+      assert.equal(requests.length, 1);
+      assert.match(text(), shown);
+    });
+  }
 });

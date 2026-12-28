@@ -3,12 +3,18 @@ import type { BlockData, ProjectBlockData } from "@/lib/profile-types";
 // Lógica pura del flujo "Postular build" del dashboard. Los topes viven en
 // lib/launch-limit.ts y los aplica el servidor.
 
+/** Para qué semana se postula: la que está en curso o la próxima. */
+export type LaunchTarget = "this" | "next";
+
 export const LAUNCH_INTENT_PARAM = "launch";
 /** Abre el dashboard con el flujo de postulación arriba. */
 export const SUBMIT_BUILD_HREF = `/dashboard?${LAUNCH_INTENT_PARAM}=1`;
+/** Lo mismo, con la próxima semana ya elegida. */
+export const SCHEDULE_BUILD_HREF = `/dashboard?${LAUNCH_INTENT_PARAM}=next`;
 
-export function hasLaunchIntent(search: string): boolean {
-  return new URLSearchParams(search).get(LAUNCH_INTENT_PARAM) === "1";
+export function launchIntent(search: string): LaunchTarget | null {
+  const value = new URLSearchParams(search).get(LAUNCH_INTENT_PARAM);
+  return value === "1" ? "this" : value === "next" ? "next" : null;
 }
 
 /** El mismo path sin el pedido de abrir el modal, para que un refresh no lo reabra. */

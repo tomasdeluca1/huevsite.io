@@ -76,6 +76,26 @@ export function compareWeeks(a: string, b: string): number {
   return 0;
 }
 
+/** La semana que arranca el próximo lunes 00:00 UTC. */
+export function nextLaunchWeek(now = new Date()): string {
+  return addWeeks(currentLaunchWeek(now), 1);
+}
+
+/** Lunes 00:00 UTC en que arranca la semana (ISO). null si la semana no existe. */
+export function launchWeekStartsAt(week: string): string | null {
+  const monday = launchWeekStart(week);
+  return monday && `${monday}T00:00:00.000Z`;
+}
+
+/**
+ * Si los lanzamientos de esa semana ya se pueden ver y votar. Se deriva siempre
+ * de la fecha: nada tiene que "publicar" un agendado cuando llega el lunes. En
+ * SQL es `launch_week <= currentLaunchWeek()`, porque 'YYYY-Wxx' ordena como texto.
+ */
+export function hasLaunchWeekStarted(week: string, now = new Date()): boolean {
+  return !!launchWeekStart(week) && compareWeeks(week, currentLaunchWeek(now)) <= 0;
+}
+
 /** Whole days remaining until the current ISO week closes (Sunday 23:59 UTC). */
 export function daysUntilWeekClose(): number {
   const p = parseWeek(currentLaunchWeek());

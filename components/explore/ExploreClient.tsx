@@ -7,17 +7,10 @@ import { Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
 
 import { BuilderCard, BuilderCardSkeleton, type ExploreProfile } from "@/components/explore/BuilderCard";
 import { ScoreInfoModal } from "@/components/social/ScoreInfoModal";
-import { FOCUS_RING, SCROLL_ROW, SECONDARY_BUTTON, STICKY_TOOLBAR } from "@/components/ui/classes";
-import { Segmented } from "@/components/ui/Segmented";
+import { FOCUS_RING, SECONDARY_BUTTON, STICKY_TOOLBAR } from "@/components/ui/classes";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { CONTINENTS, CONTINENT_LABELS, countriesByContinent, countryName, flagEmoji, type Continent } from "@/lib/countries";
-import {
-  getInitialExploreGender,
-  getInitialExploreSearch,
-  getUpdatedExploreGenderUrl,
-  getUpdatedExploreSearchUrl,
-} from "@/lib/explore-search";
-import { normalizeGender, type Gender } from "@/lib/gender";
+import { getInitialExploreSearch, getUpdatedExploreSearchUrl } from "@/lib/explore-search";
 import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 const SORTS = [
@@ -32,7 +25,6 @@ const SORTS = [
 const STORAGE = {
   search: "huevsite_explore_search",
   sort: "huevsite_explore_sort",
-  gender: "huevsite_explore_gender",
   continent: "huevsite_explore_continent",
   country: "huevsite_explore_country",
   lastActivity: "huevsite_explore_last_activity",
@@ -41,6 +33,8 @@ const FILTERS_TTL_MS = 20 * 60 * 1000;
 
 /** Los filtros de la última visita, si fue hace menos de 20 minutos. */
 function readStoredFilters(): Partial<Record<keyof typeof STORAGE, string>> {
+  // El filtro por género ya no existe: se limpia lo que haya quedado guardado.
+  localStorage.removeItem("huevsite_explore_gender");
   const lastActivity = Number(localStorage.getItem(STORAGE.lastActivity));
   if (lastActivity && Date.now() - lastActivity > FILTERS_TTL_MS) {
     Object.values(STORAGE).forEach((key) => localStorage.removeItem(key));
@@ -58,11 +52,9 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
   const locale = useLocale();
   const params = useSearchParams();
   const urlSearch = params.get("q");
-  const urlGender = params.get("gender");
 
   const [search, setSearch] = useState(urlSearch ?? "");
   const [sort, setSort] = useState<string>("score");
-  const [gender, setGender] = useState<Gender | null>(normalizeGender(urlGender));
   // Un país le gana a un continente; nunca hay dos lugares a la vez.
   const [country, setCountry] = useState("");
   const [continent, setContinent] = useState("");
@@ -74,7 +66,6 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [loadError, setLoadError] = useState<"initial" | "more" | null>(null);
-  const [genderUnavailable, setGenderUnavailable] = useState(false);
   // One controller per query. Load more and the initial retry share its signal;
   // a newer query aborts it so a late response cannot overwrite the new results.
   const querySignal = useRef<AbortSignal | null>(null);
@@ -82,9 +73,9 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
   const scoreOpenerRef = useRef<HTMLButtonElement>(null);
 
   // What the URL last said, so our own replaceState is not read back as a navigation.
-  const lastUrl = useRef({ search: urlSearch, gender: urlGender });
-  // Filters the user has not touched since arriving: the URL is only rewritten after a change.
-  const untouched = useRef({ search, gender });
+  const lastUrlSearch = useRef(urlSearch);
+  // The search the user has not touched since arriving: the URL is only rewritten after a change.
+  const untouchedSearch = useRef(search);
   const restored = useRef(false);
 
   // Runs before the save effect below, and after hydration so the first render matches the server.
@@ -93,20 +84,17 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
     restored.current = true;
     const stored = readStoredFilters();
     const nextSearch = getInitialExploreSearch(urlSearch ?? undefined, () => stored.search ?? null);
-    const nextGender = getInitialExploreGender(urlGender ?? undefined, () => stored.gender ?? null);
-    untouched.current = { search: nextSearch, gender: nextGender };
+    untouchedSearch.current = nextSearch;
     setSearch(nextSearch);
-    setGender(nextGender);
     if (SORTS.some((option) => option.value === stored.sort)) setSort(stored.sort!);
     setCountry(stored.country ?? "");
     setContinent(stored.continent ?? "");
   }, []);
 
   useEffect(() => {
-    if (lastUrl.current.search !== urlSearch && urlSearch !== null) setSearch(urlSearch);
-    if (lastUrl.current.gender !== urlGender) setGender(normalizeGender(urlGender));
-    lastUrl.current = { search: urlSearch, gender: urlGender };
-  }, [urlSearch, urlGender]);
+    if (lastUrlSearch.current !== urlSearch && urlSearch !== null) setSearch(urlSearch);
+    lastUrlSearch.current = urlSearch;
+  }, [urlSearch]);
 
   useEffect(() => {
     // Clear the "from explore" flag on mount so navigation doesn't stick
@@ -114,7 +102,6 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
 
     localStorage.setItem(STORAGE.search, search);
     localStorage.setItem(STORAGE.sort, sort);
-    localStorage.setItem(STORAGE.gender, gender ?? "");
     localStorage.setItem(STORAGE.continent, continent);
     localStorage.setItem(STORAGE.country, country);
     localStorage.setItem(STORAGE.lastActivity, Date.now().toString());
@@ -131,7 +118,7 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search, sort, gender, continent, country]);
+  }, [search, sort, continent, country]);
 
   // Store profile list for navigation context
   useEffect(() => {
@@ -141,13 +128,11 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
   }, [profiles]);
 
   const syncUrl = () => {
-    if (untouched.current.search === search && untouched.current.gender === gender) return;
-    untouched.current = { search, gender };
-    const withSearch = getUpdatedExploreSearchUrl(window.location.href, search);
-    const withGender = getUpdatedExploreGenderUrl((withSearch ?? window.location).href, gender);
-    const next = withGender ?? withSearch;
+    if (untouchedSearch.current === search) return;
+    untouchedSearch.current = search;
+    const next = getUpdatedExploreSearchUrl(window.location.href, search);
     if (!next) return;
-    lastUrl.current = { search: next.searchParams.get("q"), gender: next.searchParams.get("gender") };
+    lastUrlSearch.current = next.searchParams.get("q");
     window.history.replaceState(null, "", next);
   };
 
@@ -168,7 +153,6 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
         country,
         continent,
       });
-      if (gender) query.set("gender", gender);
       const res = await fetch(`/api/explore?${query}`, { signal });
       if (!res.ok) throw new Error(`Explore API returned ${res.status}`);
       const data = await res.json();
@@ -176,7 +160,6 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
       const loaded: ExploreProfile[] = data.profiles || [];
       setProfiles((prev) => (reset ? loaded : [...prev, ...loaded]));
       if (typeof data.count === "number") setTotal(data.count);
-      setGenderUnavailable(data.genderUnavailable === true);
       setHasMore(data.hasMore);
       setPage(pageToLoad);
     } catch (e) {
@@ -225,14 +208,8 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
     setCountry(isContinent ? "" : value);
   };
 
-  const activeGender = genderUnavailable ? null : gender;
   const chips = [
     search.trim() && { id: "search", label: `“${search.trim()}”`, clear: () => setSearch("") },
-    activeGender && {
-      id: "gender",
-      label: t(activeGender === "male" ? "genderMale" : "genderFemale"),
-      clear: () => setGender(null),
-    },
     country && { id: "country", label: `${flagEmoji(country)} ${countryName(country, locale)}`, clear: () => setCountry("") },
     continent && {
       id: "continent",
@@ -243,7 +220,6 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
 
   const clearFilters = () => {
     setSearch("");
-    setGender(null);
     setCountry("");
     setContinent("");
   };
@@ -298,18 +274,7 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
           </button>
         </div>
 
-        <div role="group" aria-label={t("filtersLabel")} className={`${SCROLL_ROW} lg:flex-nowrap`}>
-          <Segmented
-            label={t("genderLabel")}
-            value={activeGender ?? "all"}
-            onChange={(value) => setGender(normalizeGender(value))}
-            disabled={genderUnavailable}
-            options={[
-              { value: "all", label: t("genderAll") },
-              { value: "male", label: t("genderMale") },
-              { value: "female", label: t("genderFemale") },
-            ]}
-          />
+        <div role="group" aria-label={t("filtersLabel")} className="grid grid-cols-2 gap-2 lg:flex lg:shrink-0">
           <Select
             options={placeOptions}
             value={continent ? `${CONTINENT_PREFIX}${continent}` : country}
@@ -319,7 +284,7 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
             emptyLabel={t("placeEmpty")}
             ariaLabel={t("placeLabel")}
             minPanelWidth={280}
-            className={`h-[54px] max-w-[200px] shrink-0 whitespace-nowrap px-3.5 text-[13px] font-bold md:h-[46px] ${CONTROL}`}
+            className={`h-[46px] w-full min-w-0 whitespace-nowrap px-3.5 text-[13px] font-bold lg:w-auto lg:max-w-[200px] ${CONTROL}`}
           />
           <Select
             options={SORTS.map((option) => ({ value: option.value, label: t(option.key) }))}
@@ -327,7 +292,7 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
             onChange={setSort}
             ariaLabel={t("sortBy")}
             minPanelWidth={220}
-            className={`h-[54px] shrink-0 whitespace-nowrap px-3.5 text-[13px] font-bold md:h-[46px] ${CONTROL}`}
+            className={`h-[46px] w-full min-w-0 whitespace-nowrap px-3.5 text-[13px] font-bold lg:w-auto ${CONTROL}`}
           />
         </div>
       </div>
@@ -350,12 +315,6 @@ export function ExploreClient({ initialTotal }: { initialTotal: number }) {
         ))}
         {chips.length > 0 && clearButton}
       </div>
-
-      {genderUnavailable && (
-        <p role="status" className="mb-4 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-pretty text-sm text-white/75">
-          {t("genderUnavailable")}
-        </p>
-      )}
 
       <ScoreInfoModal isOpen={isScoreInfoOpen} onClose={() => setIsScoreInfoOpen(false)} returnFocusRef={scoreOpenerRef} />
 

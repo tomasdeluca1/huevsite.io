@@ -79,6 +79,24 @@ test("elige, guarda, avisa y publica con la imagen del lanzamiento", async (t) =
   assert.equal(state.alerts().length, 0);
 });
 
+test("cierra con los agendados de la semana anterior e ignora los de semanas posteriores", async (t) => {
+  const early = "2026-12-21T00:00:00.000Z"; // agendado en la W51: se publicó este lunes
+  const state = setup(t, [
+    { ...launch("a", 3), scheduled: false },
+    { ...launch("b", 8, early), scheduled: true, created_at: "2026-12-17T12:00:00Z" },
+    { ...launch("c", 50, "2026-12-28T00:00:00.000Z", "2026-W53"), scheduled: true, created_at: "2026-12-24T12:00:00Z" },
+    { ...launch("d", 60, "2027-01-04T00:00:00.000Z", "2027-W01"), scheduled: true },
+    { ...launch("e", 70, "2026-12-16T12:00:00Z", "2026-W51"), scheduled: false },
+  ]);
+  const { json } = await run();
+  assert.deepEqual([json.week, json.winner.launchId, json.winner.votes], [WEEK, "b", 8]);
+
+  // El lunes siguiente le toca al que estaba agendado para esa semana.
+  state.advance(7 * 24 * 60 * 60 * 1000);
+  const next = await run();
+  assert.deepEqual([next.json.week, next.json.winner.launchId], ["2026-W53", "c"]);
+});
+
 test("un título larguísimo entra en X", async (t) => {
   const state = setup(t, [launch("a", 1)]);
   state.rows("blocks")[0].data.title = "Título ".repeat(80);

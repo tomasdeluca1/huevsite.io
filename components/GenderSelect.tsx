@@ -5,8 +5,8 @@ import { Select } from "@/components/ui/Select";
 import { GENDERS } from "@/lib/gender";
 
 /**
- * Picker for the optional profile gender. It powers the Explore filter and is
- * never shown on the profile. Empty value = not set / prefers not to say.
+ * Picker for the optional profile gender. It is never shown on the profile.
+ * Empty value = not set / prefers not to say.
  */
 export default function GenderSelect({
   value,

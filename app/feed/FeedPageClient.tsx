@@ -6,12 +6,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Activity as ActivityIcon, AlertCircle, ArrowUpRight, CalendarClock, Rocket, UserPlus, type LucideIcon } from "lucide-react";
-import { formatLaunchDate, isWeeklyLimitReached, type WeeklyQuota } from "@/lib/launch-limit";
+import { formatLaunchDate, type WeeklyQuota } from "@/lib/launch-limit";
 import type { BuildWinnerItem } from "@/lib/build-winner-service";
 import type { LaunchFeedItem } from "@/lib/launch-service";
 import { parseLaunchShareParams } from "@/lib/launch-share";
 import { parseLaunchSort, type LaunchSort } from "@/lib/launch-sort";
-import { SUBMIT_BUILD_HREF } from "@/lib/launch-submission";
+import { SCHEDULE_BUILD_HREF, SUBMIT_BUILD_HREF } from "@/lib/launch-submission";
+import { currentLaunchWeek, hasLaunchWeekStarted, weekLabel } from "@/lib/launch-week";
 import { ActivityCard, type Activity } from "@/components/discovery/ActivityCard";
 import { DiscoveryRail } from "@/components/discovery/DiscoveryRail";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
@@ -20,6 +21,7 @@ import { BuildWinnerCard } from "@/components/discovery/BuildWinnerCard";
 import { LaunchCard } from "@/components/discovery/LaunchCard";
 import { CARD, FOCUS_RING, PAGE_SHELL, PRIMARY_BUTTON, SCROLL_ROW, SECONDARY_BUTTON, STICKY_TOOLBAR } from "@/components/ui/classes";
 import { Segmented } from "@/components/ui/Segmented";
+import { Select } from "@/components/ui/Select";
 import { sponsorUrl, weeklySponsorHref, type Sponsor } from "@/lib/sponsor";
 import { HuevSkeleton } from "@/components/ui/HuevLoader";
 
@@ -37,6 +39,14 @@ function Notice({ icon: Icon, title, body, alert, children }: { icon: LucideIcon
       {children}
     </div>
   );
+}
+
+/** Las semanas que devuelve GET /api/launches: la que se ve, el historial y la próxima. */
+interface WeekInfo {
+  week: string;
+  currentWeek: string;
+  weeks: { week: string; count: number }[];
+  nextWeek: { startsAt: string; scheduledCount: number } | null;
 }
 
 function LaunchSkeletons() {
@@ -93,17 +103,22 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
   const [launches, setLaunches] = useState<LaunchFeedItem[]>([]);
   const searchParams = useSearchParams();
   // Shared launch deep-link: /feed?launch=<id> scrolls to the card and lights
-  // it up so shared links land on the product itself. Old ?week= links still parse.
-  const { launchId: sharedLaunchId } = parseLaunchShareParams(
+  // it up so shared links land on the product itself, in whatever week it ran.
+  // ?week=YYYY-Wxx opens that week; without either, the current one.
+  const { launchId: sharedLaunchId, week: urlWeek } = parseLaunchShareParams(
     searchParams.get("launch"),
     searchParams.get("week")
   );
+  // The week chosen here wins until the URL catches up with it (see chooseWeek).
+  const [pickedWeek, setPickedWeek] = useState<string | null>(null);
+  const [weekInfo, setWeekInfo] = useState<WeekInfo | null>(null);
   const [launchSort, setLaunchSort] = useState<LaunchSort>(parseLaunchSort(searchParams.get("sort")));
   const [launchLoadError, setLaunchLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [votedIds, setVotedIds] = useState<string[]>([]);
   const [sponsor, setSponsor] = useState<Sponsor | null>(null);
   const [weeklyQuota, setWeeklyQuota] = useState<WeeklyQuota | null>(null);
+  const [nextWeekQuota, setNextWeekQuota] = useState<WeeklyQuota | null>(null);
   const [stackFilter, setStackFilter] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,6 +126,23 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
   const highlightDone = useRef(false);
   const pendingVotes = useRef(new Set<string>());
   const supabase = createClient();
+
+  const wantedWeek = pickedWeek ?? urlWeek;
+  const requestedWeek = wantedWeek && hasLaunchWeekStarted(wantedWeek) ? wantedWeek : currentLaunchWeek();
+  const openingShared = !!sharedLaunchId && !pickedWeek;
+  const launchesQuery = new URLSearchParams({
+    sort: launchSort,
+    ...(requestedWeek !== currentLaunchWeek() ? { week: requestedWeek } : {}),
+    ...(openingShared ? { launch: sharedLaunchId } : {}),
+  }).toString();
+
+  useEffect(() => setPickedWeek(null), [searchParams]);
+
+  const chooseWeek = (week: string) => {
+    setPickedWeek(week);
+    setStackFilter(null);
+    window.history.pushState(null, "", week === currentLaunchWeek() ? "/feed" : `/feed?week=${week}`);
+  };
 
   useEffect(() => {
     setPage(1);
@@ -137,7 +169,7 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
         setCurrentUserId(authData.user?.id || null);
 
         if (tab === "launches") {
-          const response = await fetch(`/api/launches?sort=${launchSort}`, { signal });
+          const response = await fetch(`/api/launches?${launchesQuery}`, { signal });
           if (!response.ok) throw new Error(`Launches request failed: ${response.status}`);
           const data = await response.json();
           if (signal.aborted) return;
@@ -146,6 +178,9 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
           setVotedIds(data.votedIds ?? []);
           setSponsor(data.sponsor ?? null);
           setWeeklyQuota(data.weeklyQuota ?? null);
+          setNextWeekQuota(data.nextWeekQuota ?? null);
+          const currentWeek = data.currentWeek ?? currentLaunchWeek();
+          setWeekInfo({ week: data.week ?? currentWeek, currentWeek, weeks: data.weeks ?? [], nextWeek: data.nextWeek ?? null });
           setTotalPages(1);
         } else {
           const activityTab = audienceFilter === "following" ? "following" : "global";
@@ -182,7 +217,7 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
     }
     loadData();
     return () => controller.abort();
-  }, [tab, page, audienceFilter, supabase, launchSort, retry]);
+  }, [tab, page, audienceFilter, supabase, launchesQuery, retry]);
 
   // Infinite scroll observer
   useEffect(() => {
@@ -279,7 +314,22 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
   const shownLaunches = launches
     .map((launch, i) => ({ launch, rank: launchSort === "new" ? null : i + 1 }))
     .filter(({ launch }) => !stackFilter || launch.stack.includes(stackFilter));
-  const slotUsed = !!weeklyQuota && isWeeklyLimitReached(weeklyQuota);
+
+  const currentWeek = weekInfo?.currentWeek ?? currentLaunchWeek();
+  // The server decides the week of a shared launch; any other one is known up front.
+  const week = openingShared ? weekInfo?.week ?? currentWeek : requestedWeek;
+  const isCurrentWeek = week === currentWeek;
+  const previousWeek = weekInfo?.weeks.find((item) => item.week !== currentWeek)?.week;
+  const weekCounts = new Map(weekInfo?.weeks.map((item) => [item.week, item.count]));
+  const weekOptions = Array.from(new Set([currentWeek, week, ...Array.from(weekCounts.keys())]))
+    .sort((a, b) => (a < b ? 1 : -1))
+    .map((value) => ({
+      value,
+      label: value === currentWeek
+        ? t("weekCurrent")
+        : t("weekOption", { range: weekLabel(value, locale), count: weekCounts.get(value) ?? 0 }),
+    }));
+  const canSchedule = !nextWeekQuota?.blockedBy;
 
   const retryButton = (
     <button type="button" onClick={() => setRetry((attempt) => attempt + 1)} className={SECONDARY_BUTTON}>
@@ -290,9 +340,20 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
   const launchesList = loading ? <LaunchSkeletons /> : launchLoadError ? (
     <Notice icon={AlertCircle} title={t("launchesLoadError")} alert>{retryButton}</Notice>
   ) : shownLaunches.length === 0 ? (
-    <Notice icon={Rocket} title={t("launchesEmptyTitle")} body={t("launchesEmptyBody")}>
-      <Link href={SUBMIT_BUILD_HREF} className={PRIMARY_BUTTON}>{t("submitBuild")}</Link>
-    </Notice>
+    isCurrentWeek ? (
+      <Notice icon={Rocket} title={t("launchesEmptyTitle")} body={t("launchesEmptyBody")}>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link href={SUBMIT_BUILD_HREF} className={PRIMARY_BUTTON}>{t("submitBuild")}</Link>
+          {previousWeek && (
+            <button type="button" onClick={() => chooseWeek(previousWeek)} className={SECONDARY_BUTTON}>{t("weekSeePrevious")}</button>
+          )}
+        </div>
+      </Notice>
+    ) : (
+      <Notice icon={Rocket} title={t("weekPastEmpty")}>
+        <button type="button" onClick={() => chooseWeek(currentWeek)} className={SECONDARY_BUTTON}>{t("weekBack")}</button>
+      </Notice>
+    )
   ) : (
     <ol className="space-y-2.5">
       {shownLaunches.map(({ launch, rank }) => {
@@ -309,6 +370,44 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
         );
       })}
     </ol>
+  );
+
+  const nextWeek = isCurrentWeek ? weekInfo?.nextWeek : null;
+  const slotMessage =
+    nextWeekQuota?.blockedBy === "weekly_limit"
+      ? t("scheduledYours", { date: formatLaunchDate(nextWeekQuota.startsAt, locale) })
+      : weeklyQuota?.nextAvailableAt
+        ? t(weeklyQuota.blockedBy === "monthly_limit" ? "monthlySlotUsed" : "weeklySlotUsed", { date: formatLaunchDate(weeklyQuota.nextAvailableAt, locale) })
+        : null;
+  // La próxima semana, sin adelantar quiénes son: cuántos hay y cómo sumarse.
+  const nextWeekStrip = nextWeek && (
+    <div className="flex flex-wrap items-center gap-x-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5">
+      <p className="flex min-w-0 flex-1 basis-64 items-center gap-2.5 py-1.5 text-pretty text-sm leading-relaxed tabular-nums text-white/80">
+        <CalendarClock size={16} className="shrink-0 text-[var(--accent)]" aria-hidden />
+        <span>
+          {slotMessage}{" "}
+          {nextWeek.scheduledCount > 0
+            ? t("scheduledCount", { count: nextWeek.scheduledCount })
+            : !slotMessage && t("nextWeekStarts", { date: formatLaunchDate(nextWeek.startsAt, locale) })}
+        </span>
+      </p>
+      {weeklyQuota?.blockedBy === "weekly_limit" && weeklyQuota.existingLaunchId && (
+        <a
+          href={`#launch-${weeklyQuota.existingLaunchId}`}
+          className={`inline-flex min-h-11 items-center rounded-lg text-sm font-bold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white ${FOCUS_RING}`}
+        >
+          {t("weeklySlotView")}
+        </a>
+      )}
+      {canSchedule && (
+        <Link
+          href={SCHEDULE_BUILD_HREF}
+          className={`inline-flex min-h-11 items-center rounded-lg text-sm font-bold text-[var(--accent)] underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current ${FOCUS_RING}`}
+        >
+          {t("scheduleCta")}
+        </Link>
+      )}
+    </div>
   );
 
   const launchesTab = (
@@ -334,30 +433,35 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
         </a>
       )}
 
-      {slotUsed && weeklyQuota.nextAvailableAt && (
-        <div className="flex flex-wrap items-center gap-x-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5">
-          <p className="flex min-w-0 flex-1 basis-64 items-center gap-2.5 py-1.5 text-pretty text-sm leading-relaxed text-white/80">
-            <CalendarClock size={16} className="shrink-0 text-[var(--accent)]" aria-hidden />
-            <span>{t("weeklySlotUsed", { date: formatLaunchDate(weeklyQuota.nextAvailableAt, locale) })}</span>
-          </p>
-          {weeklyQuota.existingLaunchId && (
-            <a
-              href={`#launch-${weeklyQuota.existingLaunchId}`}
-              className={`inline-flex min-h-11 items-center rounded-lg text-sm font-bold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white ${FOCUS_RING}`}
-            >
-              {t("weeklySlotView")}
-            </a>
-          )}
-        </div>
-      )}
+      {nextWeekStrip}
 
       {buildWinner && <BuildWinnerCard build={buildWinner} />}
+
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pt-2">
+        <h2 className="min-w-0 text-balance text-xl font-extrabold tracking-tight text-white">
+          {t(isCurrentWeek ? "launchesOfWeek" : "weekPastTitle")}{" "}
+          <span className="block text-sm font-semibold tracking-normal tabular-nums text-white/65">{weekLabel(week, locale)}</span>
+        </h2>
+        <Select
+          options={weekOptions}
+          value={week}
+          onChange={chooseWeek}
+          ariaLabel={t("weekSelectLabel")}
+          minPanelWidth={260}
+          className={`h-[46px] w-full min-w-0 whitespace-nowrap rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold tabular-nums text-white transition-colors hover:border-white/25 sm:w-auto sm:min-w-[220px] ${FOCUS_RING}`}
+        />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-6">
         <p className="min-w-0 flex-1 basis-72 text-pretty text-[13px] leading-relaxed text-white/65">
           <span className="font-bold text-white">{t("buildOfTheWeek")}.</span> {t("buildOfTheWeekRule")}
         </p>
         <span className="flex flex-wrap gap-x-5">
+          {!isCurrentWeek && (
+            <button type="button" onClick={() => chooseWeek(currentWeek)} className={`inline-flex min-h-11 items-center rounded-lg text-[13px] font-bold text-white underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white ${FOCUS_RING}`}>
+              {t("weekBack")}
+            </button>
+          )}
           <Link href="/builders-de-la-semana?tab=builds" className={`inline-flex min-h-11 items-center rounded-lg text-[13px] font-bold text-[var(--accent)] underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current ${FOCUS_RING}`}>
             {t("buildOfTheWeekWinners")}
           </Link>
@@ -485,8 +589,8 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
           <div className="w-full min-w-0 flex-1">{tab === "launches" ? launchesTab : activityTab}</div>
           <DiscoveryRail
             currentUserId={currentUserId}
-            canSubmit={!slotUsed}
-            weekLaunches={launches.map((l) => ({ id: l.id, userId: l.userId, title: l.title, link: l.link, faviconUrl: l.faviconUrl, upvoteCount: l.upvoteCount, featured: l.featured }))}
+            canSubmit={!weeklyQuota?.blockedBy || canSchedule}
+            weekLaunches={!isCurrentWeek ? undefined : launches.map((l) => ({ id: l.id, userId: l.userId, title: l.title, link: l.link, faviconUrl: l.faviconUrl, upvoteCount: l.upvoteCount, featured: l.featured }))}
           />
         </div>
       </main>

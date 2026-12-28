@@ -1,8 +1,8 @@
 import { isValidCountry } from "@/lib/countries";
 import { faviconToPersist } from "@/lib/favicon";
 import { isCreateEcho, isPublicProjectBlock } from "@/lib/avances-builders";
-import { compareWeeks, currentLaunchWeek, launchWeekStart } from "@/lib/launch-week";
-import { weeklyLimitMessage } from "@/lib/launch-limit";
+import { compareWeeks, currentLaunchWeek, launchWeekStartsAt } from "@/lib/launch-week";
+import { launchWeekError, weeklyLimitMessage } from "@/lib/launch-limit";
 import { runDryRun } from "@/lib/mcp/dry-run";
 import { applyPatch, boardBlocks, layoutView, planTidy, type LayoutPatch } from "@/lib/mcp/layout";
 import { effectiveBlockLimit, launchPlanIsPro } from "@/lib/mcp/limits";
@@ -415,11 +415,11 @@ export async function announceLaunch(store: McpStore, userId: string, raw: unkno
   if ("ok" in profile) return profile;
   const isPro = launchPlanIsPro(profile);
   const week = parsed.data.week || currentLaunchWeek();
-  // 2026-W99 pasa el regex pero no existe: compareWeeks lo daría por la semana actual.
-  if (!launchWeekStart(week)) return toolError("invalid", "Esa semana no existe. Usá el formato 2026-W05.");
-  const cmp = compareWeeks(week, currentLaunchWeek());
-  if (cmp < 0) return toolError("past_week", "No se puede lanzar en una semana que ya pasó.");
-  if (cmp > 0 && !isPro) return toolError("pro_required", "Programar un lanzamiento futuro es una función Pro.");
+  const weekError = launchWeekError(week, { isPro });
+  if (weekError === "invalid_week") return toolError("invalid", "Esa semana no existe. Usá el formato 2026-W05.");
+  if (weekError === "past_week") return toolError("past_week", "No se puede lanzar en una semana que ya pasó.");
+  if (weekError) return toolError("pro_required", "Podés lanzar esta semana o agendar para la próxima. Más adelante es una función Pro.");
+  const scheduled = compareWeeks(week, currentLaunchWeek()) > 0;
 
   const result = await store.createLaunch(parsed.data.project_id, userId, week, isPro);
   if (!result.ok) {
@@ -428,7 +428,7 @@ export async function announceLaunch(store: McpStore, userId: string, raw: unkno
       not_owner: "No encontramos ese proyecto en tu perfil, o no es un bloque de proyecto.",
       no_link: "El proyecto necesita un link http(s) para lanzarse.",
       already_launched: "Ese proyecto ya está lanzado en esa semana.",
-      monthly_limit: "En el plan free hay un lanzamiento por mes.",
+      monthly_limit: "En el plan free hay un lanzamiento por mes calendario. Uno agendado cuenta en el mes en que se publica.",
       missing_table: "Builders Hunt todavía no está disponible.",
     };
     return toolError(result.error, messages[result.error] || "No se pudo lanzar.");
@@ -438,8 +438,10 @@ export async function announceLaunch(store: McpStore, userId: string, raw: unkno
     data: {
       launch_id: result.launchId,
       week,
-      counts_for_avances: cmp === 0,
-      avances_reason: cmp === 0 ? null : "scheduled",
+      scheduled,
+      live_at: scheduled ? launchWeekStartsAt(week) : null,
+      counts_for_avances: !scheduled,
+      avances_reason: scheduled ? "scheduled" : null,
     },
   };
 }
@@ -614,7 +616,7 @@ export const MCP_TOOLS: Array<{
   },
   {
     name: "announce_launch",
-    description: "Lanza un proyecto en Builders Hunt, en la semana actual o en una futura si el plan es Pro. Build of the Week es una competencia semanal: un producto por builder por semana (lunes a domingo, UTC). Free: además, un lanzamiento por mes calendario. El proyecto necesita un link http(s).",
+    description: "Lanza un proyecto en Builders Hunt, en la semana actual (sin week) o agendado para la próxima (week: YYYY-Wxx). Un agendado no se ve ni se puede votar hasta su lunes 00:00 UTC, y ahí se publica solo. Más allá de la próxima semana es Pro. Build of the Week es una competencia semanal: un producto por builder por semana (lunes a domingo, UTC), así que se puede tener uno en esta y otro en la próxima. Free: además, un lanzamiento por mes calendario, que cuenta en el mes en que se publica. El proyecto necesita un link http(s).",
     inputSchema: announceLaunchInputSchema,
     handler: (store, userId, args) => announceLaunch(store, userId, args),
   },

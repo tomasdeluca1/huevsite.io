@@ -327,7 +327,7 @@ export interface ProfileData {
   avatarUrl?: string;
   githubHandle?: string;
   country?: string; // ISO-3166-1 alpha-2 (for the Explore filter)
-  gender?: string; // 'male' | 'female' | '' (for the Explore filter, never displayed)
+  gender?: string; // 'male' | 'female' | '' (optional, never displayed)
   accentColor: string;
   roles?: Role[];
   layout?: string;

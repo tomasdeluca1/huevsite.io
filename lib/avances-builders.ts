@@ -6,6 +6,7 @@
 // blocks. No email, score, subscription or private analytics.
 
 import { resolveFounderOffer } from "@/lib/founder-offer";
+import { hasLaunchWeekStarted } from "@/lib/launch-week";
 
 export const AVANCES_SITE = "https://huevsite.io";
 
@@ -68,7 +69,6 @@ export interface LaunchRow {
   launched_at: string | null;
   created_at: string | null;
   launch_week: string | null;
-  scheduled: boolean | null;
 }
 
 export interface ActivityRow {
@@ -293,8 +293,15 @@ function displayName(profile: PublicProfile): string | null {
   return collapse(profile.name || profile.username);
 }
 
-export function launchCandidate(launch: LaunchRow, block: PublicBlock, profile: PublicProfile): AvanceCandidate | null {
-  if (launch.scheduled) return null;
+export function launchCandidate(
+  launch: LaunchRow,
+  block: PublicBlock,
+  profile: PublicProfile,
+  now = new Date()
+): AvanceCandidate | null {
+  // Por semana y no por `scheduled`, que queda en true para siempre: un agendado
+  // cuenta como cualquier otro desde su lunes.
+  if (launch.launch_week && !hasLaunchWeekStarted(launch.launch_week, now)) return null;
   if (launch.user_id !== profile.id || block.user_id !== profile.id) return null;
   if (block.id !== launch.block_id) return null;
   if (!isPublicProjectBlock(block)) return null;

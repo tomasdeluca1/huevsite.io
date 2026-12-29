@@ -8,6 +8,7 @@ import { marketingUnsubscribe } from "@/lib/email-compliance";
 import { isEmailSuppressed, listSuppressedEmails } from "@/lib/email-suppression";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { listAllAuthUsers } from "@/lib/list-auth-users";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -18,7 +19,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 // One-time: email every past Builder de la Semana winner their embeddable laurel
 // badge so they can add it to their portfolio. Future winners get it via the
 // winner email. Low volume (a handful of winners). Run dryRun first.
-export async function POST(req: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/admin/send-bdls-badge", method: "POST" }, async (req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   if (searchParams.get("secret") !== process.env.ADMIN_SECRET) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -125,4 +126,4 @@ export async function POST(req: NextRequest) {
     skippedUnsubscribed,
     skippedSuppressed,
   });
-}
+});

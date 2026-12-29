@@ -8,6 +8,7 @@ import { emailFrom, emailReplyTo } from "@/lib/email-from";
 import { marketingUnsubscribe } from "@/lib/email-compliance";
 import { isEmailSuppressed, listSuppressedEmails } from "@/lib/email-suppression";
 import { listAllAuthUsers } from "@/lib/list-auth-users";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 // Full-base send (~240 eligible × 100ms throttle + Resend latency) ≈ 60s+.
@@ -32,7 +33,7 @@ const LAUNCH_URL =
  * Excludes unsubscribed users. Unlike the founder batch, lifetime buyers ARE
  * included — everyone can vote.
  */
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/admin/send-vote-huevsite", method: "GET" }, async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const secret = searchParams.get("secret");
@@ -110,6 +111,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, emailsSent, errors });
   } catch (error: any) {
     console.error("[send-vote-huevsite] error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: error?.message || "Algo salió mal." }, { status: 500 });
   }
-}
+});

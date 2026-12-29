@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "crypto";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 function secretMatches(received: string | null, expected: string | undefined): boolean {
   if (!expected || !received) return false;
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 // Inbound webhook from Launchy: stores a launch-status snapshot on the project
 // block identified by `ref` (= the huevsite block id). Authenticated by a
 // shared secret (x-launchy-secret === LAUNCHY_WEBHOOK_SECRET).
-export async function POST(req: Request) {
+export const POST = withApiMonitoring({ route: "/api/webhooks/launchy", method: "POST" }, async (req: Request) => {
   if (!secretMatches(req.headers.get("x-launchy-secret"), process.env.LAUNCHY_WEBHOOK_SECRET)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -75,4 +76,4 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json({ ok: true });
-}
+});

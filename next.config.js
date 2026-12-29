@@ -4,6 +4,8 @@ const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     experimental: {
+        // Next 14 no corre instrumentation.ts sin este flag.
+        instrumentationHook: true,
         serverComponentsExternalPackages: ['@sparticuz/chromium', 'playwright-core', 'playwright'],
     },
     images: {
@@ -61,4 +63,29 @@ const nextConfig = {
     },
 }
 
-module.exports = withNextIntl(nextConfig)
+const config = withNextIntl(nextConfig)
+
+// Sin DSN no se aplica: ni wrappers en el servidor ni SDK en el navegador.
+const hasSentryDsn = !!(process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN)
+// Con solo una parte de las credenciales el upload fallaría.
+const canUploadSourcemaps = !!(process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT)
+
+/** @type {import('@sentry/nextjs/config').SentryBuildOptions} */
+const sentryBuildOptions = {
+    org: process.env.SENTRY_ORG,
+    project: process.env.SENTRY_PROJECT,
+    authToken: process.env.SENTRY_AUTH_TOKEN,
+    silent: true,
+    telemetry: false,
+    sourcemaps: { disable: !canUploadSourcemaps },
+    release: { create: canUploadSourcemaps },
+    // Un problema con Sentry no puede frenar un deploy.
+    errorHandler: (error) => console.warn('[sentry] sourcemaps:', error.message),
+    // Solo monitoreamos errores: el código de tracing no hace falta.
+    buildTimeInstrumentation: false,
+    bundleSizeOptimizations: { excludeTracing: true, excludeDebugStatements: true },
+}
+
+module.exports = hasSentryDsn
+    ? require('@sentry/nextjs/config').withSentryConfig(config, sentryBuildOptions)
+    : config

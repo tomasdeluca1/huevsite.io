@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 export const dynamic = 'force-dynamic'
 
 // GET /api/sub-sites/[id]/blocks - obtener bloques de un sub-site
-export async function GET(
+export const GET = withApiMonitoring({ route: '/api/sub-sites/[id]/blocks', method: 'GET' }, async (
     request: NextRequest,
     { params }: { params: { id: string } }
-) {
+) => {
     try {
         const supabase = await createClient()
         const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -49,6 +50,7 @@ export async function GET(
 
     } catch (error: any) {
         console.error('Error fetching sub-site blocks:', error)
+        await captureApiError(error)
         return NextResponse.json({ error: error.message || 'Error al obtener bloques' }, { status: 500 })
     }
-}
+})

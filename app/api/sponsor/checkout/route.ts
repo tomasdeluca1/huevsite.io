@@ -7,8 +7,9 @@ import { reserveSponsor } from "@/lib/sponsor-bookings";
 import { createSponsorCheckout, sponsorCheckoutConfig } from "@/lib/sponsor-checkout";
 import { prepareSponsorLogo } from "@/lib/sponsor-logo";
 import { sponsorLogoFolder } from "@/lib/sponsor-logo-storage";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
-export async function POST(req: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/sponsor/checkout", method: "POST" }, async (req: NextRequest) => {
   const config = sponsorCheckoutConfig();
   if (!config) return NextResponse.json({ error: "closed" }, { status: 503 });
   const contentType = req.headers.get("content-type")?.split(";")[0]?.trim();
@@ -73,4 +74,4 @@ export async function POST(req: NextRequest) {
     console.error("[sponsor] checkout failed:", error);
     return NextResponse.json({ error: "checkout_failed" }, { status: 502 });
   }
-}
+});

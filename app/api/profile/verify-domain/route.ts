@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import dns from 'dns/promises';
 import { createClient } from '@/lib/supabase/server';
 import { rateLimit, getIdentifier } from '@/lib/rate-limit';
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ function isVercelCname(record: string) {
     );
 }
 
-export async function POST(req: NextRequest) {
+export const POST = withApiMonitoring({ route: '/api/profile/verify-domain', method: 'POST' }, async (req: NextRequest) => {
     try {
         const supabase = await createClient();
         const { data: { user } } = await supabase.auth.getUser();
@@ -121,9 +122,10 @@ export async function POST(req: NextRequest) {
 
     } catch (error) {
         console.error('Error verifying domain:', error);
+        await captureApiError(error);
         return NextResponse.json({ 
             isValid: false, 
             error: 'Error interno al verificar el dominio' 
         }, { status: 500 });
     }
-}
+});

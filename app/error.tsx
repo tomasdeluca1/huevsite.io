@@ -13,6 +13,11 @@ export default function Error({
 }) {
   useEffect(() => {
     console.error(error)
+    if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
+      import('@/lib/observability/sentry-client')
+        .then(({ captureBoundaryError }) => captureBoundaryError(error, 'error'))
+        .catch(() => {})
+    }
   }, [error])
 
   return (

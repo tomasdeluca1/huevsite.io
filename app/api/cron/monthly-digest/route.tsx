@@ -10,6 +10,7 @@ import { emailFrom, emailReplyTo } from "@/lib/email-from";
 import { marketingUnsubscribe } from "@/lib/email-compliance";
 import { isEmailSuppressed, listSuppressedEmails } from "@/lib/email-suppression";
 import React from "react";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ const UNSUB_MARKER = "__UNSUB_URL__";
  * 4. Send community stats.
  * 5. Promote Builders Hunt top products and nominating another builder.
  */
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/cron/monthly-digest", method: "GET" }, async (request: NextRequest) => {
     try {
         const authHeader = request.headers.get("authorization");
         const { searchParams } = new URL(request.url);
@@ -211,6 +212,7 @@ export async function GET(request: NextRequest) {
 
     } catch (error: any) {
         console.error("Monthly digest error:", error);
+        await captureApiError(error);
         return NextResponse.json({ error: error.message || "Algo salió mal." }, { status: 500 });
     }
-}
+});

@@ -7,6 +7,7 @@ import { FREE_TRIAL_DAYS, getFreeTrialEnd } from "@/lib/pro-trial";
 import { hasPaidProBadge } from "@/lib/pro-access";
 import { sendRenderedEmail } from "@/lib/email";
 import { TrialLifecycleEmail } from "@/components/emails/TrialLifecycleEmail";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ function getServiceRoleClient() {
   );
 }
 
-export async function POST() {
+export const POST = withApiMonitoring({ route: "/api/trial/claim", method: "POST" }, async () => {
   try {
     const sessionClient = await createClient();
     const { data: { user }, error: authError } = await sessionClient.auth.getUser();
@@ -108,6 +109,7 @@ export async function POST() {
     });
   } catch (error: any) {
     console.error("Free trial claim error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: error.message || "No se pudo activar la prueba gratis." }, { status: 500 });
   }
-}
+});

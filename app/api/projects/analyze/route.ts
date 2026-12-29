@@ -5,6 +5,7 @@ import { assertPublicHttpUrl } from "@/lib/safe-fetch";
 import { hiResFaviconUrl } from "@/lib/favicon";
 import { fetchSitePage, resolveBrandLogo } from "@/lib/brand-logo";
 import { remoteLogoUrl } from "@/lib/brand-logo-storage";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -14,7 +15,7 @@ export const maxDuration = 30;
 const PAGE_MS = 7000;
 const LOGO_MS = 5000;
 
-export async function POST(req: Request) {
+export const POST = withApiMonitoring({ route: "/api/projects/analyze", method: "POST" }, async (req: Request) => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -69,4 +70,4 @@ export async function POST(req: Request) {
     hiResFaviconUrl(finalUrl, resolveAssetUrl(pickLinkHref(html, ["apple-touch-icon", "icon"]), finalUrl));
 
   return NextResponse.json({ url: parsed.toString(), title, description, imageUrl, faviconUrl, reachable });
-}
+});

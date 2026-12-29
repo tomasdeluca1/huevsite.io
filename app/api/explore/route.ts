@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizeOrFilterValue } from "@/lib/postgrest-filter";
 import { CONTINENTS, countriesInContinent, isValidCountry } from "@/lib/countries";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,7 @@ function getSearchRelevance(profile: any, query: string) {
   return 6;
 }
 
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/explore", method: "GET" }, async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "0", 10);
@@ -233,6 +234,7 @@ export async function GET(request: NextRequest) {
     }, { status: 200 });
   } catch (error) {
     console.error("Explore API error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Interal Server Error" }, { status: 500 });
   }
-}
+});

@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentWeek } from "@/lib/showcase-service";
 import { scoreService } from "@/lib/score-service";
+import { trackServer } from "@/lib/analytics/mixpanel-server";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 export const dynamic = "force-dynamic";
 
 
 
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/social/showcase/nominate", method: "GET" }, async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("userId");
@@ -60,12 +62,13 @@ export async function GET(request: NextRequest) {
     }, { status: 200 });
   } catch (error) {
     console.error("Nominate status error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Algo salió mal." }, { status: 500 });
   }
-}
+});
 
 // POST /api/social/showcase/nominate — nominar un builder para el showcase
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/social/showcase/nominate", method: "POST" }, async (request: NextRequest) => {
   try {
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -141,6 +144,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Algo salió mal." }, { status: 500 });
     }
 
+    trackServer("vote_cast", user.id, {
+      contest: "builder_of_the_week",
+      target_profile_id: userId,
+      week,
+      changed_vote: (count || 0) >= 1,
+    });
+
     // Registrar actividad de "new_nomination"
     const { data: targetProfile } = await supabase
       .from("profiles")
@@ -161,11 +171,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, week, remaining: 0 });
   } catch (error) {
     console.error("Nominate error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Algo salió mal." }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(request: NextRequest) {
+export const DELETE = withApiMonitoring({ route: "/api/social/showcase/nominate", method: "DELETE" }, async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("userId");
@@ -200,6 +211,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
     console.error("Un-nominate error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Algo salió mal." }, { status: 500 });
   }
-}
+});

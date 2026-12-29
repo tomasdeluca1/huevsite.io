@@ -9,6 +9,7 @@ import { parseBlockViewFields } from '@/lib/mobile-order'
 import { sanitizeBlockData } from '@/lib/safe-url'
 import { normalizeBlockData } from '@/lib/social-url'
 import { revalidatePublicProfile } from '@/lib/revalidate-public-profile'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,10 +46,10 @@ async function syncOwnerProfileFromHero(
 }
 
 // PATCH /api/blocks/[id] - actualizar bloque
-export async function PATCH(
+export const PATCH = withApiMonitoring({ route: '/api/blocks/[id]', method: 'PATCH' }, async (
   request: NextRequest,
   { params }: { params: { id: string } }
-) {
+) => {
   try {
     const sessionClient = await createClient()
 
@@ -222,18 +223,19 @@ export async function PATCH(
 
   } catch (error) {
     console.error('Update block error:', error)
+    await captureApiError(error)
     return NextResponse.json(
       { error: 'Algo falló al actualizar el bloque' },
       { status: 500 }
     )
   }
-}
+})
 
 // DELETE /api/blocks/[id] - eliminar bloque
-export async function DELETE(
+export const DELETE = withApiMonitoring({ route: '/api/blocks/[id]', method: 'DELETE' }, async (
   request: NextRequest,
   { params }: { params: { id: string } }
-) {
+) => {
   try {
     const sessionClient = await createClient()
 
@@ -317,9 +319,10 @@ export async function DELETE(
 
   } catch (error) {
     console.error('DELETE - Catch error:', error)
+    await captureApiError(error)
     return NextResponse.json(
       { error: 'Algo falló al eliminar el bloque' },
       { status: 500 }
     )
   }
-}
+})

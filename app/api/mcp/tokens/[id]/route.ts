@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
-export async function DELETE(
+export const DELETE = withApiMonitoring({ route: "/api/mcp/tokens/[id]", method: "DELETE" }, async (
   _request: NextRequest,
   { params }: { params: { id: string } }
-) {
+) => {
   const session = await createClient();
   const { data: { user }, error: authError } = await session.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
@@ -28,4 +29,4 @@ export async function DELETE(
   }
   if (!data) return NextResponse.json({ error: "Token no encontrado." }, { status: 404 });
   return NextResponse.json({ ok: true });
-}
+});

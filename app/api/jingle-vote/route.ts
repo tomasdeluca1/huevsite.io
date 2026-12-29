@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { isJingleChoice } from "@/lib/jingles";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/jingle-vote", method: "POST" }, async (request: NextRequest) => {
   try {
     const body = await request.json().catch(() => ({}));
     const choice = body?.choice;
@@ -77,6 +78,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ myVote: choice });
   } catch (e: any) {
     console.error("jingle-vote POST unexpected:", e?.message);
+    await captureApiError(e);
     return NextResponse.json({ error: "Error inesperado." }, { status: 500 });
   }
-}
+});

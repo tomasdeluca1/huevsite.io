@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
 // GET /api/social/feed — actividad reciente de usuarios seguidos
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/social/feed", method: "GET" }, async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const tab = searchParams.get("tab") || "global"; // "global" | "following" | "launches"
@@ -168,6 +169,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("Feed error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Algo salió mal." }, { status: 500 });
   }
-}
+});

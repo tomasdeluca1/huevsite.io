@@ -3,8 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { scoreService } from "@/lib/score-service";
 import { isMissingSchema } from "@/lib/taste-master";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
-export async function POST(request: Request) {
+export const POST = withApiMonitoring({ route: "/api/taste/suggestions/resolve", method: "POST" }, async (request: Request) => {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Tenés que entrar." }, { status: 401 });
@@ -79,4 +80,4 @@ export async function POST(request: Request) {
 
   await scoreService.recomputeScore(user.id);
   return NextResponse.json({ ok: true, status: "applied" });
-}
+});

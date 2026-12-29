@@ -5,6 +5,7 @@ import { resolveOauthClient } from "@/lib/mcp/oauth/http-helpers";
 import { endpointsFromRequest } from "@/lib/mcp/oauth/metadata";
 import { redirectAllowed } from "@/lib/mcp/oauth/redirect";
 import { createSupabaseOAuthStore } from "@/lib/mcp/oauth/supabase";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ function bounce(redirectUri: string, params: Record<string, string | undefined>)
   return NextResponse.redirect(target, SEE_OTHER);
 }
 
-export async function POST(request: Request) {
+export const POST = withApiMonitoring({ route: "/oauth/authorize/decision", method: "POST" }, async (request: Request) => {
   if (!isBrowserSameOrigin(request)) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
@@ -100,4 +101,4 @@ export async function POST(request: Request) {
     console.error("[oauth] authorize", error instanceof Error ? error.message : "error");
     return bounce(params.redirect_uri, { ...common, error: "server_error" });
   }
-}
+});

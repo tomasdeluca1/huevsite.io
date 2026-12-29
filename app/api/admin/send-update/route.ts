@@ -9,6 +9,7 @@ import { marketingUnsubscribe } from "@/lib/email-compliance";
 import { isEmailSuppressed, listSuppressedEmails } from "@/lib/email-suppression";
 import { listAllAuthUsers } from "@/lib/list-auth-users";
 import { SITE_URL } from "@/lib/site-url";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 // Sending to the whole base (~250) at ~100ms/email would exceed the default
@@ -60,7 +61,7 @@ const FEATURES = [
  *  - test_email=<addr>      send only to this address
  * Sends to all users with a published profile, minus those who unsubscribed.
  */
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/admin/send-update", method: "GET" }, async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const secret = searchParams.get("secret");
@@ -148,6 +149,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, emailsSent, errors });
   } catch (error: any) {
     console.error("[send-update] error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: error?.message || "Algo salió mal." }, { status: 500 });
   }
-}
+});

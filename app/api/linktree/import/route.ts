@@ -8,6 +8,7 @@ import {
 } from "@/lib/linktree-import";
 import { launchChromiumBrowser } from "@/lib/server/playwright";
 import { newGuardedBrowserContext } from "@/lib/server/browser-egress";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -21,7 +22,7 @@ function isAllowedLinktreeHost(hostname: string) {
   );
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/linktree/import", method: "POST" }, async (request: NextRequest) => {
   let browser: any;
 
   try {
@@ -163,6 +164,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Linktree import error:", error);
+    await captureApiError(error);
     return NextResponse.json(
       { error: "No pudimos leer ese Linktree o Bio Site. Revisa la URL y reintenta." },
       { status: 500 }
@@ -170,4 +172,4 @@ export async function POST(request: NextRequest) {
   } finally {
     await browser?.close().catch(() => null);
   }
-}
+});

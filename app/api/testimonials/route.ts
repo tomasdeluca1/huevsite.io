@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserTestimonial, upsertTestimonial } from "@/lib/testimonial-service";
 import { scoreService } from "@/lib/score-service";
 import { processTestimonialFace } from "@/lib/face-cutout";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 // +50 al builder score por dejar un testimonio (no rechazado). El RPC lo
 // considera; recalculamos acá para que el puntaje se refleje al instante.
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 // GET own testimonial (for the /testimonio prefill + status).
-export async function GET() {
+export const GET = withApiMonitoring({ route: "/api/testimonials", method: "GET" }, async () => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -23,10 +24,10 @@ export async function GET() {
 
   const testimonial = await getUserTestimonial(user.id);
   return NextResponse.json({ testimonial });
-}
+});
 
 // POST/upsert the logged-in user's testimonial (resets to pending).
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/testimonials", method: "POST" }, async (request: NextRequest) => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -51,4 +52,4 @@ export async function POST(request: NextRequest) {
   waitUntil(processTestimonialFace(user.id).catch((e) => console.error("testimonial face:", e)));
 
   return NextResponse.json({ ok: true, status: "pending", scoreBonus: TESTIMONIAL_SCORE_BONUS });
-}
+});

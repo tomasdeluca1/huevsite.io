@@ -1,5 +1,6 @@
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { compareWeeks, currentLaunchWeek, hasLaunchWeekStarted, launchWeekStartsAt, nextLaunchWeek } from "@/lib/launch-week";
+import { trackServer } from "@/lib/analytics/mixpanel-server";
 import { launchLiveAt, launchQuotas, weeklyLaunchQuota, type LaunchQuotas, type LaunchSlot, type WeeklyQuota } from "@/lib/launch-limit";
 import { resolveProjectIcon } from "@/lib/brand-logo-storage";
 import { faviconToPersist, hiResFaviconUrl, isAutomaticIcon, isStoredLogo } from "@/lib/favicon";
@@ -385,7 +386,8 @@ export async function createLaunch(
   userId: string,
   week: string,
   isPro: boolean,
-  resolveIcon: typeof resolveProjectIcon = resolveProjectIcon
+  resolveIcon: typeof resolveProjectIcon = resolveProjectIcon,
+  source: "web" | "mcp" = "web"
 ): Promise<CreateLaunchResult> {
   const db = createServiceRoleClient();
 
@@ -441,6 +443,15 @@ export async function createLaunch(
     if (error.code === "23505") return { ok: false, error: "already_launched" };
     throw error;
   }
+
+  trackServer("project_published", userId, {
+    launch_id: inserted.id,
+    project_id: blockId,
+    launch_week: week,
+    scheduled,
+    plan: isPro ? "pro" : "free",
+    source,
+  });
 
   await saveLaunchIcon(db, blockId, userId, block.data, resolveIcon);
 

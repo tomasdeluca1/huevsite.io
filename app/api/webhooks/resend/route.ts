@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { recordEmailSuppression } from "@/lib/email-suppression";
 import { suppressionFromResendEvent, verifyResendWebhook } from "@/lib/resend-webhook";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 // Resend bounce and complaint events. Verifies the Svix signature with
 // RESEND_WEBHOOK_SECRET and marks the recipient so later mass sends skip them.
 // Does not send email. Other event types are acknowledged and ignored.
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/webhooks/resend", method: "POST" }, async (request: NextRequest) => {
   const secret = process.env.RESEND_WEBHOOK_SECRET || "";
   if (!secret) {
     console.error("[resend-webhook] RESEND_WEBHOOK_SECRET is not set");
@@ -48,8 +49,9 @@ export async function POST(request: NextRequest) {
     await recordEmailSuppression(supabase, event.email, event.reason);
   } catch (err) {
     console.error("[resend-webhook] could not record suppression:", err);
+    await captureApiError(err);
     return NextResponse.json({ error: "Could not record suppression" }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true, reason: event.reason });
-}
+});

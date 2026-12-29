@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { guessCountryFromLocation } from "@/lib/countries";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 // their free-text location. Location lives mostly in the main hero block
 // (`data.location`), with `profiles.location` as a secondary source. Idempotent;
 // safe to re-run. Requires the 20260618000000_profile_country migration.
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/admin/backfill-country", method: "POST" }, async (request: NextRequest) => {
   const { searchParams } = new URL(request.url);
   const secret = searchParams.get("secret");
   if (!secret || secret !== process.env.ADMIN_SECRET) {
@@ -85,4 +86,4 @@ export async function POST(request: NextRequest) {
     matched: matched.slice(0, 100),
     unmatched: unmatched.slice(0, 50),
   });
-}
+});

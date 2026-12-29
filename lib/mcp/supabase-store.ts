@@ -233,7 +233,7 @@ export function createSupabaseMcpStore(): McpStore {
     },
 
     createLaunch(blockId, userId, week, isPro) {
-      return createLaunch(blockId, userId, week, isPro);
+      return createLaunch(blockId, userId, week, isPro, resolveProjectIcon, "mcp");
     },
 
     resolveProjectIcon(userId, link) {

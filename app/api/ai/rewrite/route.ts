@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { aiService } from '@/lib/ai-service';
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api';
 
-export async function POST(req: NextRequest) {
+export const POST = withApiMonitoring({ route: '/api/ai/rewrite', method: 'POST' }, async (req: NextRequest) => {
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('AI Rewrite error:', error);
+    await captureApiError(error);
     return NextResponse.json({ error: 'Error procesando tu pedido' }, { status: 500 });
   }
-}
+});

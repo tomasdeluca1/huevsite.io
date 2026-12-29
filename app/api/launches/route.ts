@@ -13,6 +13,7 @@ import {
 } from "@/lib/launch-service";
 import { parseLaunchShareParams } from "@/lib/launch-share";
 import { getWeekSponsor } from "@/lib/sponsor-bookings";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ function optional<T>(label: string, promise: Promise<T>): Promise<T | null> {
 // (los links compartidos) abre la semana de ese lanzamiento. Una semana futura o
 // inválida cae en la actual: los agendados nunca salen de acá, solo su cantidad.
 // Signed-in viewers also get their slots: `weeklyQuota` and `nextWeekQuota`.
-export async function GET(req: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/launches", method: "GET" }, async (req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const sort = parseLaunchSort(searchParams.get("sort"));
   const shared = parseLaunchShareParams(searchParams.get("launch"), searchParams.get("week"));
@@ -64,14 +65,15 @@ export async function GET(req: NextRequest) {
     });
   } catch (e) {
     console.error("[launches] feed error:", e);
+    await captureApiError(e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
-}
+});
 
 // POST /api/launches  { blockId, week? }: launch a project into Builders Hunt,
 // this week (default) or next week, when it goes live by itself on Monday.
 // One product per builder per launch_week: the second one gets a 429.
-export async function POST(req: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/launches", method: "POST" }, async (req: NextRequest) => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -116,6 +118,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, launchId: result.launchId, week, scheduled, startsAt: launchWeekStartsAt(week) });
   } catch (e) {
     console.error("[launches] create error:", e);
+    await captureApiError(e);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
-}
+});

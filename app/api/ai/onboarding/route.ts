@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
-export async function POST(req: NextRequest) {
+export const POST = withApiMonitoring({ route: '/api/ai/onboarding', method: 'POST' }, async (req: NextRequest) => {
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
 
   } catch (error) {
     console.error('AI Onboarding error:', error);
+    await captureApiError(error);
     return NextResponse.json({ error: 'Error procesando IA' }, { status: 500 });
   }
-}
+});

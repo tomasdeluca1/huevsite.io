@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 // Triggers the launch email blast (send-update) which itself loops the whole base.
@@ -12,7 +13,7 @@ const SITE = "https://huevsite.io";
 // Auth mirrors the digest crons: Vercel cron bearer (CRON_SECRET) OR ?secret=ADMIN_SECRET
 // for a manual trigger. A site_settings flag guards against ever sending twice
 // (re-fire, next-year cron re-match, or accidental hit). ?force=1 overrides the guard.
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/cron/builders-hunt-launch", method: "GET" }, async (request: NextRequest) => {
   const { searchParams } = new URL(request.url);
   const authHeader = request.headers.get("authorization");
   const secret = searchParams.get("secret");
@@ -47,4 +48,4 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json({ ok: true, result });
-}
+});

@@ -5,6 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { MCP_MAX_ACTIVE_TOKENS, mcpHourlyLimit } from "@/lib/mcp/limits";
 import { countUsableMcpTokens, mcpTokenExpiresAt, parseMcpTokenTtl } from "@/lib/mcp/token-expiry";
 import { generateMcpToken } from "@/lib/mcp/tokens";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ async function requireUser() {
   return user;
 }
 
-export async function GET() {
+export const GET = withApiMonitoring({ route: "/api/mcp/tokens", method: "GET" }, async () => {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
 
@@ -56,9 +57,9 @@ export async function GET() {
       hourly: mcpHourlyLimit(profile),
     },
   });
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/mcp/tokens", method: "POST" }, async (request: NextRequest) => {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
 
@@ -115,4 +116,4 @@ export async function POST(request: NextRequest) {
     expires_at: data.expires_at,
     token: minted.raw,
   });
-}
+});

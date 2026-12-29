@@ -8,6 +8,7 @@ import { emailFrom, emailReplyTo } from "@/lib/email-from";
 import { marketingUnsubscribe } from "@/lib/email-compliance";
 import { isEmailSuppressed, listSuppressedEmails } from "@/lib/email-suppression";
 import { listAllAuthUsers } from "@/lib/list-auth-users";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 // El envío recorre cientos de usuarios con delay entre cada send; sin esto la
@@ -47,7 +48,7 @@ function hasRealSocials(data: any): boolean {
  *  - test_email=<addr>      manda solo a esa dirección
  *  - only_page=N            procesa SOLO esa página de 50 auth users (lote seguro)
  */
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/admin/send-social-nudge", method: "GET" }, async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const secret = searchParams.get("secret");
@@ -159,6 +160,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, onlyPage, processed: authUsers.length, emailsSent, errors });
   } catch (error: any) {
     console.error("[send-social-nudge] error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: error?.message || "Algo salió mal." }, { status: 500 });
   }
-}
+});

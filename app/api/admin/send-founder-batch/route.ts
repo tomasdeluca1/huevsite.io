@@ -10,6 +10,7 @@ import { isEmailSuppressed, listSuppressedEmails } from "@/lib/email-suppression
 import { listAllAuthUsers } from "@/lib/list-auth-users";
 import { resolveFounderOffer } from "@/lib/founder-offer";
 import { founderEmailCopy } from "@/lib/founder-email";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 // Full-base send: ~240 eligible × (100ms throttle + Resend latency) ≈ 50s+,
@@ -27,7 +28,7 @@ const UNSUB_MARKER = "__UNSUB_URL__";
  *  - start_page=N           catch-up support (skip already-sent pages of 50)
  * Excludes users with lifetime access and unsubscribed users.
  */
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/admin/send-founder-batch", method: "GET" }, async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const secret = searchParams.get("secret");
@@ -117,6 +118,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, emailsSent, offer, errors });
   } catch (error: any) {
     console.error("[send-founder-batch] error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: error?.message || "Algo salió mal." }, { status: 500 });
   }
-}
+});

@@ -10,6 +10,7 @@ import { fetchGitHubStats, statsAreMeaningful } from '@/lib/github-service'
 import { RETIRED_BLOCK_TYPES } from '@/lib/retired-blocks'
 import { sanitizeBlockData } from '@/lib/safe-url'
 import { normalizeBlockData } from '@/lib/social-url'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 const blockCreateSchema = z.object({
   type: z.string().min(1),
@@ -58,7 +59,7 @@ async function syncOwnerProfileFromHero(
 }
 
 // POST /api/blocks - crear nuevo bloque
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: '/api/blocks', method: 'POST' }, async (request: NextRequest) => {
   try {
     const sessionClient = await createClient()
 
@@ -301,9 +302,10 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Create block error:', error)
+    await captureApiError(error)
     return NextResponse.json(
       { error: 'Algo falló al crear el bloque' },
       { status: 500 }
     )
   }
-}
+})

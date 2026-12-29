@@ -25,6 +25,7 @@ import { resolveFounderOffer } from "@/lib/founder-offer";
 import { founderEmailCopy } from "@/lib/founder-email";
 import { listAllAuthUsers } from "@/lib/list-auth-users";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 // Full-base send: a few hundred recipients × (100ms throttle + Resend) fits in 300s.
@@ -50,7 +51,7 @@ function getResend(): Resend | null {
  *  - force=1                  retry a full send after the sent flag is set
  *  - start_page=N             catch-up: skip the first N-1 pages of 50 auth users
  */
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/admin/send-founder-mail1", method: "GET" }, async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const secret = searchParams.get("secret");
@@ -225,9 +226,10 @@ export async function GET(request: NextRequest) {
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Algo salió mal.";
     console.error("[send-founder-mail1] error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: message }, { status: 500 });
   }
-}
+});
 
 async function listProfiles(supabase: ReturnType<typeof createServiceRoleClient>): Promise<FounderMail1Profile[]> {
   const rows: FounderMail1Profile[] = [];

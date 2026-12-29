@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { closeBuildWeek, lastClosedWeek } from "@/lib/build-winner-service";
 import { compareWeeks, currentLaunchWeek, launchWeekStart } from "@/lib/launch-week";
 import { sanitizeError, sendOpsAlert } from "@/lib/ops-alert";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 // Lunes 03:05 UTC = 00:05 ART. Cierra la semana anterior de Builders Hunt.
 // ?week=YYYY-Wxx vuelve a correr una semana ya cerrada; es seguro repetirlo.
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/cron/pick-build-winner", method: "GET" }, async (request: NextRequest) => {
   const authHeader = request.headers.get("authorization");
   const { searchParams } = new URL(request.url);
   const secret = searchParams.get("secret");
@@ -32,4 +33,4 @@ export async function GET(request: NextRequest) {
     await sendOpsAlert({ flow: "BOTW · elección del ganador", service: "supabase", error });
     return NextResponse.json({ ok: false, week, error: sanitizeError(error) }, { status: 500 });
   }
-}
+});

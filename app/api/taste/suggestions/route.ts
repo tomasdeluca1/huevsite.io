@@ -4,6 +4,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { deliverTasteSuggestionEmail } from "@/lib/taste-email";
 import { isMissingSchema, parseSuggestionBlocks, parseSuggestionNote } from "@/lib/taste-master";
 import { boardFingerprint } from "@/lib/board-layout";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 async function sessionUser() {
   const supabase = createClient();
@@ -11,7 +12,7 @@ async function sessionUser() {
   return user;
 }
 
-export async function GET() {
+export const GET = withApiMonitoring({ route: "/api/taste/suggestions", method: "GET" }, async () => {
   const user = await sessionUser();
   if (!user) return NextResponse.json({ error: "Tenés que entrar." }, { status: 401 });
 
@@ -48,9 +49,9 @@ export async function GET() {
       owner: byId.get(row.owner_id) || null,
     })),
   });
-}
+});
 
-export async function POST(request: Request) {
+export const POST = withApiMonitoring({ route: "/api/taste/suggestions", method: "POST" }, async (request: Request) => {
   const user = await sessionUser();
   if (!user) return NextResponse.json({ error: "Tenés que entrar." }, { status: 401 });
 
@@ -156,4 +157,4 @@ export async function POST(request: Request) {
   emailStatus = delivery.reason;
 
   return NextResponse.json({ id: suggestion.id, emailStatus });
-}
+});

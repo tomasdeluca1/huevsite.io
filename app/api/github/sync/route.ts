@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { syncGitHubBlocks } from '@/lib/github-sync'
 import { scoreService } from '@/lib/score-service'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +12,7 @@ export const dynamic = 'force-dynamic'
 // Refreshes the caller's GitHub block(s) (main profile + sub-sites) from the
 // GitHub API and persists the result. Never overwrites meaningful stats with
 // zeros. Returns { updated: [{ id, stats }] }.
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: '/api/github/sync', method: 'POST' }, async (request: NextRequest) => {
   try {
     const sessionClient = await createClient()
     const { data: { user }, error: authError } = await sessionClient.auth.getUser()
@@ -43,6 +44,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ updated })
   } catch (error) {
     console.error('[github/sync] error:', error)
+    await captureApiError(error)
     return NextResponse.json({ error: 'Algo falló al sincronizar GitHub' }, { status: 500 })
   }
-}
+})

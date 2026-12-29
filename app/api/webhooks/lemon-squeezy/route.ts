@@ -19,6 +19,7 @@ import {
   recordLemonPurchase,
 } from "@/lib/lemon-purchases";
 import { trackFunnelEvent } from "@/lib/funnel-analytics";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 // Recompute the builder score after a tier change (pro/free affects it).
 // Non-fatal: a webhook must still 200 even if the score RPC hiccups.
@@ -34,7 +35,7 @@ export const dynamic = 'force-dynamic';
 
 const freeSubscription = { subscription_tier: "free", pro_since: null };
 
-export async function POST(req: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/webhooks/lemon-squeezy", method: "POST" }, async (req: NextRequest) => {
    try {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
       const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -510,6 +511,7 @@ export async function POST(req: NextRequest) {
 
    } catch (error) {
       console.error("Error procesando webhook:", error);
+      await captureApiError(error);
       return NextResponse.json({ error: "Internal server error" }, { status: 500 });
    }
-}
+});

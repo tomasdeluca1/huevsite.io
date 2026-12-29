@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,10 +28,10 @@ async function syncSubSiteHeroAvatar(supabase: any, userId: string, subSiteId: s
 }
 
 // DELETE /api/sub-sites/[id] - eliminar un sub-site
-export async function DELETE(
+export const DELETE = withApiMonitoring({ route: '/api/sub-sites/[id]', method: 'DELETE' }, async (
     request: NextRequest,
     { params }: { params: { id: string } }
-) {
+) => {
     try {
         const supabase = await createClient()
         const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -54,14 +55,15 @@ export async function DELETE(
 
     } catch (error: any) {
         console.error('Error deleting sub-site:', error)
+        await captureApiError(error)
         return NextResponse.json({ error: error.message || 'Error al eliminar sub-site' }, { status: 500 })
     }
-}
+})
 // PATCH /api/sub-sites/[id] - actualizar un sub-site
-export async function PATCH(
+export const PATCH = withApiMonitoring({ route: '/api/sub-sites/[id]', method: 'PATCH' }, async (
     request: NextRequest,
     { params }: { params: { id: string } }
-) {
+) => {
     try {
         const supabase = await createClient()
         const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -119,6 +121,7 @@ export async function PATCH(
 
     } catch (error: any) {
         console.error('Error updating sub-site:', error)
+        await captureApiError(error)
         return NextResponse.json({ error: error.message || 'Error al actualizar sub-site' }, { status: 500 })
     }
-}
+})

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 // block save syncs these automatically; this is the one-time backfill for
 // existing users. NON-DESTRUCTIVE: only fills columns that are currently empty.
 // Idempotent — safe to re-run. Run with dryRun=true first to preview.
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/admin/backfill-hero-profile", method: "POST" }, async (request: NextRequest) => {
   const { searchParams } = new URL(request.url);
   const secret = searchParams.get("secret");
   if (!secret || secret !== process.env.ADMIN_SECRET) {
@@ -76,4 +77,4 @@ export async function POST(request: NextRequest) {
     updated,
     samples,
   });
-}
+});

@@ -9,6 +9,7 @@ import { vercelService } from '@/lib/vercel-service'
 import { hasProAccess } from '@/lib/pro-access'
 import { rateLimit, getIdentifier } from '@/lib/rate-limit'
 import { optOutNewsletter, registerProductUser } from '@/lib/resend-contacts'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 const profileUpdateLimiter = rateLimit({ interval: 60_000, uniqueTokenPerInterval: 500 })
 
@@ -38,7 +39,7 @@ async function syncMainHeroAvatar(supabase: any, userId: string, avatarUrl: stri
 }
 
 // GET /api/profile - obtener perfil del usuario autenticado
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: '/api/profile', method: 'GET' }, async (request: NextRequest) => {
   try {
     const sessionClient = await createClient()
 
@@ -112,15 +113,16 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('Get profile error:', error)
+    await captureApiError(error)
     return NextResponse.json(
       { error: 'Algo falló al obtener el perfil' },
       { status: 500 }
     )
   }
-}
+})
 
 // PATCH /api/profile - actualizar perfil del usuario autenticado
-export async function PATCH(request: NextRequest) {
+export const PATCH = withApiMonitoring({ route: '/api/profile', method: 'PATCH' }, async (request: NextRequest) => {
   try {
     const sessionClient = await createClient()
 
@@ -354,9 +356,10 @@ export async function PATCH(request: NextRequest) {
 
   } catch (error) {
     console.error('Update profile error:', error)
+    await captureApiError(error)
     return NextResponse.json(
       { error: 'Algo falló al actualizar el perfil' },
       { status: 500 }
     )
   }
-}
+})

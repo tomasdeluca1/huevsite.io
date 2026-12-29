@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { isMissingSchema, parsePitch } from "@/lib/taste-master";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 async function sessionUser() {
   const supabase = createClient();
@@ -9,7 +10,7 @@ async function sessionUser() {
   return user;
 }
 
-export async function GET() {
+export const GET = withApiMonitoring({ route: "/api/taste/applications", method: "GET" }, async () => {
   const user = await sessionUser();
   if (!user) return NextResponse.json({ error: "Tenés que entrar." }, { status: 401 });
 
@@ -45,9 +46,9 @@ export async function GET() {
     role: profile.community_role,
     application,
   });
-}
+});
 
-export async function POST(request: Request) {
+export const POST = withApiMonitoring({ route: "/api/taste/applications", method: "POST" }, async (request: Request) => {
   const user = await sessionUser();
   if (!user) return NextResponse.json({ error: "Tenés que entrar." }, { status: 401 });
 
@@ -95,4 +96,4 @@ export async function POST(request: Request) {
   }
   if (error) return NextResponse.json({ error: "No pudimos guardar la postulación." }, { status: 500 });
   return NextResponse.json(data);
-}
+});

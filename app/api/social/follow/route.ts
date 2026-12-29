@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { scoreService } from "@/lib/score-service";
 import { rateLimit, getIdentifier } from "@/lib/rate-limit";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 const followLimiter = rateLimit({ interval: 60_000, uniqueTokenPerInterval: 500 });
 
 export const dynamic = "force-dynamic";
 
 // POST /api/social/follow — seguir usuario
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/social/follow", method: "POST" }, async (request: NextRequest) => {
   try {
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -75,12 +76,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Follow error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Algo salió mal." }, { status: 500 });
   }
-}
+});
 
 // DELETE /api/social/follow — dejar de seguir
-export async function DELETE(request: NextRequest) {
+export const DELETE = withApiMonitoring({ route: "/api/social/follow", method: "DELETE" }, async (request: NextRequest) => {
   try {
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -111,6 +113,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Unfollow error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Algo salió mal." }, { status: 500 });
   }
-}
+});

@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { registerProductUser } from '@/lib/resend-contacts'
+import { trackSignup } from '@/lib/analytics/mixpanel-server'
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeInternalPath } from '@/lib/safe-url'
 
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
         // (consentimiento explícito). Idempotente; nunca demora el redirect.
         try {
           const { data: { user } } = await supabase.auth.getUser()
+          if (user) trackSignup(user)
           if (user?.email) {
             void registerProductUser({ email: user.email, product: 'huevsite-io', newsletter: false })
           }

@@ -16,6 +16,7 @@ import { getWeekSponsor } from "@/lib/sponsor-bookings";
 import { sponsorEmailHtml } from "@/lib/sponsor-email";
 import { sponsorPlainText } from "@/lib/sponsor";
 import { pruneAnalytics, RETENTION_DAYS } from "@/lib/analytics-retention";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ const DAY = 24 * 60 * 60 * 1000;
  *  - test_email=<addr>       send only to this address (no tweet, no snapshot)
  *  - force=1                 bypass the once-a-week freshness guard
  */
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/cron/weekly-digest", method: "GET" }, async (request: NextRequest) => {
   try {
     const authHeader = request.headers.get("authorization");
     const { searchParams } = new URL(request.url);
@@ -278,6 +279,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error("[weekly-digest] error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: error?.message || "Algo salió mal." }, { status: 500 });
   }
-}
+});

@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "indexnow": "tsx scripts/indexnow.ts",
-    "test": "tsx --tsconfig components/explore/tsconfig.test.json --test lib/*.test.ts lib/og/*.test.ts components/explore/ExploreClient.test.tsx components/leaderboard/LeaderboardClient.test.tsx components/onboarding/StepUsername.test.tsx components/share/ShareProfileModal.test.tsx app/api/blocks/delete.test.ts app/api/blocks/patch.test.ts app/api/profile/route.test.ts app/api/admin/resend-winner-email/route.test.ts",
+    "test": "tsx --tsconfig components/explore/tsconfig.test.json --test lib/*.test.ts lib/og/*.test.ts lib/analytics/*.test.ts lib/observability/*.test.ts components/explore/ExploreClient.test.tsx components/leaderboard/LeaderboardClient.test.tsx components/onboarding/StepUsername.test.tsx components/share/ShareProfileModal.test.tsx app/api/blocks/delete.test.ts app/api/blocks/patch.test.ts app/api/profile/route.test.ts app/api/admin/resend-winner-email/route.test.ts",
     "verify": "node scripts/verify-i18n-keys.js && npx tsx scripts/verify-social-labels.js && npx tsx scripts/verify-mobile-order.js && npx tsx scripts/verify-og-meta.js && npx tsx scripts/verify-brand-tokens.js && npx tsx scripts/verify-brand-assets.js && npx tsx scripts/verify-avances-builders.ts && npx tsx scripts/verify-email-compliance.ts && npx tsx scripts/verify-mcp.ts && npx tsx scripts/verify-mcp-oauth.ts && npx tsx scripts/verify-link-layout.ts && npx tsx scripts/verify-safe-url.ts && npx tsx scripts/verify-project-delete.ts && npm test"
   },
   "dependencies": {
@@ -20,6 +20,7 @@
     "@lemonsqueezy/lemonsqueezy.js": "^4.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@react-email/render": "^2.0.4",
+    "@sentry/nextjs": "^11.30.0",
     "@sparticuz/chromium": "^143.0.4",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.97.0",
@@ -35,6 +36,7 @@
     "highlight.js": "^11.11.1",
     "html2canvas": "^1.4.1",
     "lucide-react": "^0.344.0",
+    "mixpanel-browser": "^2.88.0",
     "next": "14.2.35",
     "next-intl": "^3.26.5",
     "openai": "^6.29.0",
@@ -51,7 +53,6 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "sharp": "^0.34.5",
     "@types/jsdom": "^21.1.7",
     "@types/node": "^20.11.20",
     "@types/react": "^18.2.58",
@@ -59,6 +60,7 @@
     "autoprefixer": "^10.4.17",
     "jsdom": "^26.1.0",
     "postcss": "^8.4.35",
+    "sharp": "^0.34.5",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.23.15",
     "typescript": "^5.3.3"

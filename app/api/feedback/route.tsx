@@ -5,6 +5,7 @@ import { Resend } from "resend";
 import { FeedbackEmail } from "@/components/emails/FeedbackEmail";
 import { emailFrom, emailReplyTo } from "@/lib/email-from";
 import { feedbackPageUrl, feedbackPlan, scheduleFeedbackWebhook } from "@/lib/feedback-webhook";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 function getServiceRoleClient() {
   return createSupabaseClient(
@@ -62,7 +63,7 @@ async function loadFeedbackActor(
   return null;
 }
 
-export async function POST(req: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/feedback", method: "POST" }, async (req: NextRequest) => {
   try {
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -145,11 +146,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("Internal feedback error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Algo salió mal" }, { status: 500 });
   }
-}
+});
 
-export async function GET(req: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/feedback", method: "GET" }, async (req: NextRequest) => {
   try {
     if (!await isAdmin()) {
       return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -167,9 +169,9 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(req: NextRequest) {
+export const DELETE = withApiMonitoring({ route: "/api/feedback", method: "DELETE" }, async (req: NextRequest) => {
   try {
     if (!await isAdmin()) {
       return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -188,9 +190,9 @@ export async function DELETE(req: NextRequest) {
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});
 
-export async function PATCH(req: NextRequest) {
+export const PATCH = withApiMonitoring({ route: "/api/feedback", method: "PATCH" }, async (req: NextRequest) => {
   try {
     if (!await isAdmin()) {
       return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -208,4 +210,4 @@ export async function PATCH(req: NextRequest) {
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});

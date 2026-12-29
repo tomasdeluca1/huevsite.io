@@ -232,7 +232,7 @@ export function createSupabaseMcpStore(): McpStore {
     },
 
     createLaunch(blockId, userId, week, isPro) {
-      return createLaunch(blockId, userId, week, isPro);
+      return createLaunch(blockId, userId, week, isPro, "mcp");
     },
 
     async syncGithub(userId, opts) {

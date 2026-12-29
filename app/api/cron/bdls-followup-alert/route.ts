@@ -5,6 +5,7 @@ import { completeLastBuildWinner } from "@/lib/build-winner-service";
 import { sanitizeError, sendOpsAlert } from "@/lib/ops-alert";
 import { retryFailedDeliveries } from "@/lib/social-deliveries";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -16,7 +17,7 @@ export const maxDuration = 120;
 // - completa el mail y las redes del último Build of the Week;
 // - reintenta las publicaciones que fallaron.
 // Ningún paso tira: si uno falla, avisa por NOTIFY_EMAIL y los otros corren igual.
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/cron/bdls-followup-alert", method: "GET" }, async (request: NextRequest) => {
   const authHeader = request.headers.get("authorization");
   const { searchParams } = new URL(request.url);
   const secret = searchParams.get("secret");
@@ -44,4 +45,4 @@ export async function GET(request: NextRequest) {
     buildWinner,
     retried: social.retried,
   });
-}
+});

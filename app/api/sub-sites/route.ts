@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { hasProAccess } from '@/lib/pro-access'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 export const dynamic = 'force-dynamic'
 
 // POST /api/sub-sites - crear un nuevo sub-site
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: '/api/sub-sites', method: 'POST' }, async (request: NextRequest) => {
     try {
         const supabase = await createClient()
         const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -81,8 +82,9 @@ export async function POST(request: NextRequest) {
 
     } catch (error: any) {
         console.error('Error creating sub-site:', error)
+        await captureApiError(error)
         return NextResponse.json({ error: error.message || 'Error al crear sub-site' }, { status: 500 })
     }
-}
+})
 
 // DELETE /api/sub-sites/[id] - eliminar sub-site (se manejará en route.ts con query param por simplicidad o en carpeta [id])

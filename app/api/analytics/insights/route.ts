@@ -4,8 +4,9 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { analyticsService } from '@/lib/analytics-service';
 import { canUseLastInsightsView, hasProAccess } from '@/lib/pro-access';
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api';
 
-export async function GET(req: NextRequest) {
+export const GET = withApiMonitoring({ route: '/api/analytics/insights', method: 'GET' }, async (req: NextRequest) => {
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(
@@ -69,6 +70,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('Insights error:', error);
+    await captureApiError(error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});

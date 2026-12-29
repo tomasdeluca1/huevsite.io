@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { parseReorderBody } from '@/lib/mobile-order'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 export const dynamic = 'force-dynamic'
 
 // POST /api/blocks/reorder - reordenar múltiples bloques
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: '/api/blocks/reorder', method: 'POST' }, async (request: NextRequest) => {
   try {
     const supabase = await createClient()
 
@@ -55,9 +56,10 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Reorder blocks error:', error)
+    await captureApiError(error)
     return NextResponse.json(
       { error: 'Algo falló al reordenar los bloques' },
       { status: 500 }
     )
   }
-}
+})

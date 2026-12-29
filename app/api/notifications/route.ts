@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { isMissingSchema } from "@/lib/taste-master";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
-export async function GET() {
+export const GET = withApiMonitoring({ route: "/api/notifications", method: "GET" }, async () => {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Tenés que entrar." }, { status: 401 });
@@ -31,9 +32,9 @@ export async function GET() {
       createdAt: item.created_at,
     })),
   });
-}
+});
 
-export async function PATCH(request: Request) {
+export const PATCH = withApiMonitoring({ route: "/api/notifications", method: "PATCH" }, async (request: Request) => {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Tenés que entrar." }, { status: 401 });
@@ -55,4 +56,4 @@ export async function PATCH(request: Request) {
   if (error && isMissingSchema(error)) return NextResponse.json({ ok: true });
   if (error) return NextResponse.json({ error: "No pudimos marcar el aviso." }, { status: 500 });
   return NextResponse.json({ ok: true });
-}
+});

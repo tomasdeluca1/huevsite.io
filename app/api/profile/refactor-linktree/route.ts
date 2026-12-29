@@ -23,6 +23,7 @@ import {
 import { scoreService } from "@/lib/score-service";
 import { launchChromiumBrowser } from "@/lib/server/playwright";
 import { newGuardedBrowserContext } from "@/lib/server/browser-egress";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -150,7 +151,7 @@ async function scrapeLinktree(url: string) {
   }
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/profile/refactor-linktree", method: "POST" }, async (request: NextRequest) => {
   try {
     const sessionClient = createClient();
     const {
@@ -357,9 +358,10 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Linktree refactor error:", error);
+    await captureApiError(error);
     return NextResponse.json(
       { error: "No pudimos refactorizar el board con ese Linktree." },
       { status: 500 }
     );
   }
-}
+});

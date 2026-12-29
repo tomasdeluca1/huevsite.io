@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { fetchGitHubStats } from '@/lib/github-service'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +31,7 @@ function getGitHubHandleFromUser(user: any) {
   );
 }
 
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: '/api/github/import', method: 'GET' }, async (request: NextRequest) => {
   try {
     const supabase = createClient()
 
@@ -76,9 +77,10 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('GitHub import error:', error)
+    await captureApiError(error)
     return NextResponse.json(
       { error: 'Algo falló al importar de GitHub. Reintentá.' },
       { status: 500 }
     )
   }
-}
+})

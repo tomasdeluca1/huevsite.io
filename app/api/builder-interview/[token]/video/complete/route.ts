@@ -6,6 +6,7 @@ import {
   isAllowedStoryVideoMime,
   pathBelongsToInterview,
 } from "@/lib/story-video";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,10 @@ function getServiceRoleClient() {
 // Body: { path: string, mimeType: string, sizeBytes: number }
 // Validates the path matches this interview, verifies the object exists and
 // is within limits, then persists the reference on builder_interviews.
-export async function POST(
+export const POST = withApiMonitoring({ route: "/api/builder-interview/[token]/video/complete", method: "POST" }, async (
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> }
-) {
+) => {
   const { token } = await params;
   const body = await request.json().catch(() => null);
 
@@ -141,4 +142,4 @@ export async function POST(
   }
 
   return NextResponse.json({ success: true });
-}
+});

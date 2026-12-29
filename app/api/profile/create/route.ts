@@ -10,6 +10,8 @@ import { isReservedUsername } from '@/lib/reserved-usernames'
 import { isValidCountry } from '@/lib/countries'
 import { normalizeGender } from '@/lib/gender'
 import { canonicalGithubUsername, normalizeBlockData } from '@/lib/social-url'
+import { trackServer } from '@/lib/analytics/mixpanel-server'
+import { captureApiError, withApiMonitoring } from '@/lib/observability/sentry-api'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,7 +60,7 @@ interface CreateProfileRequest {
   gender?: string | null // 'male' | 'female'; lo demás se ignora
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: '/api/profile/create', method: 'POST' }, async (request: NextRequest) => {
   try {
     const supabase = createClient()
 
@@ -175,6 +177,13 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       )
     }
+
+    // El perfil es público desde que existe la fila.
+    trackServer('profile_published', user.id, {
+      has_github: !!githubHandle,
+      has_linktree: hasImportedLinktree,
+      referred: !!referredById,
+    })
 
     // Best-effort country write (separate from the insert so an unmigrated
     // `country` column never blocks signup). Ignored if invalid or absent.
@@ -312,9 +321,10 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Profile creation error:', error)
+    await captureApiError(error)
     return NextResponse.json(
       { error: 'Algo falló. Nos pasa a todos. Reintentá.' },
       { status: 500 }
     )
   }
-}
+})

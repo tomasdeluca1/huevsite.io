@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { getCommunityWall } from "@/lib/community-wall";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export type ProfilePulse = {
 const LOCAL = '("127.0.0.1","::1","localhost")';
 
 // El "pulso" del dashboard: lo que pasa con tu perfil, en números chicos y reales.
-export async function GET() {
+export const GET = withApiMonitoring({ route: "/api/profile/pulse", method: "GET" }, async () => {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
@@ -58,4 +59,4 @@ export async function GET() {
     wall: index >= 0 ? { rank: index + 1, total: wall.builders.length } : null,
   };
   return NextResponse.json(body, { headers: { "Cache-Control": "private, max-age=60" } });
-}
+});

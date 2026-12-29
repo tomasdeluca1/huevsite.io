@@ -1,5 +1,6 @@
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { compareWeeks, currentLaunchWeek, hasLaunchWeekStarted, launchWeekStartsAt, nextLaunchWeek } from "@/lib/launch-week";
+import { trackServer } from "@/lib/analytics/mixpanel-server";
 import { launchLiveAt, launchQuotas, weeklyLaunchQuota, type LaunchQuotas, type LaunchSlot, type WeeklyQuota } from "@/lib/launch-limit";
 import { faviconToPersist, hiResFaviconUrl } from "@/lib/favicon";
 import { parseLaunchSort, sortLaunches, type LaunchSort } from "@/lib/launch-sort";
@@ -345,7 +346,8 @@ export async function createLaunch(
   blockId: string,
   userId: string,
   week: string,
-  isPro: boolean
+  isPro: boolean,
+  source: "web" | "mcp" = "web"
 ): Promise<CreateLaunchResult> {
   const db = createServiceRoleClient();
 
@@ -401,6 +403,15 @@ export async function createLaunch(
     if (error.code === "23505") return { ok: false, error: "already_launched" };
     throw error;
   }
+
+  trackServer("project_published", userId, {
+    launch_id: inserted.id,
+    project_id: blockId,
+    launch_week: week,
+    scheduled,
+    plan: isPro ? "pro" : "free",
+    source,
+  });
 
   // Best effort: the feed resolves the favicon at render anyway.
   const faviconUrl = block.data.faviconUrl ? "" : faviconToPersist({ link });

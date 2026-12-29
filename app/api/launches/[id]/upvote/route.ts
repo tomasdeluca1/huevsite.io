@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { hasLaunchWeekStarted, launchWeekStartsAt } from "@/lib/launch-week";
+import { trackServer } from "@/lib/analytics/mixpanel-server";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,7 @@ async function recount(db: ReturnType<typeof createServiceRoleClient>, launchId:
 
 // POST /api/launches/[id]/upvote — add the current user's upvote (idempotent).
 // A launch scheduled for a later week cannot be voted until its Monday 00:00 UTC.
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export const POST = withApiMonitoring({ route: "/api/launches/[id]/upvote", method: "POST" }, async (_req: Request, { params }: { params: { id: string } }) => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -60,12 +62,17 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 
+  // Con error (23505) el voto ya estaba: no es un voto nuevo.
+  if (!error) {
+    trackServer("vote_cast", user.id, { contest: "builders_hunt", launch_id: launchId, week: launch.launch_week });
+  }
+
   const upvoteCount = await recount(db, launchId);
   return NextResponse.json({ upvoteCount, voted: true });
-}
+});
 
 // DELETE /api/launches/[id]/upvote — remove the current user's upvote.
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export const DELETE = withApiMonitoring({ route: "/api/launches/[id]/upvote", method: "DELETE" }, async (_req: Request, { params }: { params: { id: string } }) => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -89,4 +96,4 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
 
   const upvoteCount = await recount(db, launchId);
   return NextResponse.json({ upvoteCount, voted: false });
-}
+});

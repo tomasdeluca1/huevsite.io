@@ -17,6 +17,7 @@ import {
   type AvancesStore,
   type ChannelAttempt,
 } from "@/lib/avances-builders";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -110,7 +111,7 @@ function publishers(): AvancesPublishers {
   };
 }
 
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/cron/avances-builders", method: "GET" }, async (request: NextRequest) => {
   const authHeader = request.headers.get("authorization");
   const { searchParams } = new URL(request.url);
   const secret = searchParams.get("secret");
@@ -142,4 +143,4 @@ export async function GET(request: NextRequest) {
     await sendOpsAlert({ flow: FLOW, service: "supabase", error });
     return NextResponse.json({ ok: false, error: "run_failed" }, { status: 500 });
   }
-}
+});

@@ -5,6 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { hasProAccess } from "@/lib/pro-access";
 import OpenAI from "openai";
 import { scoreService } from "@/lib/score-service";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const maxDuration = 60; // Set max duration to 60s for Vercel
 export const dynamic = "force-dynamic";
@@ -152,7 +153,7 @@ const subSiteJsonSchema = {
   additionalProperties: false,
 };
 
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/ai/generate-subsite", method: "POST" }, async (request: NextRequest) => {
   try {
     const sessionClient = await createClient();
     const { data: { user }, error: authError } = await sessionClient.auth.getUser();
@@ -502,6 +503,7 @@ ${truncatedContent.substring(0, 10000)}`;
 
   } catch (error: any) {
     console.error("Generate subsite error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Falló la magia de la IA.", details: error.message }, { status: 500 });
   }
-}
+});

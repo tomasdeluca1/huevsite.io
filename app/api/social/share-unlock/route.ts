@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ function getServiceRoleClient() {
  * Verificación robusta del contenido del tweet mediante API pública de proxy (FxTwitter).
  * Solo se puede usar una vez por usuario.
  */
-export async function POST(request: NextRequest) {
+export const POST = withApiMonitoring({ route: "/api/social/share-unlock", method: "POST" }, async (request: NextRequest) => {
   try {
     const sessionClient = await createClient();
 
@@ -141,6 +142,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Share unlock error:", error);
+    await captureApiError(error);
     return NextResponse.json({ error: "Algo salió mal." }, { status: 500 });
   }
-}
+});

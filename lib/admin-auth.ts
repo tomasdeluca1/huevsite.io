@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { ADMIN_EMAILS } from "@/lib/constants";
+import { reportCurrentApiResponse } from "@/lib/observability/sentry-api";
 
 /**
  * Check if the current session user is an admin by email.
@@ -59,7 +60,11 @@ export async function getAdminClient(request?: Request) {
 
   // 2. Check user session
   const admin = await getAdminUser();
-  if (!admin) return null;
+  if (!admin) {
+    // Todas las rutas que llaman acá responden 401 con el null.
+    await reportCurrentApiResponse(401);
+    return null;
+  }
 
   return createServiceRoleClient();
 }

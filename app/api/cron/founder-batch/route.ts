@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 // Waits on the full-base founder send (~240 emails ≈ 60s+), same budget as it.
@@ -16,7 +17,7 @@ const SITE = "https://huevsite.io";
 // Unlike builders-hunt-launch, the sent flag is set BEFORE firing: if this
 // route dies mid-wait we prefer a manual ?force=1 retry over ever double
 // blasting a scarcity claim to the whole base.
-export async function GET(request: NextRequest) {
+export const GET = withApiMonitoring({ route: "/api/cron/founder-batch", method: "GET" }, async (request: NextRequest) => {
   const { searchParams } = new URL(request.url);
   const authHeader = request.headers.get("authorization");
   const secret = searchParams.get("secret");
@@ -60,4 +61,4 @@ export async function GET(request: NextRequest) {
   const result = await res.json().catch(() => ({}));
 
   return NextResponse.json({ ok: res.ok, result });
-}
+});

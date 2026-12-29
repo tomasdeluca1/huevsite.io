@@ -3,11 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { pickMetaContent, pickLinkHref, pickTitleTag, resolveAssetUrl } from "@/lib/og-meta";
 import { assertPublicHttpUrl, safeFetch } from "@/lib/safe-fetch";
 import { hiResFaviconUrl } from "@/lib/favicon";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function POST(req: Request) {
+export const POST = withApiMonitoring({ route: "/api/projects/analyze", method: "POST" }, async (req: Request) => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -83,4 +84,4 @@ export async function POST(req: Request) {
   );
 
   return NextResponse.json({ url: parsed.toString(), title, description, imageUrl, faviconUrl, reachable });
-}
+});

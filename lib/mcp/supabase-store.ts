@@ -1,3 +1,4 @@
+import { resolveProjectIcon } from "@/lib/brand-logo-storage";
 import { createLaunch } from "@/lib/launch-service";
 import { syncGitHubBlocks } from "@/lib/github-sync";
 import { RETIRED_BLOCK_TYPES } from "@/lib/retired-blocks";
@@ -233,6 +234,10 @@ export function createSupabaseMcpStore(): McpStore {
 
     createLaunch(blockId, userId, week, isPro) {
       return createLaunch(blockId, userId, week, isPro);
+    },
+
+    resolveProjectIcon(userId, link) {
+      return resolveProjectIcon(link, userId);
     },
 
     async syncGithub(userId, opts) {

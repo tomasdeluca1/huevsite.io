@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { pickMetaContent, pickLinkHref, pickTitleTag, resolveAssetUrl } from "@/lib/og-meta";
-import { assertPublicHttpUrl, safeFetch } from "@/lib/safe-fetch";
+import { assertPublicHttpUrl } from "@/lib/safe-fetch";
 import { hiResFaviconUrl } from "@/lib/favicon";
+import { fetchSitePage, resolveBrandLogo } from "@/lib/brand-logo";
+import { remoteLogoUrl } from "@/lib/brand-logo-storage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 30;
+
+// Entre los dos, lo máximo que espera el builder.
+const PAGE_MS = 7000;
+const LOGO_MS = 5000;
 
 export async function POST(req: Request) {
   const supabase = await createClient();
@@ -40,32 +47,11 @@ export async function POST(req: Request) {
 
   // Best-effort fetch. On any failure we still return the URL so the caller can
   // create the project with the link and let the user fill the rest manually.
-  let html = "";
-  // false si no pudimos abrir el sitio (red, timeout o status no-2xx): el cliente
-  // distingue "sitio caído" de "abrió pero sin imagen".
-  let reachable = false;
-  // URL final tras los redirects: las rutas relativas (og:image, favicon) se
-  // resuelven contra ella, no contra la URL que escribió el usuario.
-  let finalUrl = parsed.toString();
-  try {
-    // Cada redirect se revalida: un sitio público no puede rebotar a una IP interna.
-    const res = await safeFetch(parsed, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (compatible; huevsite/1.0; +https://huevsite.io) AppleWebKit/537.36",
-        Accept: "text/html,application/xhtml+xml",
-      },
-      timeoutMs: 8000,
-      maxBytes: 500_000,
-    });
-    if (res.ok) {
-      reachable = true;
-      finalUrl = res.url || finalUrl;
-      html = res.text();
-    }
-  } catch {
-    // ignore — fall through with empty html
-  }
+  // `reachable` es false si no pudimos abrir el sitio (red, timeout o status no-2xx):
+  // el cliente distingue "sitio caído" de "abrió pero sin imagen". Las rutas
+  // relativas se resuelven contra la URL final tras los redirects.
+  const page = await fetchSitePage(parsed.toString(), { timeoutMs: PAGE_MS });
+  const { html, reachable, url: finalUrl } = page;
 
   const title =
     pickMetaContent(html, ["og:title", "twitter:title"]) || pickTitleTag(html);
@@ -75,12 +61,12 @@ export async function POST(req: Request) {
     finalUrl,
   );
 
-  // Prefer the apple-touch-icon (usually 180x180) over a generic icon. If the
-  // page declares nothing in high resolution, resolve a 128px one from the host.
-  const faviconUrl = hiResFaviconUrl(
-    finalUrl,
-    resolveAssetUrl(pickLinkHref(html, ["apple-touch-icon", "icon"]), finalUrl),
-  );
+  // Es una vista previa, así que va la URL remota: a Storage se copia al postular.
+  // Sin un logo verificado, o si está embebido en el HTML, queda el ícono por dominio de siempre.
+  const logo = await resolveBrandLogo(finalUrl, { page, budgetMs: LOGO_MS });
+  const faviconUrl =
+    (logo && remoteLogoUrl(logo)) ||
+    hiResFaviconUrl(finalUrl, resolveAssetUrl(pickLinkHref(html, ["apple-touch-icon", "icon"]), finalUrl));
 
   return NextResponse.json({ url: parsed.toString(), title, description, imageUrl, faviconUrl, reachable });
 }

@@ -156,6 +156,9 @@ function memory(initial?: { profile?: McpProfile; blocks?: McpBlock[]; launches?
       state.launches += 1;
       return { ok: true, launchId: `launch-${state.launches}` };
     },
+    async resolveProjectIcon(_userId, link) {
+      return link === "https://conlogo.dev" ? "https://conlogo.dev/logo.png#hv-logo=512" : "";
+    },
     async syncGithub() {
       return { updated: [{ id: "gh-1" }] };
     },
@@ -273,6 +276,10 @@ async function run() {
   const iconOf = async (store: McpStore, title: string) =>
     ((await store.listMainBlocks(USER)).find((item) => (item.data as { title?: string } | null)?.title === title)?.data as { faviconUrl?: string } | undefined)?.faviconUrl;
   ok("create_project guarda el favicon del link", (await iconOf(pro, "Sexto")) === "https://www.google.com/s2/favicons?domain=sexto.dev&sz=128");
+  await createProject(pro, USER, { title: "Con logo", link: "https://conlogo.dev" });
+  ok("create_project guarda el logo que encontró en el sitio", (await iconOf(pro, "Con logo")) === "https://conlogo.dev/logo.png#hv-logo=512");
+  await createProject(pro, USER, { title: "Ícono propio", link: "https://conlogo.dev", faviconUrl: "https://cdn.dev/mio.png" });
+  ok("create_project respeta el ícono que mandó el builder", (await iconOf(pro, "Ícono propio")) === "https://cdn.dev/mio.png");
 
   const fresh = memory({
     blocks: [block({ id: "10000000-0000-4000-8000-000000000003", type: "project", created_at: new Date().toISOString(), data: { title: "Recién", description: "" } })],
@@ -304,6 +311,19 @@ async function run() {
   ok("update_project cambia el título", patched.ok && (patched.data.project as { title: string }).title === "Viejo v2");
   ok("update_project guarda boxStyle", patched.ok && (patched.data.project as { boxStyle: string }).boxStyle === "featured");
   ok("update_project completa el favicon que faltaba", (await iconOf(aged, "Viejo v2")) === "https://www.google.com/s2/favicons?domain=viejo.dev&sz=128");
+  const slow = memory({
+    blocks: [block({ id: "10000000-0000-4000-8000-000000000006", type: "project", data: { title: "Lento", description: "antes", link: "https://viejo.dev" } })],
+  });
+  await updateProject({
+    ...slow,
+    async resolveProjectIcon() {
+      await slow.updateBlockData(USER, "10000000-0000-4000-8000-000000000006", { title: "Lento", description: "editada mientras tanto", link: "https://viejo.dev" });
+      return "https://conlogo.dev/logo.png#hv-logo=512";
+    },
+  }, USER, { project_id: "10000000-0000-4000-8000-000000000006", link: "https://conlogo.dev" });
+  const slowData = (await slow.listMainBlocks(USER))[0].data;
+  ok("update_project no pisa una edición hecha mientras buscaba el logo", slowData.description === "editada mientras tanto" &&
+    slowData.link === "https://conlogo.dev" && slowData.faviconUrl === "https://conlogo.dev/logo.png#hv-logo=512");
   const stolen = await updateProject(aged, USER, { project_id: "33333333-3333-4333-8333-333333333333", title: "no" });
   ok("un id que no es tuyo es not_found", !stolen.ok && stolen.error === "not_found");
 

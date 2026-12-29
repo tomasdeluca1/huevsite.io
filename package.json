@@ -46,12 +46,12 @@
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
     "resend": "^6.9.2",
+    "sharp": "^0.34.5",
     "tailwind-merge": "^2.2.1",
     "unist-util-visit": "^5.1.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "sharp": "^0.34.5",
     "@types/jsdom": "^21.1.7",
     "@types/node": "^20.11.20",
     "@types/react": "^18.2.58",

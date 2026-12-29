@@ -1,5 +1,5 @@
 import { isValidCountry } from "@/lib/countries";
-import { faviconToPersist } from "@/lib/favicon";
+import { faviconToPersist, isAutomaticIcon } from "@/lib/favicon";
 import { isCreateEcho, isPublicProjectBlock } from "@/lib/avances-builders";
 import { compareWeeks, currentLaunchWeek, launchWeekStartsAt } from "@/lib/launch-week";
 import { launchWeekError, weeklyLimitMessage } from "@/lib/launch-limit";
@@ -279,6 +279,13 @@ export async function listMyProjects(store: McpStore, userId: string): Promise<T
   };
 }
 
+/** faviconToPersist, pero buscando el logo en el sitio cuando el ícono no vino dado. */
+async function projectIcon(store: McpStore, userId: string, next: Record<string, unknown>, previous?: Record<string, unknown>): Promise<string> {
+  const icon = faviconToPersist(next, previous);
+  if (!icon || icon === next.faviconUrl || !isAutomaticIcon(icon)) return icon;
+  return (await store.resolveProjectIcon(userId, String(next.link))) || icon;
+}
+
 export async function createProject(store: McpStore, userId: string, raw: unknown): Promise<ToolOutcome> {
   const parsed = createProjectInputSchema.safeParse(raw);
   if (!parsed.success) return toolError("invalid", parsed.error.issues.map((issue) => issue.message).join(" "));
@@ -299,7 +306,7 @@ export async function createProject(store: McpStore, userId: string, raw: unknow
     imageUrl: parsed.data.imageUrl || "",
     archived: parsed.data.archived === true,
   };
-  const faviconUrl = faviconToPersist(parsed.data);
+  const faviconUrl = await projectIcon(store, userId, parsed.data);
   if (faviconUrl) data.faviconUrl = faviconUrl;
   if (parsed.data.imageMode !== undefined) data.imageMode = parsed.data.imageMode;
   if (parsed.data.display !== undefined) data.display = parsed.data.display;
@@ -336,9 +343,14 @@ export async function updateProject(store: McpStore, userId: string, raw: unknow
   const current = blocks.find((block) => block.id === parsed.data.project_id && block.type === "project");
   if (!current || current.user_id !== userId) return toolError("not_found", "No encontramos ese proyecto en tu perfil.");
 
-  const nextData: Record<string, unknown> = { ...asRecord(current.data), ...pickProjectPatch(parsed.data) };
-  const faviconUrl = faviconToPersist(nextData, asRecord(current.data));
-  if (faviconUrl) nextData.faviconUrl = faviconUrl;
+  const patch = pickProjectPatch(parsed.data);
+  let nextData: Record<string, unknown> = { ...asRecord(current.data), ...patch };
+  const faviconUrl = await projectIcon(store, userId, nextData, asRecord(current.data));
+  if (faviconUrl && faviconUrl !== nextData.faviconUrl) {
+    // Buscar el logo lleva segundos: se relee para no pisar una edición hecha mientras tanto.
+    const fresh = (await store.listMainBlocks(userId)).find((block) => block.id === current.id);
+    nextData = { ...asRecord((fresh ?? current).data), ...patch, faviconUrl };
+  }
   const updated = await store.updateBlockData(userId, current.id, nextData);
   if (!updated) return toolError("not_found", "No encontramos ese proyecto en tu perfil.");
 

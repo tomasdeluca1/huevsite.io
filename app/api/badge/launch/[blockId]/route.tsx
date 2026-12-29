@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { getLaunchBadge } from "@/lib/launch-service";
+import { getLaunchBadge } from "@/lib/launch-badge";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";

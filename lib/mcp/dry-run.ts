@@ -112,6 +112,10 @@ export function dryRunStore(real: McpStore): DryRunStore {
       // base (cupo semanal y mensual) y simularlas daría un sí que puede ser un no.
       throw new Error("dry_run no simula lanzamientos");
     },
+    async resolveProjectIcon() {
+      // Buscarlo sube el logo a Storage: la vista previa se queda con el ícono por dominio.
+      return "";
+    },
     async syncGithub() {
       return { updated: [] };
     },

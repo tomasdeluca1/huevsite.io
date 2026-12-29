@@ -46,7 +46,8 @@ function parseAttrs(raw: string): Record<string, string> {
   return attrs;
 }
 
-function tagsOf(html: string, name: string): Record<string, string>[] {
+/** Atributos de cada <name ...> del documento, en orden. */
+export function tagsOf(html: string, name: string): Record<string, string>[] {
   return Array.from(html.matchAll(TAG_RE(name)), (m) => parseAttrs(m[1]));
 }
 

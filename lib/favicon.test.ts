@@ -49,7 +49,15 @@ test("tells the icons we picked from the ones the builder chose", () => {
   for (const icon of ["", null, google("acme.dev"), "https://www.acme.dev/favicon.ico?v=2", "https://acme.dev/x.png#hv-logo=256"]) {
     assert.equal(isAutomaticIcon(icon, link), true, String(icon));
   }
-  for (const icon of ["https://acme.dev/logo.png", "https://cdn.other.dev/favicon.ico", "https://db.supabase.co/storage/v1/object/public/assets/u/general/logo.webp"]) {
+  // Next.js (app/icon.*, app/apple-icon.*) y los nombres de siempre, en el dominio del producto.
+  for (const path of [
+    "apple-icon.png?apple-icon.11edeyvf0ync3.png", "apple-icon?d195195c3a8d84b5", "apple-icon", "icon.svg?icon.14u6mwlhxubzd.svg",
+    "icon.png", "icon1.png", "img/acme-icon.webp", "logo.svg", "logo-dark.png", "_next/static/media/brand.4f2a.png", "brand.png?d195195c3a8d84b5",
+  ]) {
+    assert.equal(isAutomaticIcon(`https://acme.dev/${path}`, link), true, path);
+    assert.equal(isAutomaticIcon(`https://other.dev/${path}`, link), false, `otro dominio: ${path}`);
+  }
+  for (const icon of ["https://acme.dev/brand.png", "https://acme.dev/brand.png?v=2", "https://acme.dev/iconic/photo.png", "https://acme.dev/logo.webp", "https://cdn.other.dev/favicon.ico", "https://db.supabase.co/storage/v1/object/public/assets/u/general/logo.webp"]) {
     assert.equal(isAutomaticIcon(icon, link), false, icon);
   }
 });

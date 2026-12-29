@@ -3,7 +3,7 @@
 // candidato, comprueba que sea una imagen que decodifica y la mide.
 import sharp from "sharp";
 import { decodeHtml, pickMetaContent, resolveAssetUrl, tagsOf } from "@/lib/og-meta";
-import { assertPublicHttpUrl, safeFetch, type SafeFetchOptions, type SafeFetchResult } from "@/lib/safe-fetch";
+import { assertPublicHttpUrl, EgressBlockedError, safeFetch, type SafeFetchOptions, type SafeFetchResult } from "@/lib/safe-fetch";
 
 export type BrandLogoSource =
   | "apple-touch-icon"
@@ -20,13 +20,15 @@ export type BrandLogo = {
   width: number;
   height: number;
   contentType: string;
+  /** Lo que se ve es muy apaisado (un nombre escrito): no se lee en un cuadrado chico. */
+  wordmark?: boolean;
   bytes?: Buffer;
 };
 
 export type SitePage = { reachable: boolean; url: string; html: string };
 export type Fetcher = (url: string, options?: SafeFetchOptions) => Promise<SafeFetchResult>;
 type Candidate = { url: string; source: BrandLogoSource };
-type ImageInfo = Pick<BrandLogo, "width" | "height" | "contentType">;
+type ImageInfo = Pick<BrandLogo, "width" | "height" | "contentType" | "wordmark">;
 
 const USER_AGENT = "Mozilla/5.0 (compatible; huevsite/1.0; +https://huevsite.io) AppleWebKit/537.36";
 /** Desde acá un ícono se ve nítido en las tarjetas (hasta 56px, a 2x). */
@@ -34,11 +36,17 @@ const MIN_SIZE = 128;
 /** Más grande que esto ya no suma: a igualdad decide el orden de las fuentes. */
 const ENOUGH_SIZE = 512;
 const STORED_SIZE = 256;
+/** Con menos que esto, un ícono cuadrado se ve peor que un wordmark nítido. */
+const MIN_ISOTYPE_SIZE = 32;
+const WORDMARK_RATIO = 2;
 
 const TOTAL_MS = 10_000;
 const PAGE_MS = 4500;
 const MANIFEST_MS = 2000;
 const IMAGE_MS = 2500;
+/** Lo que un reintento no puede gastar: es para og:image, favicon.ico y Google. */
+const FALLBACK_MS = 2000;
+const RETRY_DELAY_MS = 200;
 const MAX_HTML_BYTES = 500_000;
 const MAX_IMAGE_BYTES = 4_000_000;
 const MAX_PIXELS = 40_000_000;
@@ -81,17 +89,38 @@ function largestIcoEntry(body: Buffer): { width: number; height: number; png: Bu
 // servidor), así que esos no se juzgan ni se convierten acá: los dibuja el navegador.
 const hasSvgText = (body: Buffer) => /<text[\s>]/i.test(body.toString("utf8"));
 
-/** Dimensiones si decodifica y se ve algo. null si está rota o es toda transparente. */
-async function decodeImage(body: Buffer, allowBlank = false): Promise<{ width: number; height: number } | null> {
+/**
+ * true si lo visible es muy apaisado, aunque el lienzo sea cuadrado. El margen puede ser
+ * transparente o blanco, y se mide de las dos formas: un logo blanco sobre transparente
+ * solo se ve en la primera, y uno sobre una tarjeta blanca, en la segunda.
+ */
+function isWordmark(pixels: Buffer, width: number): boolean {
+  const isWide = (isVisible: (at: number) => boolean) => {
+    let [left, right, top, bottom] = [Infinity, -1, Infinity, -1];
+    for (let at = 0; at < pixels.length; at += 4) {
+      if (!isVisible(at)) continue;
+      const x = (at / 4) % width;
+      const y = Math.floor(at / 4 / width);
+      [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
+    }
+    return right >= 0 && (right - left + 1) / (bottom - top + 1) >= WORDMARK_RATIO;
+  };
+  const isOpaque = (at: number) => pixels[at + 3] > 25;
+  return isWide(isOpaque) || isWide((at) => isOpaque(at) && Math.min(pixels[at], pixels[at + 1], pixels[at + 2]) < 240);
+}
+
+/** Medidas si decodifica y se ve algo. null si está rota o es toda transparente. */
+async function decodeImage(body: Buffer, allowBlank = false): Promise<Omit<ImageInfo, "contentType"> | null> {
   try {
     const { width, height } = await sharp(body, { limitInputPixels: MAX_PIXELS }).metadata();
-    const pixels = await sharp(body, { limitInputPixels: MAX_PIXELS })
-      .resize(16, 16, { fit: "inside" })
+    const { data: pixels, info } = await sharp(body, { limitInputPixels: MAX_PIXELS })
+      .resize(96, 96, { fit: "inside" })
+      .toColourspace("srgb")
       .ensureAlpha()
       .raw()
-      .toBuffer();
+      .toBuffer({ resolveWithObject: true });
     const visible = allowBlank || pixels.some((value, i) => i % 4 === 3 && value > 0);
-    return width && height && visible ? { width, height } : null;
+    return width && height && visible ? { width, height, wordmark: isWordmark(pixels, info.width) } : null;
   } catch {
     return null;
   }
@@ -104,8 +133,9 @@ export async function inspectImage(body: Buffer, declaredType?: string | null): 
   if (!contentType) return null;
   if (contentType === "image/x-icon") {
     const entry = body.length >= 22 ? largestIcoEntry(body) : null;
-    if (!entry || (entry.png && !(await decodeImage(entry.png)))) return null;
-    return { width: entry.width, height: entry.height, contentType };
+    const decoded = entry?.png ? await decodeImage(entry.png) : null;
+    if (!entry || (entry.png && !decoded)) return null;
+    return { width: entry.width, height: entry.height, wordmark: decoded?.wordmark ?? false, contentType };
   }
   const size = await decodeImage(body, contentType === "image/svg+xml" && hasSvgText(body));
   return size && { ...size, contentType };
@@ -245,19 +275,49 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   }
 }
 
+type FetchLimits = {
+  /** Lo que espera cada pedido. */
+  timeoutMs?: number;
+  /** Lo que puede durar todo, con el reintento. Sin esto, lo mismo que un pedido. */
+  budgetMs?: number;
+  fetcher?: Fetcher;
+};
+
+/** Pide una URL y, si falla la red o el servidor (5xx), prueba una vez más si queda tiempo. */
+async function fetchWithRetry(
+  url: string,
+  options: SafeFetchOptions,
+  { timeoutMs, budgetMs = timeoutMs, fetcher = safeFetch }: FetchLimits & { timeoutMs: number },
+): Promise<SafeFetchResult> {
+  const deadline = performance.now() + budgetMs;
+  const attempt = async () => {
+    // Entero: AbortSignal.timeout, que usa safeFetch, tira con decimales.
+    const ms = Math.floor(Math.min(timeoutMs, deadline - performance.now()));
+    if (ms <= 0) throw new Error("timeout");
+    const res = await withTimeout(fetcher(url, { ...options, timeoutMs: ms }), ms);
+    if (res.status >= 500) throw new Error(`status ${res.status}`);
+    return res;
+  };
+  try {
+    return await attempt();
+  } catch (error) {
+    const isBlocked = error instanceof EgressBlockedError && error.message !== "dns_failed";
+    if (isBlocked || deadline - performance.now() <= RETRY_DELAY_MS) throw error;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    return attempt();
+  }
+}
+
 /** El HTML del sitio y su URL final. Nunca tira: `reachable` false si no abrió. */
 export async function fetchSitePage(
   siteUrl: string,
-  { timeoutMs = PAGE_MS, fetcher = safeFetch }: { timeoutMs?: number; fetcher?: Fetcher } = {},
+  { timeoutMs = PAGE_MS, ...limits }: FetchLimits = {},
 ): Promise<SitePage> {
   try {
-    const res = await withTimeout(
-      fetcher(siteUrl, {
-        headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml" },
-        timeoutMs,
-        maxBytes: MAX_HTML_BYTES,
-      }),
-      timeoutMs,
+    const res = await fetchWithRetry(
+      siteUrl,
+      { headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml" }, maxBytes: MAX_HTML_BYTES },
+      { timeoutMs, ...limits },
     );
     if (res.ok) return { reachable: true, url: res.url || siteUrl, html: res.text() };
   } catch {
@@ -269,43 +329,57 @@ export async function fetchSitePage(
 /** Baja y mide un ícono puntual. null si no es una imagen usable. */
 export async function probeLogo(
   { url, source }: Candidate,
-  { timeoutMs = IMAGE_MS, fetcher = safeFetch }: { timeoutMs?: number; fetcher?: Fetcher } = {},
+  { timeoutMs = IMAGE_MS, budgetMs = timeoutMs, fetcher }: FetchLimits = {},
 ): Promise<BrandLogo | null> {
-  if (!url || timeoutMs <= 0) return null;
+  if (!url || budgetMs <= 0) return null;
   const run = async (): Promise<BrandLogo | null> => {
-    const res = await fetcher(url, {
-      headers: { "User-Agent": USER_AGENT, Accept: "image/png,image/svg+xml,image/*;q=0.8" },
-      timeoutMs,
-      maxBytes: MAX_IMAGE_BYTES,
-    });
+    const res = await fetchWithRetry(
+      url,
+      { headers: { "User-Agent": USER_AGENT, Accept: "image/png,image/svg+xml,image/*;q=0.8" }, maxBytes: MAX_IMAGE_BYTES },
+      { timeoutMs, budgetMs, fetcher },
+    );
     if (res.status !== 200 || res.truncated) return null;
     const info = await inspectImage(res.body, res.headers.get("content-type"));
     // Un http:// que redirige a https se guarda ya resuelto, para no servir contenido mixto.
     return info && { url: url.startsWith("https:") ? url : res.url, source, ...info, bytes: res.body };
   };
-  return withTimeout(run(), timeoutMs).catch(() => null);
+  // Medirla no cuenta contra el tiempo del pedido, solo contra el total.
+  return withTimeout(run(), budgetMs).catch(() => null);
 }
 
 /* ---------- Elección ---------- */
 
-/** El cuadrado de mayor resolución. A igualdad gana el que vino antes. */
-function pickBest(logos: BrandLogo[]): BrandLogo | null {
-  const score = (logo: BrandLogo) => (isSquare(logo) ? 1e6 : 0) + Math.min(logoSize(logo), ENOUGH_SIZE);
-  return logos.reduce<BrandLogo | null>((best, logo) => (!best || score(logo) > score(best) ? logo : best), null);
+/** Qué tan bien se ve en un cuadrado chico: primero la forma (isotipo, cuadrado, apaisado), después el tamaño. */
+export function logoScore(logo: BrandLogo): number {
+  const size = Math.min(logoSize(logo), ENOUGH_SIZE);
+  const shape = !isSquare(logo) ? 0 : logo.wordmark || size < MIN_ISOTYPE_SIZE ? 1 : 2;
+  return shape * 1e6 + size;
 }
 
-const isGood = (logo: BrandLogo | null): logo is BrandLogo => !!logo && isSquare(logo) && logoSize(logo) >= MIN_SIZE;
+/** El de mejor puntaje. A igualdad gana el que vino antes. */
+function pickBest(logos: BrandLogo[]): BrandLogo | null {
+  return logos.reduce<BrandLogo | null>((best, logo) => (!best || logoScore(logo) > logoScore(best) ? logo : best), null);
+}
+
+const isGood = (logo: BrandLogo | null): logo is BrandLogo =>
+  !!logo && isSquare(logo) && !logo.wordmark && logoSize(logo) >= MIN_SIZE;
 
 /**
  * El mejor logo del sitio, ya verificado, o null si no hay ninguno o se agotó el
  * tiempo (`budgetMs` cubre todo). Nunca tira. `page` evita volver a pedir el HTML.
+ * `patience` multiplica lo que espera cada pedido, para cuando no hay nadie esperando.
  */
 export async function resolveBrandLogo(
   siteUrl: string,
-  { page: loaded, budgetMs = TOTAL_MS, fetcher = safeFetch }: { page?: SitePage; budgetMs?: number; fetcher?: Fetcher } = {},
+  { page: loaded, budgetMs = TOTAL_MS, patience = 1, fetcher }: { page?: SitePage; budgetMs?: number; patience?: number; fetcher?: Fetcher } = {},
 ): Promise<BrandLogo | null> {
   const deadline = performance.now() + budgetMs;
-  const left = (max: number) => Math.min(max, deadline - performance.now());
+  const left = () => deadline - performance.now();
+  /** El primer pedido usa su tiempo completo; el reintento, lo que sobra sin tocar `reserveMs`. */
+  const limits = (ms: number, reserveMs = 0): FetchLimits & { timeoutMs: number } => {
+    const timeoutMs = Math.min(ms * patience, left());
+    return { timeoutMs, budgetMs: Math.max(timeoutMs, left() - reserveMs), fetcher };
+  };
 
   let site: string;
   try {
@@ -315,20 +389,21 @@ export async function resolveBrandLogo(
     return null;
   }
 
-  const page = loaded ?? (await fetchSitePage(site, { timeoutMs: left(PAGE_MS), fetcher }));
+  const page = loaded ?? (await fetchSitePage(site, { timeoutMs: Math.min(PAGE_MS * patience, left()), fetcher }));
   const base = baseUrl(page);
-  const probeAll = async (candidates: Candidate[]): Promise<BrandLogo[]> => {
+  const probeAll = async (candidates: Candidate[], reserveMs = 0): Promise<BrandLogo[]> => {
     const unique = candidates.filter((c, i) => c.url && candidates.findIndex((other) => other.url === c.url) === i);
-    const logos = await Promise.all(unique.map((c) => probeLogo(c, { timeoutMs: left(IMAGE_MS), fetcher })));
+    const logos = await Promise.all(unique.map((c) => probeLogo(c, limits(IMAGE_MS, reserveMs))));
     return logos.filter((logo): logo is BrandLogo => logo !== null);
   };
   const loadManifest = async (url: string): Promise<Candidate[]> => {
-    const timeoutMs = left(MANIFEST_MS);
-    if (!url || timeoutMs <= 0) return [];
+    if (!url) return [];
     try {
-      const res = await withTimeout(
-        fetcher(url, { headers: { "User-Agent": USER_AGENT }, timeoutMs, maxBytes: MAX_HTML_BYTES }),
-        timeoutMs,
+      const res = await fetchWithRetry(
+        url,
+        { headers: { "User-Agent": USER_AGENT }, maxBytes: MAX_HTML_BYTES },
+        // Después del manifest todavía hay que bajar sus íconos.
+        limits(MANIFEST_MS, FALLBACK_MS + IMAGE_MS * patience),
       );
       return res.ok ? manifestIcons(JSON.parse(res.text().replace(/^\uFEFF/, "")), res.url).slice(0, 3) : [];
     } catch {
@@ -348,10 +423,10 @@ export async function resolveBrandLogo(
 
   const primary = (
     await Promise.all([
-      probeAll(icons),
-      Promise.all(manifests.map(loadManifest)).then((found) => probeAll(found.flat())),
+      probeAll(icons, FALLBACK_MS),
+      Promise.all(manifests.map(loadManifest)).then((found) => probeAll(found.flat(), FALLBACK_MS)),
       // Un logo apaisado (isotipo + nombre) queda ilegible en un cuadrado chico.
-      probeAll(declared.filter(({ source }) => source === "json-ld")).then((logos) => logos.filter(isSquare)),
+      probeAll(declared.filter(({ source }) => source === "json-ld"), FALLBACK_MS).then((logos) => logos.filter(isSquare)),
     ])
   ).flat();
   const best = pickBest(primary);

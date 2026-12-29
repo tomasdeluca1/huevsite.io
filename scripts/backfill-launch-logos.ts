@@ -10,14 +10,19 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { declaredLogos, fetchSitePage, logoSize, probeLogo, resolveBrandLogo, type BrandLogo, type Fetcher } from "@/lib/brand-logo";
+import { declaredLogos, fetchSitePage, logoScore, probeLogo, resolveBrandLogo, type BrandLogo, type Fetcher } from "@/lib/brand-logo";
 import { logoFile, remoteLogoUrl, storeBrandLogo } from "@/lib/brand-logo-storage";
-import { hiResFaviconUrl, isAutomaticIcon, isStoredLogo, resolvedLogoSize } from "@/lib/favicon";
+import { hiResFaviconUrl, isAutomaticIcon, isStoredLogo } from "@/lib/favicon";
 import { safeFetch } from "@/lib/safe-fetch";
 import { safeHref } from "@/lib/safe-url";
 
 const CONCURRENCY = 4;
 const PAGE_ROWS = 500;
+// Nadie está esperando: más tiempo que al postular, para que un sitio lento no cambie el resultado.
+const PATIENCE = 3;
+const PAGE_LIMITS = { timeoutMs: 12_000, budgetMs: 25_000 };
+const IMAGE_LIMITS = { timeoutMs: 7500, budgetMs: 15_200 };
+const LOGO_BUDGET_MS = 45_000;
 const UNREACHABLE = "no se pudo abrir el sitio, queda como hoy";
 
 export type BackfillRow = {
@@ -29,7 +34,7 @@ export type BackfillRow = {
   launched: boolean;
 };
 
-export type BackfillStatus = "actualizar" | "igual" | "manual" | "sin link" | "sin logo" | "actualizado" | "error";
+export type BackfillStatus = "mejora" | "igual" | "manual" | "sin link" | "sin logo" | "actualizado" | "error";
 
 export type BackfillResult = {
   row: BackfillRow;
@@ -63,6 +68,8 @@ export function parseRows(json: unknown): BackfillRow[] {
 const sizeLabel = (logo: BrandLogo | null) =>
   !logo ? "no carga" : logo.contentType === "image/svg+xml" ? "SVG" : `${logo.width}x${logo.height}`;
 
+const withoutHash = (url: string) => url.replace(/#.*$/, "");
+
 /** Qué haría el backfill con una fila. Solo lee: baja el sitio y sus íconos. */
 export async function planRow(row: BackfillRow, fetcher: Fetcher = safeFetch): Promise<BackfillResult> {
   const oldIcon = hiResFaviconUrl(row.link, row.faviconUrl);
@@ -71,10 +78,11 @@ export async function planRow(row: BackfillRow, fetcher: Fetcher = safeFetch): P
 
   const site = /^https?:\/\//i.test(row.link) ? row.link : `https://${row.link}`;
   const [page, old] = await Promise.all([
-    fetchSitePage(site, { fetcher }),
-    probeLogo({ url: oldIcon, source: "icon" }, { fetcher }),
+    fetchSitePage(site, { ...PAGE_LIMITS, fetcher }),
+    probeLogo({ url: oldIcon, source: "icon" }, { ...IMAGE_LIMITS, fetcher }),
   ]);
-  const logo = await resolveBrandLogo(page.url, { page, fetcher });
+  // Con el sitio caído solo quedaría Google: mejor no tocar nada hasta que vuelva.
+  const logo = page.reachable ? await resolveBrandLogo(page.url, { page, budgetMs: LOGO_BUDGET_MS, patience: PATIENCE, fetcher }) : null;
   const result = { ...base, oldSize: sizeLabel(old), logo };
 
   // Un ícono que el propio sitio declara lo trajo el scraping, no lo eligió nadie.
@@ -82,20 +90,20 @@ export async function planRow(row: BackfillRow, fetcher: Fetcher = safeFetch): P
   if (!scraped && !isAutomaticIcon(row.faviconUrl, row.link)) return { ...result, status: "manual", note: "ícono elegido por el builder" };
   if (!logo) return { ...result, status: "sin logo", note: page.reachable ? "queda como hoy" : UNREACHABLE };
 
+  // Cuenta lo que se ve: si es la misma imagen que hoy, copiarla a Storage no mejora nada.
+  if (withoutHash(oldIcon) === withoutHash(logo.url) || (old?.bytes && logo.bytes?.equals(old.bytes))) return { ...result, status: "igual" };
   const file = await logoFile(logo);
   const sameFile = !!file && isStoredLogo(row.faviconUrl) && row.faviconUrl.endsWith(`/${file.name}`);
   if (sameFile || (!file && row.faviconUrl === remoteLogoUrl(logo))) return { ...result, status: "igual" };
-  // Si el sitio respondió a medias, no cambiar un logo bueno ya guardado por uno peor.
-  if (old && resolvedLogoSize(row.faviconUrl) > Math.min(logoSize(logo), 256)) {
-    return { ...result, status: "igual", note: "el guardado es más grande" };
-  }
-  return { ...result, status: "actualizar" };
+  // Si el sitio respondió a medias, no cambiar un logo bueno por uno peor.
+  if (old && logoScore(old) > logoScore(logo)) return { ...result, status: "igual", note: "el de hoy se ve mejor" };
+  return { ...result, status: "mejora" };
 }
 
-/** Guarda el logo de una fila marcada "actualizar". */
+/** Guarda el logo de una fila marcada "mejora". */
 export async function applyRow(db: SupabaseClient, result: BackfillResult): Promise<BackfillResult> {
   const { row, logo } = result;
-  if (result.status !== "actualizar" || !logo) return result;
+  if (result.status !== "mejora" || !logo) return result;
   try {
     const faviconUrl = await storeBrandLogo(logo, row.userId, () => db);
     if (faviconUrl === row.faviconUrl) return { ...result, status: "igual" };
@@ -133,9 +141,25 @@ export async function loadRows(db: SupabaseClient): Promise<BackfillRow[]> {
 }
 
 const HEADERS = ["Producto", "Link", "Antes", "Tamaño", "Después", "Fuente", "Tamaño", "Resultado"];
-const summary = (results: BackfillResult[]) =>
-  Array.from(new Set(results.map((r) => r.status)), (status) => `${status}: ${results.filter((r) => r.status === status).length}`).join(", ");
-const outcome = (r: BackfillResult) => (r.note ? `${r.status} (${r.note})` : r.status);
+
+/** Siempre los cinco grupos, aunque den cero. */
+export function summary(results: BackfillResult[]): string {
+  const count = (...statuses: BackfillStatus[]) => results.filter((r) => statuses.includes(r.status)).length;
+  const wordmarks = results.filter(isNewWordmark).length;
+  return [
+    `mejoran: ${count("mejora", "actualizado")}${wordmarks ? ` (${wordmarks} con wordmark)` : ""}`,
+    `quedan igual: ${count("igual")}`,
+    `fallan: ${count("sin logo", "error")} (sin logo: ${count("sin logo")}, error: ${count("error")})`,
+    `manuales: ${count("manual")}`,
+    `sin link: ${count("sin link")}`,
+  ].join(", ");
+}
+
+const isNewWordmark = (r: BackfillResult) => !!r.logo?.wordmark && (r.status === "mejora" || r.status === "actualizado");
+const outcome = (r: BackfillResult) => {
+  const notes = [isNewWordmark(r) ? "wordmark" : "", r.note].filter(Boolean).join(", ");
+  return notes ? `${r.status} (${notes})` : r.status;
+};
 
 export function markdownReport(results: BackfillResult[]): string {
   const cell = (value: string) => value.replace(/[\r\n]+/g, " ").replace(/\|/g, "\\|") || "-";

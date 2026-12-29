@@ -53,11 +53,15 @@ export function hiResFaviconUrl(link?: string | null, scraped?: string | null): 
 }
 
 const GOOGLE_ICON = /^https:\/\/www\.google\.com\/s2\/favicons\?/i;
-const SITE_ICON_PATH = /\/(favicon|apple-touch-icon|icon)[^/]*$/i;
+// Names a site gives its own icon: favicon.ico, icon.svg, apple-icon (Next.js),
+// acme-icon.png, logo-dark.svg, or anything Next.js bundled.
+const SITE_ICON_PATH = /\/((favicon|apple-touch-icon|apple-icon|icon)[^/]*|[^/]+-icon(\.[^/]*)?|logo[^/]*\.(svg|png))$|\/_next\//i;
+// The hash Next.js adds to its metadata icons: ?d195195c3a8d84b5 or ?icon.14u6mwlhxubzd.svg
+const NEXT_ICON_QUERY = /^\?([0-9a-f]{16}|(favicon|icon|apple-icon)\d*\.[\w-]+\.[a-z]+)$/i;
 
 /**
  * true when we picked the icon, so a better one can replace it: none, Google's, one
- * resolved by lib/brand-logo.ts or the product site's own favicon file. Anything
+ * resolved by lib/brand-logo.ts or an icon file of the product's own site. Anything
  * else is treated as chosen by the builder and never overwritten.
  */
 export function isAutomaticIcon(icon?: string | null, link?: string | null): boolean {
@@ -65,7 +69,9 @@ export function isAutomaticIcon(icon?: string | null, link?: string | null): boo
   if (!value || GOOGLE_ICON.test(value) || resolvedLogoSize(value) > 0) return true;
   const bare = (host: string | null) => host?.replace(/^www\./, "");
   const host = bare(publicHost(value));
-  return !!host && host === bare(publicHost(link)) && SITE_ICON_PATH.test(new URL(value, "https://x.invalid").pathname);
+  if (!host || host !== bare(publicHost(link))) return false;
+  const { pathname, search } = new URL(value, "https://x.invalid");
+  return SITE_ICON_PATH.test(pathname) || NEXT_ICON_QUERY.test(search);
 }
 
 type ProjectIcon = { link?: string | null; faviconUrl?: string | null };

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { test, type TestContext } from "node:test";
 import sharp from "sharp";
-import { inspectImage, logoSize, logoToPng, resolveBrandLogo, type Fetcher } from "./brand-logo";
+import { inspectImage, logoSize, logoToPng, probeLogo, resolveBrandLogo, type Fetcher } from "./brand-logo";
 import { resolveProjectIcon, storeBrandLogo } from "./brand-logo-storage";
 import { hiResFaviconUrl, isAutomaticIcon, isStoredLogo } from "./favicon";
-import { safeFetch } from "./safe-fetch";
+import { EgressBlockedError, safeFetch } from "./safe-fetch";
 
 // Un sitio en memoria: cada URL responde un cuerpo, un redirect o 404.
 
@@ -189,6 +189,71 @@ test("gives up when the time budget runs out", async () => {
   const start = performance.now();
   assert.equal(await resolveBrandLogo("https://acme.dev/", { budgetMs: 80, fetcher: () => new Promise(() => {}) }), null);
   assert.ok(performance.now() - start < 1000);
+});
+
+test("retries once after a network error or a 5xx, but not a 404 or a blocked host", async () => {
+  const pages = { "https://acme.dev/": html(`<link rel="apple-touch-icon" href="/touch.png">`), "https://acme.dev/touch.png": await png(180) };
+  const failingOnce = (fail: () => ReturnType<Fetcher>) => {
+    const calls: Record<string, number> = {};
+    const fake = site(pages);
+    const fetcher: Fetcher = (url, options) => {
+      calls[url] = (calls[url] ?? 0) + 1;
+      return calls[url] === 1 ? fail() : fake(url, options);
+    };
+    return { fetcher, calls };
+  };
+  const down = site({ "https://acme.dev/x": { status: 502 } });
+  for (const fail of [() => Promise.reject(new Error("ECONNRESET")), () => Promise.reject(new EgressBlockedError("dns_failed")), () => down("https://acme.dev/x")]) {
+    const logo = await resolveBrandLogo("https://acme.dev/", { fetcher: failingOnce(fail).fetcher });
+    assert.equal(logo?.url, "https://acme.dev/touch.png");
+  }
+  for (const fail of [() => site({})("https://acme.dev/x"), () => Promise.reject(new EgressBlockedError("blocked_host"))]) {
+    const { fetcher, calls } = failingOnce(fail);
+    assert.equal(await probeLogo({ url: "https://acme.dev/touch.png", source: "icon" }, { fetcher, budgetMs: 5000 }), null);
+    assert.equal(calls["https://acme.dev/touch.png"], 1);
+  }
+});
+
+test("a slow icon gets a second chance, and the last candidates still have time", async () => {
+  const pages = { "https://acme.dev/": html(`<link rel="icon" href="/icon.png">`), "https://acme.dev/icon.png": await png(256), [GOOGLE]: await png(64) };
+  const fake = site(pages);
+  let hangs = 1;
+  const timeouts: number[] = [];
+  const fetcher: Fetcher = (url, options) => {
+    timeouts.push(options!.timeoutMs!);
+    return url.endsWith("/icon.png") && hangs-- > 0 ? new Promise(() => {}) : fake(url, options);
+  };
+  assert.equal((await resolveBrandLogo("https://acme.dev/", { fetcher }))?.url, "https://acme.dev/icon.png");
+  hangs = Infinity;
+  assert.equal((await resolveBrandLogo("https://acme.dev/", { budgetMs: 5000, fetcher }))?.url, GOOGLE);
+  // safeFetch falla con un tiempo con decimales, que es lo que da restarle el reloj al presupuesto.
+  assert.deepEqual(timeouts.filter((ms) => !Number.isInteger(ms) || ms <= 0), []);
+});
+
+/* ---------- Wordmarks ---------- */
+
+const svg = (body: string): Reply => ({ body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`, type: "image/svg+xml" });
+const WIDE = `<rect x="5" y="35" width="90" height="30"`;
+
+test("spots a wordmark by what is visible, not by its canvas", async () => {
+  const isWordmark = async ({ body, type }: Reply) => (await inspectImage(Buffer.from(body!), type))?.wordmark;
+  const white = `<rect width="100" height="100" fill="#fff"/>`;
+  assert.equal(await isWordmark(svg(`${white}${WIDE} fill="#142238"/>`)), true, "sobre blanco");
+  assert.equal(await isWordmark(svg(`${WIDE} fill="#142238"/>`)), true, "sobre transparente");
+  assert.equal(await isWordmark(svg(`${WIDE} fill="#fff"/><circle cx="90" cy="60" r="5" fill="#0a0"/>`)), true, "blanco sobre transparente");
+  assert.equal(await isWordmark(svg(`<rect width="100" height="100" fill="#142238"/>${WIDE} fill="#fff"/>`)), false, "un fondo de color llena el cuadrado");
+  assert.equal(await isWordmark(svg(`${white}<circle cx="50" cy="50" r="20"/>`)), false, "un isotipo con margen");
+  const grey = await sharp({ create: { width: 90, height: 30, channels: 3, background: "#222" } })
+    .extend({ top: 30, bottom: 30, background: "#fff" }).toColourspace("b-w").png().toBuffer();
+  assert.equal(await isWordmark({ body: grey, type: "image/png" }), true, "PNG en escala de grises");
+});
+
+test("a square icon beats a wordmark, which still beats nothing", async () => {
+  const wordmark = { "https://acme.dev/": html(`<link rel="icon" href="/name.svg">`), "https://acme.dev/name.svg": svg(`${WIDE}/>`) };
+  assert.equal((await resolve({ ...wordmark, "https://acme.dev/favicon.ico": await png(48) }))?.url, "https://acme.dev/favicon.ico");
+  assert.equal((await resolve({ ...wordmark, [GOOGLE]: await png(16) }))?.url, "https://acme.dev/name.svg", "16px no alcanza");
+  const only = await resolve(wordmark);
+  assert.deepEqual([only?.url, only?.wordmark], ["https://acme.dev/name.svg", true]);
 });
 
 /* ---------- Storage y render ---------- */

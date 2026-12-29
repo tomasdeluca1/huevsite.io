@@ -151,22 +151,221 @@ test("la 3ª ronda cierra el ciclo sin publicar y sin escribirle a Tomás", asyn
   assert.deepEqual([state.mails.length, state.posts.length, state.aiCalls.length], [0, 0, 0]);
 });
 
-test("un cierre normal del viernes no dispara ninguna alerta", async (t) => {
-  const state = setup(t, IN_REVIEW, { now: "2027-01-01T19:00:00.000Z" });
-  const json = await (await runDaily(cronRequest("/api/cron/bdls-followup-alert"))).json();
-  assert.equal(json.success, true);
-  assert.deepEqual(json.closed, [{ username: "ana", reason: "not_approved" }]);
+// El caso real que se cerró 48 minutos antes de vencer.
+const GIANNI: Row = {
+  ...ANSWERS,
+  builder_username: "giannidona",
+  builder_name: "Gianni Dona",
+  builder_email: "gianni@example.test",
+  invited_at: "2026-12-21T19:48:59.000Z",
+  expires_at: "2026-12-28T19:48:58.000Z",
+  form_submitted_at: "2026-12-23T12:00:35.000Z",
+  builder_review_sent_at: "2026-12-23T12:01:09.000Z",
+  winner_reminder_count: 0,
+  winner_reminder_sent_at: null,
+  winner_reminder_error: null,
+};
+const NO_FORM: Row = { status: "invited", form_submitted_at: null, builder_review_sent_at: null };
+const EARLY_RUN = "2026-12-28T19:00:04.000Z";
+const AFTER_EXPIRY = "2026-12-29T19:00:04.000Z";
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daily = async () => (await runDaily(cronRequest("/api/cron/bdls-followup-alert"))).json();
+
+test("giannidona: no se cierra ni se publica antes de expires_at, y después sale una sola vez", async (t) => {
+  const state = setup(t, GIANNI, { now: EARLY_RUN });
+  const early = await daily();
+  assert.deepEqual([early.closed, early.published, early.notReady], [[], [], []]);
+  assert.equal(state.rows("builder_interviews")[0].status, "ready");
   assert.equal(state.rows("blog_posts")[0].is_published, false);
+  assert.equal(state.posts.length, 0);
+
+  state.advance(DAY_MS);
+  const json = await daily();
+  assert.equal(json.success, true);
+  assert.deepEqual(json.published, ["giannidona"]);
+  assert.deepEqual(json.closed, []);
+  const [interview] = state.rows("builder_interviews");
+  assert.equal(interview.status, "published");
+  assert.equal(interview.closed_reason, "auto_published_no_response");
+  assert.equal(interview.closed_at, AFTER_EXPIRY);
+  assert.equal(interview.builder_approved_at, null, "no la aprobó el builder");
+  const [post_] = state.rows("blog_posts");
+  assert.deepEqual([post_.is_published, post_.published_at], [true, AFTER_EXPIRY]);
+  assert.deepEqual(state.posts.map((p) => p.text).sort(), ["Caption", "LinkedIn", "Tweet"]);
+  assert.deepEqual(state.rows("social_post_deliveries").map((d) => [d.kind, d.entity_id]), Array(3).fill(["bdls_interview", "iv"]));
+
+  state.advance(DAY_MS);
+  assert.deepEqual((await daily()).published, []);
+  assert.equal(state.posts.length, 3);
   assert.equal(state.alerts().length, 0);
-  assert.equal(state.mails.length, 0);
+});
+
+test("la nota sin aprobar recibe dos recordatorios, a ~48 h y ~24 h, aunque ya hubo dos del form", async (t) => {
+  const reminded = { winner_reminder_count: 2, winner_reminder_sent_at: "2026-12-23T11:00:00.000Z" };
+  const state = setup(t, { ...GIANNI, ...reminded }, { now: "2026-12-24T19:00:04.000Z" });
+  const sentOn: string[] = [];
+  for (let day = 24; day <= 29; day++) {
+    // Repetido y a la vez: cada corrida manda como mucho un mail.
+    const runs = await Promise.all([daily(), daily()]);
+    runs.push(await daily());
+    for (const sent of runs.flatMap((run) => run.reminders.sent)) {
+      assert.equal(sent.step, "review");
+      sentOn.push(`${day}:${sent.reminder}`);
+    }
+    state.advance(DAY_MS);
+  }
+  assert.deepEqual(sentOn, ["26:1", "27:2"]);
+  assert.equal(state.mails.length, 2);
+  for (const mail of state.mails) {
+    assert.equal(mail.to, "gianni@example.test");
+    assert.ok(mail.html.includes('href="https://huevsite.io/builder-de-la-semana/review/tok"'));
+    assert.match(mail.html, /lunes 28 de diciembre a las 16:48/);
+    assert.match(mail.html, /se publica igual/);
+    assert.doesNotMatch(mail.html, /—/);
+  }
+  assert.notEqual(state.mails[0].subject, state.mails[1].subject);
+  assert.equal(state.rows("builder_interviews")[0].status, "published");
+  assert.equal(state.posts.length, 3);
+});
+
+test("vencida sin form: se cierra como no_form, sin publicar, anunciar ni alertar", async (t) => {
+  // Con un borrador viejo armado desde el perfil tampoco se publica.
+  const state = setup(t, { ...GIANNI, ...NO_FORM, status: "ready" }, { now: AFTER_EXPIRY });
+  const json = await daily();
+  assert.equal(json.success, true);
+  assert.deepEqual(json.closed, [{ username: "giannidona", reason: "no_form" }]);
+  assert.deepEqual(json.published, []);
+  const [interview] = state.rows("builder_interviews");
+  assert.deepEqual([interview.status, interview.closed_reason], ["expired", "no_form"]);
+  assert.equal(state.rows("blog_posts")[0].is_published, false);
+  assert.deepEqual([state.posts.length, state.mails.length], [0, 0]);
   assert.equal(state.rows("ops_alert_cooldowns").length, 0);
 });
 
-test("antes de la migración el cierre usa solo el estado", async (t) => {
-  const state = setup(t, IN_REVIEW, { now: "2027-01-01T19:00:00.000Z", missingColumns: ["closed_at"] });
-  await runDaily(cronRequest("/api/cron/bdls-followup-alert"));
-  assert.equal(state.rows("builder_interviews")[0].status, "expired");
-  assert.equal(state.alerts().length, 0);
+test("una invitación de 30 días se respeta entera y se procesa al vencer", async (t) => {
+  const state = setup(t, IN_REVIEW, { now: "2027-01-26T19:00:00.000Z" });
+  assert.deepEqual((await daily()).published, []);
+  state.advance(DAY_MS);
+  assert.deepEqual((await daily()).published, ["ana"]);
+});
+
+test("una nota que venció hace más de una semana no se publica de golpe", async (t) => {
+  const state = setup(t, GIANNI, { now: "2027-01-10T19:00:00.000Z" });
+  const json = await daily();
+  assert.deepEqual([json.published, json.closed, json.notReady], [[], [], []]);
+  assert.equal(state.rows("blog_posts")[0].is_published, false);
+});
+
+test("vencida con form pero sin nota lista: no publica, alerta y sale en una corrida siguiente", async (t) => {
+  for (const pending of [{ status: "generating" }, { status: "submitted" }, { blog_post_id: null }]) {
+    await t.test(JSON.stringify(pending), async (t) => {
+      const state = setup(t, { ...GIANNI, ...pending }, { now: AFTER_EXPIRY });
+      const json = await daily();
+      assert.deepEqual([json.notReady, json.published, json.closed], [["giannidona"], [], []]);
+      const [interview] = state.rows("builder_interviews");
+      assert.equal(interview.status, pending.status ?? "ready");
+      assert.equal(state.rows("blog_posts")[0].is_published, false);
+      assert.equal(state.posts.length, 0);
+      assert.deepEqual(state.alerts().map((m) => m.subject), ["Falla técnica: BDLS · publicación automática (nota, null)"]);
+
+      Object.assign(interview, { status: "ready", blog_post_id: "post" });
+      state.advance(DAY_MS);
+      assert.deepEqual((await daily()).published, ["giannidona"]);
+    });
+  }
+});
+
+test("con un pedido de cambios sin resolver sale la última versión generada", async (t) => {
+  const state = setup(
+    t,
+    { ...GIANNI, builder_feedback: "cambiá el título", revision_count: 1, generation_error: "timeout" },
+    { now: AFTER_EXPIRY }
+  );
+  assert.deepEqual((await daily()).published, ["giannidona"]);
+  assert.equal(state.rows("blog_posts")[0].is_published, true);
+});
+
+test("el cron y la aprobación a la vez, o dos crons, publican y anuncian una sola vez", async (t) => {
+  await t.test("cron y aprobación", async (t) => {
+    const state = setup(t, GIANNI, { now: AFTER_EXPIRY });
+    const [json, approval] = await Promise.all([daily(), review(post({ approved: true }), params)]);
+    // Gana uno solo: o la publicó el cron o quedó aprobada.
+    assert.equal(json.published.length + (approval.status === 200 ? 1 : 0), 1);
+    const [interview] = state.rows("builder_interviews");
+    assert.equal(interview.status, "published");
+    assert.equal(Boolean(interview.builder_approved_at), approval.status === 200);
+    assert.equal(state.posts.length, 3);
+  });
+  await t.test("dos crons", async (t) => {
+    const state = setup(t, GIANNI, { now: AFTER_EXPIRY });
+    const runs = await Promise.all([daily(), daily()]);
+    assert.deepEqual(runs.flatMap((run) => run.published), ["giannidona"]);
+    assert.equal(state.posts.length, 3);
+  });
+});
+
+test("pedir cambios justo cuando el cron publica no la vuelve a borrador", async (t) => {
+  for (const revision_count of [0, 2]) {
+    await t.test(`ronda ${revision_count + 1}`, async (t) => {
+      const state = setup(t, { ...GIANNI, revision_count }, { now: AFTER_EXPIRY });
+      const [interview] = state.rows("builder_interviews");
+      const backend = globalThis.fetch;
+      t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        // El cron publica entre que la review lee la fila y guarda el pedido.
+        if (String(init?.body).includes("builder_feedback")) interview.status = "published";
+        return backend(input, init);
+      });
+      assert.equal((await review(post({ approved: false, feedback: "otra" }), params)).status, 409);
+      assert.equal(interview.status, "published");
+      assert.equal(state.aiCalls.length, 0);
+    });
+  }
+});
+
+test("si falla el blog la entrevista vuelve a ready, no se anuncia y se reintenta", async (t) => {
+  const state = setup(t, GIANNI, { now: AFTER_EXPIRY });
+  const [blogPost] = state.rows("blog_posts").splice(0);
+  const json = await daily();
+  assert.equal(json.success, false);
+  assert.deepEqual(json.published, []);
+  const [interview] = state.rows("builder_interviews");
+  assert.deepEqual([interview.status, interview.closed_at, interview.closed_reason], ["ready", null, null]);
+  assert.equal(state.posts.length, 0);
+  assert.equal(state.alerts().length, 1);
+
+  state.rows("blog_posts").push(blogPost);
+  state.advance(DAY_MS);
+  assert.deepEqual((await daily()).published, ["giannidona"]);
+  assert.equal(state.posts.length, 3);
+});
+
+test("antes de la migración el cierre y la publicación usan solo el estado", async (t) => {
+  for (const [interview, status] of [[{ ...GIANNI, ...NO_FORM }, "expired"], [GIANNI, "published"]] as const) {
+    await t.test(status, async (t) => {
+      const state = setup(t, interview, { now: AFTER_EXPIRY, missingColumns: ["closed_at"] });
+      await daily();
+      assert.equal(state.rows("builder_interviews")[0].status, status);
+      assert.equal(state.rows("blog_posts")[0].is_published, status === "published");
+      assert.equal(state.alerts().length, 0);
+    });
+  }
+});
+
+test("abrir el link del form vencido cierra la que no tiene form y no toca la enviada", async (t) => {
+  await t.test("sin form", async (t) => {
+    const state = setup(t, { ...GIANNI, ...NO_FORM }, { now: AFTER_EXPIRY });
+    assert.equal((await submitForm(post(ANSWERS), params)).status, 410);
+    assert.equal((await getForm(post(), params)).status, 410);
+    const [interview] = state.rows("builder_interviews");
+    assert.deepEqual([interview.status, interview.closed_reason], ["expired", "no_form"]);
+  });
+  await t.test("con form", async (t) => {
+    const state = setup(t, GIANNI, { now: AFTER_EXPIRY });
+    assert.equal((await getForm(post(), params)).status, 409);
+    assert.equal((await getReview(post(), params)).status, 200);
+    assert.equal(state.rows("builder_interviews")[0].status, "ready");
+    assert.deepEqual((await daily()).published, ["giannidona"]);
+  });
 });
 
 test("si la IA falla, el form queda para reintentar y la alerta lleva el status", async (t) => {

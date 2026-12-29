@@ -5,6 +5,7 @@ import {
   buildApprovePublishUpdates,
   canAutoRegenerate,
   bdlsCloseReason,
+  bdlsCycleEnd,
   bdlsDeadline,
   nextRevisionCount,
 } from "./bdls-autonomous";
@@ -86,18 +87,34 @@ const row = {
   status: "invited",
   invited_at: "2026-12-14T03:00:00.000Z", // lunes, corrida de pick-winner
   created_at: null,
+  expires_at: null as string | null,
   form_submitted_at: null as string | null,
   builder_review_sent_at: null as string | null,
   builder_approved_at: null as string | null,
 };
 
-test("the cycle closes on Friday 19:00 UTC, with at least 3 days to answer", () => {
-  const deadline = (invited_at: string) => bdlsDeadline({ ...row, invited_at })?.toISOString();
+test("without expires_at the cycle closes on Friday 19:00 UTC, with at least 3 days to answer", () => {
+  const deadline = (invited_at: string) => {
+    assert.deepEqual(bdlsDeadline({ ...row, invited_at }), bdlsCycleEnd({ ...row, invited_at }));
+    return bdlsDeadline({ ...row, invited_at })?.toISOString();
+  };
   assert.equal(deadline("2026-12-14T03:00:00.000Z"), "2026-12-18T19:00:00.000Z");
   assert.equal(deadline("2026-12-15T19:00:00.000Z"), "2026-12-18T19:00:00.000Z");
   assert.equal(deadline("2026-12-15T19:00:01.000Z"), "2026-12-25T19:00:00.000Z");
   assert.equal(deadline("2026-12-17T12:00:00.000Z"), "2026-12-25T19:00:00.000Z");
   assert.equal(deadline("2026-12-19T12:00:00.000Z"), "2026-12-25T19:00:00.000Z");
+});
+
+test("expires_at is the deadline when present, before or after that Friday", () => {
+  for (const expires_at of ["2026-12-16T10:00:00.000Z", "2027-01-13T03:00:00.000Z"]) {
+    const expires = new Date(expires_at);
+    assert.deepEqual(bdlsDeadline({ ...row, expires_at }), expires);
+    assert.equal(bdlsCloseReason({ ...row, expires_at }, new Date(expires.getTime() - 1)), null);
+    assert.equal(bdlsCloseReason({ ...row, expires_at }, expires), "no_form");
+    // Las 48 horas de gracia no corren el vencimiento.
+    const answered = { ...row, expires_at, status: "ready", form_submitted_at: expires_at, builder_review_sent_at: expires_at };
+    assert.equal(bdlsCloseReason(answered, expires), "auto_published_no_response");
+  }
 });
 
 test("a builder who answered on the last minute gets 48 more hours to review", () => {
@@ -108,7 +125,7 @@ test("a builder who answered on the last minute gets 48 more hours to review", (
     builder_review_sent_at: "2026-12-18T18:55:00.000Z",
   };
   assert.equal(bdlsCloseReason(answered, NOW), null);
-  assert.equal(bdlsCloseReason(answered, new Date("2026-12-20T18:55:00.000Z")), "not_approved");
+  assert.equal(bdlsCloseReason(answered, new Date("2026-12-20T18:55:00.000Z")), "auto_published_no_response");
 });
 
 test("only open interviews past their deadline close, each with its reason", () => {
@@ -117,7 +134,7 @@ test("only open interviews past their deadline close, each with its reason", () 
   assert.equal(bdlsCloseReason({ ...row, status: "ready" }, NOW), "no_form");
   assert.equal(
     bdlsCloseReason({ ...row, status: "ready", form_submitted_at: daysAgo(3), builder_review_sent_at: daysAgo(3) }, NOW),
-    "not_approved"
+    "auto_published_no_response"
   );
   for (const status of ["published", "expired"]) assert.equal(bdlsCloseReason({ ...row, status }, NOW), null);
   assert.equal(bdlsCloseReason({ ...row, builder_approved_at: daysAgo(1) }, NOW), null);

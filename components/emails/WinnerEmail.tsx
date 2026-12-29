@@ -43,14 +43,13 @@ export const WinnerEmail: React.FC<Readonly<WinnerEmailProps>> = ({ name, userna
         <EmailHeading>¿Querés contar tu historia?</EmailHeading>
         <p>
           Es opcional. Contestá la entrevista y armamos una nota para el blog y las redes con tus respuestas. La
-          leés antes y sale solo si la aprobás.
+          leés antes y podés pedir cambios. Si no la aprobás antes del vencimiento, se publica igual.
         </p>
         <a href={safeHref(formUrl)} style={link}>
           Contestar la entrevista →
         </a>
         <p style={{ fontSize: 14, color: muted }}>
-          El link cierra el viernes a las 16 (hora de Argentina). Si no llegás, no pasa nada: tu premio y tu
-          perfil destacado quedan igual.
+          Si no llegás a contestarla, no pasa nada: tu premio y tu perfil destacado quedan igual.
         </p>
       </>
     )}

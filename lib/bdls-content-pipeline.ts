@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { Resend } from "resend";
 import { render } from "@react-email/render";
 import { WinnerEmail } from "@/components/emails/WinnerEmail";
-import { bdlsDeadline } from "@/lib/bdls-autonomous";
+import { bdlsCycleEnd } from "@/lib/bdls-autonomous";
 import { emailFrom, emailReplyTo } from "@/lib/email-from";
 import { sendOpsAlert } from "@/lib/ops-alert";
 
@@ -15,7 +15,8 @@ import { sendOpsAlert } from "@/lib/ops-alert";
 // Guarda al ganador, crea la invitación a la entrevista y manda WinnerEmail.
 // Acá NO se genera ninguna nota: sin las respuestas del builder habría que
 // inventarle citas. La nota se genera recién cuando envía el form
-// (app/api/builder-interview/[token]) y se publica cuando él la aprueba.
+// (app/api/builder-interview/[token]) y se publica cuando él la aprueba o al
+// vencer la entrevista (lib/bdls-autonomous.ts).
 
 const ACTIVE_INTERVIEW_STATUSES = ["invited", "submitted", "generating", "ready"];
 const WINNER_MAIL_FLOW = "BDLS · mail al ganador";
@@ -128,8 +129,8 @@ async function findActiveInterview(
   const now = new Date();
   if (data.expires_at && new Date(data.expires_at) < now) return null;
   // Es de un ciclo anterior que quedó abierto: este premio lleva invitación nueva.
-  const deadline = bdlsDeadline(data);
-  if (deadline && deadline < now) return null;
+  const cycleEnd = bdlsCycleEnd(data);
+  if (cycleEnd && cycleEnd < now) return null;
   return { id: data.id, token: data.token };
 }
 

@@ -63,3 +63,10 @@ test("every handler that can answer 401 is monitored, directly or through getAdm
   });
   assert.deepEqual(unmonitored, []);
 });
+
+test("MCP and OAuth token handlers report their 401s", () => {
+  for (const file of ["api/mcp/route.ts", "api/oauth/token/route.ts"]) {
+    const source = readFileSync(path.join(APP, file), "utf8");
+    assert.match(source, /withApiMonitoring/, file);
+  }
+});

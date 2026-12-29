@@ -1,14 +1,15 @@
 import { exchangeAuthorizationCode, exchangeRefreshToken } from "@/lib/mcp/oauth/flow";
 import { clientSecretFromRequest, oauthError, oauthJson, oauthRateLimited, publicResource, readOauthBody, resolveOauthClient } from "@/lib/mcp/oauth/http-helpers";
 import { createSupabaseOAuthStore } from "@/lib/mcp/oauth/supabase";
+import { withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
 
-export function OPTIONS() {
+export const OPTIONS = withApiMonitoring({ route: "/api/oauth/token", method: "OPTIONS" }, async () => {
   return oauthJson({ ok: true }, 204);
-}
+});
 
-export async function POST(request: Request) {
+export const POST = withApiMonitoring({ route: "/api/oauth/token", method: "POST" }, async (request: Request) => {
   const limited = oauthRateLimited(request, "token");
   if (limited) return limited;
   const params = await readOauthBody(request);
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
     console.error("[oauth] token", error instanceof Error ? error.message : "error");
     return oauthError("server_error", "No se pudo emitir el token.", 500);
   }
-}
+});
 
 function tokenBody(token: { accessToken: string; refreshToken: string; expiresIn: number; scope: string }) {
   return {

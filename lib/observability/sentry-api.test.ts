@@ -3,6 +3,8 @@ import test, { type TestContext } from "node:test";
 import * as Sentry from "@sentry/nextjs";
 import { NextRequest } from "next/server";
 import { POST as REORDER } from "@/app/api/blocks/reorder/route";
+import { GET as MCP_GET, POST as MCP_POST } from "@/app/api/mcp/route";
+import { POST as OAUTH_TOKEN } from "@/app/api/oauth/token/route";
 import {
   API_REPORT_WINDOW_MS,
   captureApiError,
@@ -131,6 +133,47 @@ test("getAdminClient reports with the route the SDK wrapper knows", async (t) =>
   );
   assert.equal(event.tags?.["api.route"], "/api/admin/faqs/[id]");
   assert.equal(event.tags?.["api.auth_error"], true);
+});
+
+test("MCP and OAuth token 401s are tagged warnings, same as the other routes", async (t) => {
+  setDsn(t, { SENTRY_DSN: DSN });
+  const mcp = await events(async () => {
+    const response = await MCP_GET(new Request("http://localhost/api/mcp"));
+    assert.equal(response.status, 401);
+  });
+  assert.equal(mcp.length, 1);
+  assert.equal(mcp[0].message, "API 401 GET /api/mcp");
+  assert.equal(mcp[0].level, "warning");
+  assert.deepEqual(mcp[0].tags, {
+    "api.route": "/api/mcp", "api.method": "GET", "api.status": 401, "http.status_code": 401, "api.auth_error": true,
+  });
+
+  const mcpPost = await events(async () => {
+    const response = await MCP_POST(new Request("http://localhost/api/mcp", { method: "POST" }));
+    assert.equal(response.status, 401);
+  });
+  assert.equal(mcpPost[0].message, "API 401 POST /api/mcp");
+  assert.equal(mcpPost[0].tags?.["api.auth_error"], true);
+
+  const oauth = await events(async () => {
+    const response = await OAUTH_TOKEN(new Request("http://localhost/api/oauth/token", { method: "POST" }));
+    assert.equal(response.status, 401);
+  });
+  assert.equal(oauth.length, 1);
+  assert.equal(oauth[0].message, "API 401 POST /api/oauth/token");
+  assert.equal(oauth[0].level, "warning");
+  assert.deepEqual(oauth[0].tags, {
+    "api.route": "/api/oauth/token", "api.method": "POST", "api.status": 401, "http.status_code": 401, "api.auth_error": true,
+  });
+});
+
+test("MCP and OAuth token 401s stay silent without a DSN", async (t) => {
+  setDsn(t, {});
+  const reported = await events(async () => {
+    assert.equal((await MCP_GET(new Request("http://localhost/api/mcp"))).status, 401);
+    assert.equal((await OAUTH_TOKEN(new Request("http://localhost/api/oauth/token", { method: "POST" }))).status, 401);
+  });
+  assert.equal(reported.length, 0);
 });
 
 test("a Supabase error object keeps its code and loses personal data", async (t) => {

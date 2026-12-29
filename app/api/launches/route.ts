@@ -16,6 +16,8 @@ import { getWeekSponsor } from "@/lib/sponsor-bookings";
 import { captureApiError, withApiMonitoring } from "@/lib/observability/sentry-api";
 
 export const dynamic = "force-dynamic";
+// POST busca el logo del producto en su sitio.
+export const maxDuration = 30;
 
 /** Un dato que acompaña al feed: si falla, el feed sale igual sin él. */
 function optional<T>(label: string, promise: Promise<T>): Promise<T | null> {

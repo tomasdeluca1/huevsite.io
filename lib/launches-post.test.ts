@@ -1,11 +1,13 @@
 import "next/dist/server/node-environment";
 import assert from "node:assert/strict";
+import dns from "node:dns";
 import { test, type TestContext } from "node:test";
 import { requestAsyncStorage } from "next/dist/client/components/request-async-storage.external";
 import { RequestAsyncStorageWrapper } from "next/dist/server/async-storage/request-async-storage-wrapper";
 import { NextRequest } from "next/server";
 import { GET as GET_FEED, POST } from "@/app/api/launches/route";
 import { GET as GET_QUOTA } from "@/app/api/launches/quota/route";
+import { createLaunch } from "@/lib/launch-service";
 import { DELETE as UNVOTE, POST as VOTE } from "@/app/api/launches/[id]/upvote/route";
 
 // El camino entero (ruta + servicio) contra un PostgREST mínimo en memoria.
@@ -27,6 +29,9 @@ function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[], i
   };
   t.after(() => { process.env = env; });
   t.mock.timers.enable({ apis: ["Date"], now: new Date(WEDNESDAY) });
+
+  // Lanzar busca el logo en el sitio del producto: acá ningún sitio existe.
+  t.mock.method(dns.promises, "lookup", async () => { throw new Error("offline"); });
 
   let viewer: string | null = null;
   const matches = (row: Record<string, unknown>, params: URLSearchParams) =>
@@ -361,6 +366,32 @@ test("launching stores the product favicon only when the project has none", asyn
     title: "a", link: "https://a.dev", faviconUrl: "https://www.google.com/s2/favicons?domain=a.dev&sz=128",
   });
   assert.equal(dataOf(BETO).faviconUrl, "https://a.dev/logo.png");
+});
+
+test("launching saves the logo found on the site without losing edits made meanwhile", async (t) => {
+  const { blocks } = setup(t);
+  const block = blocks[0];
+  const logo = "https://a.dev/logo.png#hv-logo=512";
+  const result = await createLaunch(block.id, ANA, "2026-W51", true, async (link, userId) => {
+    assert.deepEqual([link, userId], ["https://a.dev", ANA]);
+    block.data = { ...block.data, title: "Editado" };
+    return logo;
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(block.data, { title: "Editado", link: "https://a.dev", faviconUrl: logo });
+});
+
+test("launching goes through when the logo lookup breaks, and never touches a stored one", async (t) => {
+  const { blocks } = setup(t);
+  t.mock.method(console, "error", () => {});
+  const broken = await createLaunch(blocks[0].id, ANA, "2026-W51", true, async () => { throw new Error("boom"); });
+  assert.equal(broken.ok, true);
+
+  const stored = "https://db.supabase.co/storage/v1/object/public/assets/u/launch-logos/abc123-256.png";
+  blocks[2].data.faviconUrl = stored;
+  const kept = await createLaunch(blocks[2].id, BETO, "2026-W51", true, async () => assert.fail("no hace falta buscarlo"));
+  assert.equal(kept.ok, true);
+  assert.equal(blocks[2].data.faviconUrl, stored);
 });
 
 test("the feed resolves a favicon for every product, whatever its image mode", async (t) => {

@@ -2,7 +2,8 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { compareWeeks, currentLaunchWeek, hasLaunchWeekStarted, launchWeekStartsAt, nextLaunchWeek } from "@/lib/launch-week";
 import { trackServer } from "@/lib/analytics/mixpanel-server";
 import { launchLiveAt, launchQuotas, weeklyLaunchQuota, type LaunchQuotas, type LaunchSlot, type WeeklyQuota } from "@/lib/launch-limit";
-import { faviconToPersist, hiResFaviconUrl } from "@/lib/favicon";
+import { resolveProjectIcon } from "@/lib/brand-logo-storage";
+import { faviconToPersist, hiResFaviconUrl, isAutomaticIcon, isStoredLogo } from "@/lib/favicon";
 import { parseLaunchSort, sortLaunches, type LaunchSort } from "@/lib/launch-sort";
 
 export type { LaunchSort };
@@ -327,6 +328,44 @@ export async function getLaunchStatus(userId: string, now = new Date()): Promise
   };
 }
 
+/**
+ * Best effort: the launch already exists and the feed resolves an icon at render
+ * anyway. An icon the builder chose stays as is.
+ */
+async function saveLaunchIcon(
+  db: ReturnType<typeof createServiceRoleClient>,
+  blockId: string,
+  userId: string,
+  data: { link: string; faviconUrl?: string },
+  resolveIcon: typeof resolveProjectIcon,
+) {
+  const current = (data.faviconUrl || "").trim();
+  if (!isAutomaticIcon(current, data.link) || isStoredLogo(current)) return;
+  try {
+    const link = data.link.trim();
+    const faviconUrl = (await resolveIcon(link, userId, current)) || current || faviconToPersist({ link });
+    if (!faviconUrl || faviconUrl === current) return;
+
+    // Looking for the logo takes seconds: read again so an edit made meanwhile isn't lost.
+    const { data: fresh, error: readError } = await db
+      .from("blocks")
+      .select("data")
+      .eq("id", blockId)
+      .eq("user_id", userId)
+      .single();
+    if (readError) throw readError;
+    if ((fresh.data?.faviconUrl || "").trim() !== current || fresh.data?.link !== data.link) return;
+    const { error } = await db
+      .from("blocks")
+      .update({ data: { ...fresh.data, faviconUrl } })
+      .eq("id", blockId)
+      .eq("user_id", userId);
+    if (error) throw error;
+  } catch (error: any) {
+    console.error("createLaunch: favicon not saved:", error?.message);
+  }
+}
+
 export type CreateLaunchResult =
   | { ok: true; launchId: string }
   | { ok: false; error: "weekly_limit"; quota: WeeklyQuota }
@@ -347,6 +386,7 @@ export async function createLaunch(
   userId: string,
   week: string,
   isPro: boolean,
+  resolveIcon: typeof resolveProjectIcon = resolveProjectIcon,
   source: "web" | "mcp" = "web"
 ): Promise<CreateLaunchResult> {
   const db = createServiceRoleClient();
@@ -413,50 +453,7 @@ export async function createLaunch(
     source,
   });
 
-  // Best effort: the feed resolves the favicon at render anyway.
-  const faviconUrl = block.data.faviconUrl ? "" : faviconToPersist({ link });
-  if (faviconUrl) {
-    const { error: faviconError } = await db
-      .from("blocks")
-      .update({ data: { ...block.data, faviconUrl } })
-      .eq("id", blockId)
-      .eq("user_id", userId);
-    if (faviconError) console.error("createLaunch: favicon not saved:", faviconError.message);
-  }
+  await saveLaunchIcon(db, blockId, userId, block.data, resolveIcon);
 
   return { ok: true, launchId: inserted.id };
-}
-
-export interface LaunchBadge {
-  state: "live" | "featured";
-  title: string;
-  upvotes: number;
-  week: string;
-  closeDays: number;
-}
-
-/** Badge data for a launched project block. null while it is only scheduled. */
-export async function getLaunchBadge(blockId: string): Promise<LaunchBadge | null> {
-  const db = createServiceRoleClient();
-
-  const { data: rows, error } = await db
-    .from("project_launches")
-    .select("launch_week, upvote_count")
-    .eq("block_id", blockId)
-    .lte("launch_week", currentLaunchWeek())
-    .order("launched_at", { ascending: false })
-    .limit(1);
-  if (error || !rows || rows.length === 0) return null;
-
-  const r = rows[0];
-  const { data: block } = await db.from("blocks").select("data").eq("id", blockId).maybeSingle();
-  const title = ((block?.data as any)?.title as string) || "Proyecto";
-
-  return {
-    state: "live",
-    title,
-    upvotes: r.upvote_count || 0,
-    week: r.launch_week,
-    closeDays: 0,
-  };
 }

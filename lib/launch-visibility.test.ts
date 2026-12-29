@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { createSupabaseAvancesStore } from "./avances-builders-store";
-import { getLaunchBadge, getLaunchCalendar, getLaunches, getMonthTopLaunches, getStartedLaunchWeek, getWeekLaunches } from "./launch-service";
+import { getLaunchBadge } from "./launch-badge";
+import { getLaunchCalendar, getLaunches, getMonthTopLaunches, getStartedLaunchWeek, getWeekLaunches } from "./launch-service";
 import { fetchAvanceOg, fetchLaunchOg, fetchTopLaunches } from "./og/shared";
 import { fakeBackend, type Row } from "./test-support/fake-backend";
 

@@ -68,6 +68,8 @@ export interface McpStore {
   deleteProject(userId: string, blockId: string): Promise<boolean>;
   insertActivity(userId: string, type: string, data: Record<string, unknown>): Promise<{ id: string; created_at: string }>;
   createLaunch(blockId: string, userId: string, week: string, isPro: boolean): Promise<CreateLaunchResult>;
+  /** El logo del sitio, listo para guardar. "" si no se encontró. */
+  resolveProjectIcon(userId: string, link: string): Promise<string>;
   syncGithub(userId: string, opts: { blockId?: string; force?: boolean }): Promise<{ updated: Array<{ id: string }> }>;
   recomputeScore(userId: string): Promise<void>;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { faviconToPersist, hiResFaviconUrl, isAutomaticIcon, markResolvedLogo } from "./favicon";
+import { faviconToPersist, hiResFaviconUrl, isAutomaticIcon, isSameIcon, isUploadedIcon, markResolvedLogo } from "./favicon";
 
 const google = (host: string) => `https://www.google.com/s2/favicons?domain=${host}&sz=128`;
 
@@ -60,4 +60,40 @@ test("tells the icons we picked from the ones the builder chose", () => {
   for (const icon of ["https://acme.dev/brand.png", "https://acme.dev/brand.png?v=2", "https://acme.dev/iconic/photo.png", "https://acme.dev/logo.webp", "https://cdn.other.dev/favicon.ico", "https://db.supabase.co/storage/v1/object/public/assets/u/general/logo.webp"]) {
     assert.equal(isAutomaticIcon(icon, link), false, icon);
   }
+});
+
+test("favicon services, typos and pasted site URLs are not a choice", () => {
+  const link = "https://acme.dev/app";
+  for (const icon of [
+    "https://www.google.com/s2/favicons?domain=x.dev", "https://t2.gstatic.com/faviconV2?client=SOCIAL&url=https://acme.dev&size=128",
+    "https://favicon.run/favicon?domain=acme.dev&sz=256", "https://icons.duckduckgo.com/ip3/acme.dev.ico", "https://icon.horse/icon/acme.dev",
+    "https://acme.dev/favico.ico", "https://acme.dev/favcon.png", "https://acme.dev/fav-icon.svg", "https://acme.dev/img/acme.ico",
+    "https://acme.dev/", "https://www.acme.dev", "https://acme.dev/app/",
+    "https://static.cdninstagram.com/rsrc.php/yj/r/f01UdNyJjJj.webp",
+  ]) {
+    assert.equal(isAutomaticIcon(icon, link), true, icon);
+  }
+  for (const icon of [
+    "https://acme.dev/favorites.png", "https://acme.dev/team/photo.png", "https://other.dev/favico.ico", "https://other.dev/",
+    "https://notfavicon.run/x.png", "https://scontent.cdninstagram.com/v/t51/photo.jpg", "https://i.imgur.com/brand.png",
+  ]) {
+    assert.equal(isAutomaticIcon(icon, link), false, icon);
+  }
+});
+
+test("matches the same icon across hosts only when its name is distinctive", () => {
+  const raw = "https://raw.githubusercontent.com/u/assets/refs/heads/main/logos/wallsync-logo-for-dark.svg";
+  assert.equal(isSameIcon("https://github.com/u/assets/blob/main/logos%2Fwallsync-logo-for-dark.png", raw), true);
+  assert.equal(isSameIcon("https://cdn.dev/x9.png", "https://cdn.dev/x9.png"), true);
+  for (const name of ["logo.png", "logo-dark.svg", "apple-touch-icon-180x180.png", "favicon-32x32.png", "1.png", ""]) {
+    assert.equal(isSameIcon(`https://mine.dev/${name}`, `https://acme.dev/${name}`), false, name);
+  }
+  assert.equal(isSameIcon("https://mine.dev/%E0%A4%A.png", raw), false, "un % mal escrito no rompe");
+});
+
+test("a builder's upload is told apart from the logos we store", () => {
+  const assets = "https://db.supabase.co/storage/v1/object/public/assets/u1";
+  assert.equal(isUploadedIcon(`${assets}/projects/k3x-1700000000000-favicon.webp`), true);
+  assert.equal(isUploadedIcon(`${assets}/launch-logos/${"a".repeat(32)}-256.png`), false);
+  assert.equal(isUploadedIcon("https://acme.dev/logo.png"), false);
 });

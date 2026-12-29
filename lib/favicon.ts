@@ -30,19 +30,21 @@ export function isStoredLogo(icon?: string | null): boolean {
   return STORED_LOGO.test(icon || "");
 }
 
-/** Public hostname of an http(s) link ("https://" optional), or null when it isn't one. */
-function publicHost(value?: string | null): string | null {
+/** An http(s) link ("https://" optional) with a public hostname, or null when it isn't one. */
+function publicUrl(value?: string | null): URL | null {
   const raw = (value || "").trim();
   if (!raw) return null;
   const hasHttp = /^https?:\/\//i.test(raw);
   if (!hasHttp && SCHEME.test(raw)) return null;
   try {
-    const { hostname } = new URL(hasHttp ? raw : `https://${raw}`);
-    return PUBLIC_HOST.test(hostname) ? hostname : null;
+    const url = new URL(hasHttp ? raw : `https://${raw}`);
+    return PUBLIC_HOST.test(url.hostname) ? url : null;
   } catch {
     return null;
   }
 }
+
+const publicHost = (value?: string | null) => publicUrl(value)?.hostname ?? null;
 
 export function hiResFaviconUrl(link?: string | null, scraped?: string | null): string {
   const icon = (scraped || "").trim();
@@ -52,26 +54,73 @@ export function hiResFaviconUrl(link?: string | null, scraped?: string | null): 
   return host ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128` : validIcon;
 }
 
-const GOOGLE_ICON = /^https:\/\/www\.google\.com\/s2\/favicons\?/i;
-// Names a site gives its own icon: favicon.ico, icon.svg, apple-icon (Next.js),
-// acme-icon.png, logo-dark.svg, or anything Next.js bundled.
-const SITE_ICON_PATH = /\/((favicon|apple-touch-icon|apple-icon|icon)[^/]*|[^/]+-icon(\.[^/]*)?|logo[^/]*\.(svg|png))$|\/_next\//i;
+// Services that return the favicon of any domain.
+const FAVICON_SERVICE = new RegExp(
+  "^https?://(" +
+    [
+      "(www\\.google\\.[a-z.]+|s2\\.googleusercontent\\.com)/s2/favicons",
+      "t\\d\\.gstatic\\.com/favicon",
+      "(icons|external-content)\\.duckduckgo\\.com/ip\\d/",
+      "((www|api)\\.)?(favicon\\.(run|im|is)|faviconkit\\.com|favicone\\.com|icon\\.horse)/",
+      "favicon\\.yandex\\.(net|ru)/",
+      "icons\\.bitwarden\\.net/",
+      "favicons\\.githubusercontent\\.com/",
+    ].join("|") +
+    ")",
+  "i",
+);
+// The interface files of a social network: its own icon, scraped from a profile link.
+const PLATFORM_ASSET = /^https?:\/\/(static\.cdninstagram\.com\/rsrc\.php|static\.xx\.fbcdn\.net\/rsrc\.php|abs\.twimg\.com\/(favicons|responsive-web)|static\.licdn\.com\/(aero-v1\/)?sc)\//i;
+// Names a site gives its own icon: favicon.ico (or a typo: favico.ico), icon.svg, apple-icon
+// (Next.js), acme-icon.png, logo-dark.svg, any other .ico, or anything Next.js bundled.
+const SITE_ICON_PATH = /\/((fav[-_]?[ic]|apple-touch-icon|apple-icon|icon)[^/]*|[^/]+-icon(\.[^/]*)?|[^/]+\.ico|logo[^/]*\.(svg|png))$|\/_next\//i;
 // The hash Next.js adds to its metadata icons: ?d195195c3a8d84b5 or ?icon.14u6mwlhxubzd.svg
 const NEXT_ICON_QUERY = /^\?([0-9a-f]{16}|(favicon|icon|apple-icon)\d*\.[\w-]+\.[a-z]+)$/i;
 
 /**
- * true when we picked the icon, so a better one can replace it: none, Google's, one
- * resolved by lib/brand-logo.ts or an icon file of the product's own site. Anything
- * else is treated as chosen by the builder and never overwritten.
+ * true when nobody picked the icon, so a better one can replace it: none, one from a
+ * favicon service, one resolved by lib/brand-logo.ts, an icon file of the product's own
+ * site, or the site's URL pasted as if it were an image. Anything else is treated as
+ * chosen by the builder and never overwritten.
  */
 export function isAutomaticIcon(icon?: string | null, link?: string | null): boolean {
   const value = (icon || "").trim();
-  if (!value || GOOGLE_ICON.test(value) || resolvedLogoSize(value) > 0) return true;
-  const bare = (host: string | null) => host?.replace(/^www\./, "");
-  const host = bare(publicHost(value));
-  if (!host || host !== bare(publicHost(link))) return false;
-  const { pathname, search } = new URL(value, "https://x.invalid");
-  return SITE_ICON_PATH.test(pathname) || NEXT_ICON_QUERY.test(search);
+  if (!value || resolvedLogoSize(value) > 0 || FAVICON_SERVICE.test(value) || PLATFORM_ASSET.test(value)) return true;
+  const [url, site] = [publicUrl(value), publicUrl(link)];
+  const bareHost = (from: URL) => from.hostname.replace(/^www\./, "");
+  if (!url || !site || bareHost(url) !== bareHost(site)) return false;
+  const path = (from: URL) => from.pathname.replace(/\/+$/, "");
+  return !path(url) || path(url) === path(site) || SITE_ICON_PATH.test(url.pathname) || NEXT_ICON_QUERY.test(url.search);
+}
+
+/** true for a file the builder uploaded to our Storage (not a logo we copied there). */
+export function isUploadedIcon(icon?: string | null): boolean {
+  return /\/storage\/v1\/object\/public\/assets\//i.test(icon || "") && !isStoredLogo(icon);
+}
+
+// Words any site uses to name its icon: on their own they don't say whose it is.
+const GENERIC_WORDS = new Set(
+  "android app apple big black brand chrome color dark default favicon final for full icon image img large light logo main mark new site small square touch transparent web white".split(" "),
+);
+
+/** File name without folders, extension or query. A GitHub blob URL may carry the folder as %2F. */
+function iconName(url: string): string {
+  try {
+    return decodeURIComponent(new URL(url).pathname).split("/").pop()!.replace(/\.[a-z0-9]+$/i, "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * true when both URLs are the same icon: the same URL, or the same file name on another
+ * host or in another format. Across URLs the name has to be distinctive: every site has
+ * a "logo-dark.png".
+ */
+export function isSameIcon(a: string, b: string): boolean {
+  if (a === b) return true;
+  const name = iconName(a);
+  return name === iconName(b) && name.split(/[^a-z]+/).some((word) => word.length > 2 && !GENERIC_WORDS.has(word));
 }
 
 type ProjectIcon = { link?: string | null; faviconUrl?: string | null };

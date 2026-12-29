@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { test, type TestContext } from "node:test";
 import sharp from "sharp";
-import { inspectImage, logoSize, logoToPng, probeLogo, resolveBrandLogo, type Fetcher } from "./brand-logo";
-import { resolveProjectIcon, storeBrandLogo } from "./brand-logo-storage";
+import { fetchSitePage, inspectImage, isBrokenIcon, logoSize, logoToPng, probeLogo, resolveBrandLogo, type Fetcher } from "./brand-logo";
+import { remoteLogoUrl, resolveProjectIcon, storeBrandLogo } from "./brand-logo-storage";
 import { hiResFaviconUrl, isAutomaticIcon, isStoredLogo } from "./favicon";
 import { EgressBlockedError, safeFetch } from "./safe-fetch";
 
@@ -230,6 +230,66 @@ test("a slow icon gets a second chance, and the last candidates still have time"
   assert.deepEqual(timeouts.filter((ms) => !Number.isInteger(ms) || ms <= 0), []);
 });
 
+/* ---------- Íconos embebidos ---------- */
+
+const PIN = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='100%' height='32' fill='#E31A1C'/></svg>`;
+
+test("reads an icon embedded in the HTML, however it is encoded", async () => {
+  const small = (await png(16)).body as Buffer;
+  for (const href of [
+    `data:image/svg+xml,${encodeURIComponent(PIN).replace(/%20/g, " ")}`,
+    `data:image/svg+xml;utf8,${PIN.replace(/#/g, "%23").replace(/</g, "&lt;").replace(/>/g, "&gt;")}`,
+    `data:image/svg+xml;base64,${Buffer.from(PIN).toString("base64")}`,
+  ]) {
+    const logo = await resolve({ "https://acme.dev/": html(`<link rel="icon" href="${href}">`), "https://acme.dev/favicon.ico": { body: small } });
+    assert.deepEqual([logo?.source, logo?.contentType, logo?.width], ["icon", "image/svg+xml", 32], href);
+    assert.equal((await logoToPng(logo!))?.size, 256);
+    assert.equal(remoteLogoUrl(logo!), "", "no tiene una URL que se pueda guardar");
+  }
+});
+
+test("a good icon with its own URL goes before an embedded one", async () => {
+  const head = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(PIN)}"><link rel="icon" href="/icon.png">`;
+  const pick = async (size: number) => (await resolve({ "https://acme.dev/": html(head), "https://acme.dev/icon.png": await png(size) }))?.url;
+  assert.equal(await pick(180), "https://acme.dev/icon.png");
+  assert.match((await pick(32))!, /^data:/);
+});
+
+test("an embedded icon that is empty, broken or an emoji is skipped", async () => {
+  const emoji = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em">🥚</text></svg>`;
+  for (const href of ["data:,", "data:", "data:image/png;base64,AAAA", "data:text/html,<p>hola</p>", `data:image/svg+xml,${encodeURIComponent(emoji)}`]) {
+    assert.equal(await resolve({ "https://acme.dev/": html(`<link rel="icon" href="${href}">`) }), null, href);
+  }
+});
+
+/* ---------- Sitios e íconos que no abren ---------- */
+
+test("opens a site that sends browsers into a cookie redirect loop", async () => {
+  const accepts: string[] = [];
+  const fake = site({ "https://acme.dev/": html("<title>Acme</title>") });
+  const fetcher: Fetcher = async (url, options) => {
+    accepts.push(options!.headers!.Accept);
+    if (options!.headers!.Accept.includes("text/html")) throw new EgressBlockedError("too_many_redirects");
+    return fake(url, options);
+  };
+  assert.equal((await fetchSitePage("https://acme.dev/", { fetcher })).reachable, true);
+  assert.deepEqual(accepts, ["text/html,application/xhtml+xml", "*/*"]);
+  const loop: Fetcher = async () => { throw new EgressBlockedError("too_many_redirects"); };
+  assert.equal((await fetchSitePage("https://acme.dev/", { fetcher: loop })).reachable, false);
+});
+
+test("an icon is broken only when it is clear that it isn't an image", async () => {
+  const icon = "https://cdn.dev/x.png";
+  const isBroken = (reply: Reply) => isBrokenIcon(icon, { fetcher: site({ [icon]: reply }) });
+  assert.equal(await isBroken({ status: 404 }), true);
+  assert.equal(await isBroken({ status: 410 }), true);
+  assert.equal(await isBroken(html("una página")), true);
+  assert.equal(await isBroken(await png(64)), false);
+  for (const status of [403, 429, 500, 503]) assert.equal(await isBroken({ status, body: "no" }), false, String(status));
+  assert.equal(await isBrokenIcon(icon, { fetcher: () => Promise.reject(new Error("ECONNRESET")) }), false);
+  assert.equal(await isBrokenIcon(icon, { budgetMs: 50, fetcher: () => new Promise(() => {}) }), false);
+});
+
 /* ---------- Wordmarks ---------- */
 
 const svg = (body: string): Reply => ({ body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`, type: "image/svg+xml" });
@@ -299,4 +359,13 @@ test("without Storage it keeps the remote URL, which render doesn't replace eith
 
 test("resolveProjectIcon returns an empty string instead of throwing", async () => {
   assert.equal(await resolveProjectIcon("http://127.0.0.1/", USER), "");
+});
+
+test("an embedded logo is copied to Storage, and there is nothing to save if that fails", async (t) => {
+  const logo = await resolve({ "https://acme.dev/": html(`<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(PIN)}">`) });
+  const uploads = storage(t);
+  assert.ok(isStoredLogo(await storeBrandLogo(logo!, USER)));
+  assert.equal(uploads.length, 1);
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  assert.equal(await storeBrandLogo(logo!, USER), "");
 });

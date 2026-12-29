@@ -76,3 +76,12 @@ test("analyze keeps today's icon when the site is down", async (t) => {
   assert.equal(body.faviconUrl, "https://www.google.com/s2/favicons?domain=acme.dev&sz=128");
   assert.equal((await analyze("http://127.0.0.1/")).status, 400);
 });
+
+test("analyze never returns an embedded icon as the favicon URL", async (t) => {
+  const svg = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle cx="4" cy="4" r="4"/></svg>`);
+  const { analyze } = await setup(t, (url, res) => {
+    if (url === "https://acme.dev/") res.writeHead(200, { "content-type": "text/html" }).end(`<link rel="icon" href="data:image/svg+xml,${svg}">`);
+    else res.writeHead(404).end();
+  });
+  assert.equal((await analyze("https://acme.dev")).body.faviconUrl, "https://www.google.com/s2/favicons?domain=acme.dev&sz=128");
+});

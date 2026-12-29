@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { logoSize, logoToPng, probeLogo, resolveBrandLogo, type BrandLogo } from "@/lib/brand-logo";
+import { isEmbedded, logoSize, logoToPng, probeLogo, resolveBrandLogo, type BrandLogo } from "@/lib/brand-logo";
 import { markResolvedLogo, resolvedLogoSize } from "@/lib/favicon";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
@@ -9,9 +9,9 @@ const PREVIEW_MS = 2500;
 const RESOLVE_MS = 6500;
 const UPLOAD_MS = 3000;
 
-/** La URL a guardar sin pasar por Storage: la remota, marcada como ya verificada. */
+/** La URL a guardar sin pasar por Storage: la remota, marcada como ya verificada. "" si vino embebido en el HTML. */
 export function remoteLogoUrl(logo: BrandLogo): string {
-  return markResolvedLogo(logo.url, logoSize(logo));
+  return isEmbedded(logo.url) ? "" : markResolvedLogo(logo.url, logoSize(logo));
 }
 
 /** Nombre según el contenido: el mismo logo da siempre el mismo archivo. */
@@ -25,7 +25,7 @@ export async function logoFile(logo: BrandLogo): Promise<{ name: string; png: Bu
 /**
  * Guarda el logo en el bucket `assets` y devuelve su URL pública. Va dentro de la
  * carpeta del builder, así borrar la cuenta también lo borra. Si Storage no está o
- * falla, devuelve la URL remota.
+ * falla, devuelve la URL remota ("" si no tiene).
  */
 export async function storeBrandLogo(
   logo: BrandLogo,

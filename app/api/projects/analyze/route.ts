@@ -62,11 +62,11 @@ export async function POST(req: Request) {
   );
 
   // Es una vista previa, así que va la URL remota: a Storage se copia al postular.
-  // Sin un logo verificado queda el ícono por dominio de siempre.
+  // Sin un logo verificado, o si está embebido en el HTML, queda el ícono por dominio de siempre.
   const logo = await resolveBrandLogo(finalUrl, { page, budgetMs: LOGO_MS });
-  const faviconUrl = logo
-    ? remoteLogoUrl(logo)
-    : hiResFaviconUrl(finalUrl, resolveAssetUrl(pickLinkHref(html, ["apple-touch-icon", "icon"]), finalUrl));
+  const faviconUrl =
+    (logo && remoteLogoUrl(logo)) ||
+    hiResFaviconUrl(finalUrl, resolveAssetUrl(pickLinkHref(html, ["apple-touch-icon", "icon"]), finalUrl));
 
   return NextResponse.json({ url: parsed.toString(), title, description, imageUrl, faviconUrl, reachable });
 }

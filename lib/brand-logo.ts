@@ -31,6 +31,7 @@ type Candidate = { url: string; source: BrandLogoSource };
 type ImageInfo = Pick<BrandLogo, "width" | "height" | "contentType" | "wordmark">;
 
 const USER_AGENT = "Mozilla/5.0 (compatible; huevsite/1.0; +https://huevsite.io) AppleWebKit/537.36";
+const IMAGE_HEADERS = { "User-Agent": USER_AGENT, Accept: "image/png,image/svg+xml,image/*;q=0.8" };
 /** Desde acá un ícono se ve nítido en las tarjetas (hasta 56px, a 2x). */
 const MIN_SIZE = 128;
 /** Más grande que esto ya no suma: a igualdad decide el orden de las fuentes. */
@@ -177,6 +178,33 @@ export async function logoToPng(logo: BrandLogo): Promise<{ png: Buffer; size: n
   }
 }
 
+/* ---------- Íconos embebidos ---------- */
+
+/** true si el ícono viene escrito en el HTML (`data:`): no tiene una URL propia para guardar. */
+export const isEmbedded = (url: string) => /^data:/i.test(url);
+
+function embeddedBytes(url: string): { body: Buffer; type: string } {
+  const comma = url.indexOf(",");
+  const type = url.slice("data:".length, comma);
+  // Por tramos: un "%" suelto (width='100%') no invalida el resto.
+  const data = url.slice(comma + 1).replace(/(%[0-9a-f]{2})+/gi, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
+  return { body: Buffer.from(data, /;\s*base64\s*$/i.test(type) ? "base64" : "utf8"), type };
+}
+
+/** Solo sirve si se puede pasar a PNG: es la única forma de guardarlo. */
+async function probeEmbedded({ url, source }: Candidate): Promise<BrandLogo | null> {
+  const { body, type } = embeddedBytes(url);
+  const info = await inspectImage(body, type);
+  const logo = info && { url, source, ...info, bytes: body };
+  return logo && (await logoToPng(logo)) ? logo : null;
+}
+
 /* ---------- Candidatos ---------- */
 
 /** Contra qué se resuelven las rutas relativas: <base href> o la URL final. */
@@ -206,7 +234,10 @@ function declaredIcons(page: SitePage, base: string, source: "apple-touch-icon" 
     declaredSize(attrs.sizes, /svg/i.test(`${attrs.type} ${attrs.href}`) ? ENOUGH_SIZE : assumed);
   return linksWithRel(page.html, rels)
     .sort((a, b) => isDark(a) - isDark(b) || guess(b) - guess(a))
-    .map((attrs) => ({ url: resolveAssetUrl(decodeHtml(attrs.href), base), source }));
+    .map((attrs) => {
+      const href = decodeHtml(attrs.href);
+      return { url: isEmbedded(href) ? href : resolveAssetUrl(href, base), source };
+    });
 }
 
 function jsonLdLogos(page: SitePage, base: string): Candidate[] {
@@ -311,14 +342,22 @@ async function fetchWithRetry(
 /** El HTML del sitio y su URL final. Nunca tira: `reachable` false si no abrió. */
 export async function fetchSitePage(
   siteUrl: string,
-  { timeoutMs = PAGE_MS, ...limits }: FetchLimits = {},
+  { timeoutMs = PAGE_MS, budgetMs = timeoutMs, fetcher }: FetchLimits = {},
 ): Promise<SitePage> {
-  try {
-    const res = await fetchWithRetry(
+  const deadline = performance.now() + budgetMs;
+  const load = (accept: string) =>
+    fetchWithRetry(
       siteUrl,
-      { headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml" }, maxBytes: MAX_HTML_BYTES },
-      { timeoutMs, ...limits },
+      { headers: { "User-Agent": USER_AGENT, Accept: accept }, maxBytes: MAX_HTML_BYTES },
+      { timeoutMs, budgetMs: deadline - performance.now(), fetcher },
     );
+  try {
+    const res = await load("text/html,application/xhtml+xml").catch((error) => {
+      // Clerk manda a los navegadores a buscar una cookie y, sin guardarla, es un bucle.
+      // Al que no pide HTML le responde la página directamente.
+      if (error instanceof EgressBlockedError && error.message === "too_many_redirects") return load("*/*");
+      throw error;
+    });
     if (res.ok) return { reachable: true, url: res.url || siteUrl, html: res.text() };
   } catch {
     // Caído, bloqueado o lento: quedan los íconos que no dependen del HTML.
@@ -332,10 +371,11 @@ export async function probeLogo(
   { timeoutMs = IMAGE_MS, budgetMs = timeoutMs, fetcher }: FetchLimits = {},
 ): Promise<BrandLogo | null> {
   if (!url || budgetMs <= 0) return null;
+  if (isEmbedded(url)) return probeEmbedded({ url, source });
   const run = async (): Promise<BrandLogo | null> => {
     const res = await fetchWithRetry(
       url,
-      { headers: { "User-Agent": USER_AGENT, Accept: "image/png,image/svg+xml,image/*;q=0.8" }, maxBytes: MAX_IMAGE_BYTES },
+      { headers: IMAGE_HEADERS, maxBytes: MAX_IMAGE_BYTES },
       { timeoutMs, budgetMs, fetcher },
     );
     if (res.status !== 200 || res.truncated) return null;
@@ -345,6 +385,19 @@ export async function probeLogo(
   };
   // Medirla no cuenta contra el tiempo del pedido, solo contra el total.
   return withTimeout(run(), budgetMs).catch(() => null);
+}
+
+/**
+ * true si está claro que la URL no da una imagen: no existe más o devuelve otra cosa.
+ * Un timeout, un 403 o un 5xx no alcanzan: en el navegador del visitante puede andar.
+ */
+export async function isBrokenIcon(url: string, { timeoutMs = IMAGE_MS, budgetMs = timeoutMs, fetcher }: FetchLimits = {}): Promise<boolean> {
+  const run = async () => {
+    const res = await fetchWithRetry(url, { headers: IMAGE_HEADERS, maxBytes: MAX_IMAGE_BYTES }, { timeoutMs, budgetMs, fetcher });
+    if (res.status === 404 || res.status === 410) return true;
+    return res.ok && !res.truncated && !(await inspectImage(res.body, res.headers.get("content-type")));
+  };
+  return withTimeout(run(), budgetMs).catch(() => false);
 }
 
 /* ---------- Elección ---------- */
@@ -423,7 +476,7 @@ export async function resolveBrandLogo(
 
   const primary = (
     await Promise.all([
-      probeAll(icons, FALLBACK_MS),
+      probeAll(icons.filter(({ url }) => !isEmbedded(url)), FALLBACK_MS),
       Promise.all(manifests.map(loadManifest)).then((found) => probeAll(found.flat(), FALLBACK_MS)),
       // Un logo apaisado (isotipo + nombre) queda ilegible en un cuadrado chico.
       probeAll(declared.filter(({ source }) => source === "json-ld"), FALLBACK_MS).then((logos) => logos.filter(isSquare)),
@@ -431,6 +484,11 @@ export async function resolveBrandLogo(
   ).flat();
   const best = pickBest(primary);
   if (isGood(best)) return best;
+
+  // Después de los que tienen URL: la vista previa no puede mostrar uno embebido.
+  const embedded = await probeAll(icons.filter(({ url }) => isEmbedded(url)));
+  const bestEmbedded = pickBest(embedded);
+  if (isGood(bestEmbedded)) return bestEmbedded;
 
   const ogImage = pickMetaContent(page.html, ["og:image", "og:image:url", "og:image:secure_url", "twitter:image"]);
   const [social, fallback] = await Promise.all([
@@ -443,5 +501,5 @@ export async function resolveBrandLogo(
       },
     ]),
   ]);
-  return isGood(social[0] ?? null) ? social[0] : pickBest([...primary, ...social, ...fallback]);
+  return isGood(social[0] ?? null) ? social[0] : pickBest([...primary, ...embedded, ...social, ...fallback]);
 }

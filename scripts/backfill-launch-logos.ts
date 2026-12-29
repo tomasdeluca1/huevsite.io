@@ -10,9 +10,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { declaredLogos, fetchSitePage, logoScore, probeLogo, resolveBrandLogo, type BrandLogo, type Fetcher } from "@/lib/brand-logo";
+import { declaredLogos, fetchSitePage, isBrokenIcon, isEmbedded, logoScore, probeLogo, resolveBrandLogo, type BrandLogo, type Fetcher, type SitePage } from "@/lib/brand-logo";
 import { logoFile, remoteLogoUrl, storeBrandLogo } from "@/lib/brand-logo-storage";
-import { hiResFaviconUrl, isAutomaticIcon, isStoredLogo } from "@/lib/favicon";
+import { hiResFaviconUrl, isAutomaticIcon, isSameIcon, isStoredLogo, isUploadedIcon } from "@/lib/favicon";
 import { safeFetch } from "@/lib/safe-fetch";
 import { safeHref } from "@/lib/safe-url";
 
@@ -70,6 +70,18 @@ const sizeLabel = (logo: BrandLogo | null) =>
 
 const withoutHash = (url: string) => url.replace(/#.*$/, "");
 
+/** true si el ícono guardado lo eligió el builder y además carga. */
+async function isHandPicked({ faviconUrl, link }: BackfillRow, page: SitePage, fetcher: Fetcher): Promise<boolean> {
+  // Lo que el sitio declara o tiene en su dominio final (tras los redirects) lo trajo el
+  // scraping. Lo que el builder subió a nuestro Storage, nunca.
+  const isAutomatic =
+    !isUploadedIcon(faviconUrl) &&
+    (isAutomaticIcon(faviconUrl, link) ||
+      isAutomaticIcon(faviconUrl, page.url) ||
+      declaredLogos(page).some(({ url }) => isSameIcon(faviconUrl, url)));
+  return !isAutomatic && !(await isBrokenIcon(faviconUrl, { ...IMAGE_LIMITS, fetcher }));
+}
+
 /** Qué haría el backfill con una fila. Solo lee: baja el sitio y sus íconos. */
 export async function planRow(row: BackfillRow, fetcher: Fetcher = safeFetch): Promise<BackfillResult> {
   const oldIcon = hiResFaviconUrl(row.link, row.faviconUrl);
@@ -85,9 +97,7 @@ export async function planRow(row: BackfillRow, fetcher: Fetcher = safeFetch): P
   const logo = page.reachable ? await resolveBrandLogo(page.url, { page, budgetMs: LOGO_BUDGET_MS, patience: PATIENCE, fetcher }) : null;
   const result = { ...base, oldSize: sizeLabel(old), logo };
 
-  // Un ícono que el propio sitio declara lo trajo el scraping, no lo eligió nadie.
-  const scraped = declaredLogos(page).some(({ url }) => url === row.faviconUrl);
-  if (!scraped && !isAutomaticIcon(row.faviconUrl, row.link)) return { ...result, status: "manual", note: "ícono elegido por el builder" };
+  if (await isHandPicked(row, page, fetcher)) return { ...result, status: "manual", note: "ícono elegido por el builder" };
   if (!logo) return { ...result, status: "sin logo", note: page.reachable ? "queda como hoy" : UNREACHABLE };
 
   // Cuenta lo que se ve: si es la misma imagen que hoy, copiarla a Storage no mejora nada.
@@ -106,6 +116,7 @@ export async function applyRow(db: SupabaseClient, result: BackfillResult): Prom
   if (result.status !== "mejora" || !logo) return result;
   try {
     const faviconUrl = await storeBrandLogo(logo, row.userId, () => db);
+    if (!faviconUrl) return { ...result, status: "error", note: "no se pudo subir a Storage" };
     if (faviconUrl === row.faviconUrl) return { ...result, status: "igual" };
     // Se relee justo antes de escribir: `data` es un JSON entero y el builder puede haberlo editado.
     const { data: fresh, error: readError } = await db.from("blocks").select("data").eq("id", row.id).single();
@@ -172,7 +183,7 @@ export function markdownReport(results: BackfillResult[]): string {
     line(HEADERS),
     line(HEADERS.map(() => "---")),
     ...results.map((r) =>
-      line([r.row.title, r.row.link, r.oldIcon, r.oldSize, r.logo?.url ?? "", r.logo?.source ?? "", r.logo ? sizeLabel(r.logo) : "", outcome(r)])),
+      line([r.row.title, r.row.link, r.oldIcon, r.oldSize, r.logo && isEmbedded(r.logo.url) ? "embebido en el HTML" : r.logo?.url ?? "", r.logo?.source ?? "", r.logo ? sizeLabel(r.logo) : "", outcome(r)])),
     "",
   ].join("\n");
 }
@@ -181,7 +192,7 @@ export function htmlReport(results: BackfillResult[]): string {
   const esc = (value: string) =>
     value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   const thumb = (url: string) =>
-    /^https?:\/\//i.test(url) ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "-";
+    /^(https?:\/\/|data:image\/)/i.test(url) ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "-";
   const row = (r: BackfillResult) => `<tr>
 <td><b>${esc(r.row.title)}</b>${r.row.launched ? "" : "<br><small>sin lanzar</small>"}<br><a href="${esc(safeHref(r.row.link))}">${esc(r.row.link)}</a></td>
 <td>${thumb(r.oldIcon)}<br><small>${esc(r.oldSize)}</small></td>

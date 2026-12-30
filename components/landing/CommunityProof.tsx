@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, Quote } from "lucide-react";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
 import { proxiedAvatar } from "@/lib/landing-avatar";
+import { discoveryHref } from "@/lib/discovery-nav";
 import { safeInternalPath } from "@/lib/safe-url";
 
 interface CommunityProofProps {
@@ -52,9 +54,7 @@ export function CommunityProof({ totalBuilders, projectCount, activeThisWeek, te
               ))}
             </dl>
           )}
-          <Link href="/explore" className="mt-6 inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-white underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
-            {t("proofExplore")} <ArrowRight aria-hidden="true" size={16} />
-          </Link>
+          <DiscoveryLink section="explore" label="cta" arrow className="mt-6 text-sm text-white" />
         </div>
 
         {testimonial && (
@@ -62,7 +62,7 @@ export function CommunityProof({ totalBuilders, projectCount, activeThisWeek, te
             <Quote aria-hidden="true" size={28} className="text-[var(--accent)]" />
             <blockquote className="w-full break-words text-lg font-medium leading-relaxed tracking-tight text-white sm:text-xl">{testimonial.quote}</blockquote>
             <figcaption className="mt-auto w-full">
-              <Link href={safeInternalPath(`/${encodeURIComponent(testimonial.username)}`, "/explore")} className="group inline-flex min-h-[44px] max-w-full items-center gap-3 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
+              <Link href={safeInternalPath(`/${encodeURIComponent(testimonial.username)}`, discoveryHref("explore"))} className="group inline-flex min-h-[44px] max-w-full items-center gap-3 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
                 {testimonial.avatarUrl && /^https?:\/\//i.test(testimonial.avatarUrl) ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={proxiedAvatar(testimonial.avatarUrl, testimonial.username, 88)} alt="" width={44} height={44} loading="lazy" decoding="async" className="h-11 w-11 shrink-0 rounded-full object-cover" />

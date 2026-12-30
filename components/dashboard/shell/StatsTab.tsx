@@ -28,7 +28,7 @@ export function StatsTab({ profile, canSeeInsights, insights, claiming, onClaimT
   const earned = visibleBadges(profile.badges);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8">
+    <div className="page-enter mx-auto flex max-w-5xl flex-col gap-8">
       {canSeeInsights ? (
         insights
       ) : (

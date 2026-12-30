@@ -14,6 +14,7 @@ import { parseLaunchSort, type LaunchSort } from "@/lib/launch-sort";
 import { SCHEDULE_BUILD_HREF, SUBMIT_BUILD_HREF } from "@/lib/launch-submission";
 import { currentLaunchWeek, hasLaunchWeekStarted, weekLabel } from "@/lib/launch-week";
 import { ActivityCard, type Activity } from "@/components/discovery/ActivityCard";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
 import { DiscoveryRail } from "@/components/discovery/DiscoveryRail";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { BuildOfTheWeek } from "@/components/discovery/BuildOfTheWeek";
@@ -27,7 +28,7 @@ import { HuevSkeleton } from "@/components/ui/HuevLoader";
 const PAGE_STYLE = {
   background: "radial-gradient(circle at 50% 0%, rgba(200,255,0,0.06), transparent 720px), var(--bg)",
   // El alto de DiscoveryHeader en desktop. La barra de tabs y la lateral se pegan debajo.
-  "--header-h": "87px",
+  "--header-h": "85px",
 } as CSSProperties;
 
 /** STICKY_TOOLBAR dentro de la columna de la lista: en desktop llega hasta la barra lateral. */
@@ -474,7 +475,7 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
       title={t(audienceFilter === "following" ? "activityEmptyFollowingTitle" : "activityEmptyTitle")}
       body={t(audienceFilter === "following" ? "activityEmptyFollowingBody" : "activityEmptyBody")}
     >
-      <Link href="/explore" className={SECONDARY_BUTTON}>{t("exploreBuilders")}</Link>
+      <DiscoveryLink section="explore" variant="ghost" />
     </Notice>
   ) : (
     <div className="space-y-2.5">
@@ -584,7 +585,7 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
   return (
     <div className="min-h-screen font-display" style={PAGE_STYLE}>
       <DiscoveryHeader currentUserId={currentUserId} pinned />
-      <main className={`${PAGE_SHELL} lg:flex lg:items-start`}>
+      <main className={`page-enter ${PAGE_SHELL} lg:flex lg:items-start`}>
         <div className="min-w-0 flex-1 pb-12 pt-8 lg:pb-24 lg:pr-6">
           <header className="mb-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
             <div className="min-w-0">
@@ -613,7 +614,7 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
 function FeedSkeleton() {
   return (
     <div className="min-h-screen font-display" style={PAGE_STYLE}>
-      <div className="h-[151px] border-b border-[var(--border)] md:h-[var(--header-h)]" />
+      <div className="h-[129px] border-b border-[var(--border)] md:h-[85px] lg:h-[var(--header-h)]" />
       <div className={`${PAGE_SHELL} lg:flex`}>
         <div className="min-w-0 flex-1 pb-24 pt-8 lg:pr-6">
           <div className="mb-4 space-y-3">

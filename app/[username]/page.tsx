@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { profileService } from "@/lib/profile-service";
 import { PROFILE_BLOCKS_ANCHOR } from "@/lib/builder-score-breakdown";
+import { discoveryHref } from "@/lib/discovery-nav";
 import { ProfileGrid } from "@/components/profile/ProfileGrid";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -15,6 +16,7 @@ import { MobileStickyHeader } from "@/components/profile/MobileProfileUI";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { getCurrentWeek } from "@/lib/showcase-service";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
 import { ExploreNavigation } from "@/components/explore/ExploreNavigation";
 import { headers } from "next/headers";
 import { AnalyticsTracker } from "@/components/analytics/AnalyticsTracker";
@@ -104,7 +106,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   // return_to viene de la URL: sólo paths internos, nunca javascript: ni otro dominio.
   const returnTo = safeInternalPath(
     searchParams?.return_to,
-    navigationOrigin === "feed" ? "/feed" : "/dashboard?tab=insights"
+    navigationOrigin === "feed" ? discoveryHref("hunt") : "/dashboard?tab=insights"
   );
   // Embed mode (?embed=1): chrome-less profile for iframing on other platforms
   // (e.g. nordelta.tech community cards). Hides nav + footer, keeps header/grid.
@@ -352,12 +354,16 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         {/* Header / Nav */}
         {(navigationOrigin === "insights" || navigationOrigin === "feed") && (
           <div className="relative z-10 mb-6 flex justify-center md:mb-8">
-            <Link
-              href={returnTo}
-              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-[11px] font-black uppercase tracking-[0.2em] text-white/70 transition-all hover:border-white/20 hover:text-white"
-            >
-              {navigationOrigin === "feed" ? "← Volver al feed" : "← Volver al dashboard"}
-            </Link>
+            {navigationOrigin === "feed" ? (
+              <DiscoveryLink section="hunt" variant="pill" href={returnTo} back />
+            ) : (
+              <Link
+                href={returnTo}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 text-[11px] font-black uppercase tracking-[0.2em] text-white/70 transition-all hover:border-white/20 hover:text-white"
+              >
+                ← Volver al dashboard
+              </Link>
+            )}
           </div>
         )}
 

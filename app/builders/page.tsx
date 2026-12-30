@@ -182,7 +182,7 @@ export default async function BuildersDirectoryPage({
       />
       <DiscoveryHeader currentUserId={user?.id ?? null} />
 
-      <header className="relative py-12 px-6 text-center">
+      <header className="page-enter relative py-12 px-6 text-center">
         <div className="max-w-3xl mx-auto relative z-10">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--surface2)] border border-[var(--border-bright)] text-[var(--accent)] text-xs font-mono mb-6 justify-center">
             <Compass size={14} /> {t("badge", { count: total })}
@@ -197,7 +197,7 @@ export default async function BuildersDirectoryPage({
         </div>
       </header>
 
-      <main className="flex-1 px-6 md:px-10 pb-24 max-w-[1440px] mx-auto w-full">
+      <main className="page-enter flex-1 px-6 md:px-10 pb-24 max-w-[1440px] mx-auto w-full">
         {builders.length === 0 ? (
           <div className="py-20 text-center">
             <p className="text-[var(--text-dim)]">{t("empty")}</p>

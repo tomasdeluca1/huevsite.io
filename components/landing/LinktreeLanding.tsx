@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { supabase } from "@/lib/supabase";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
 import type { User } from "@supabase/supabase-js";
 import LocaleToggle from "@/components/LocaleToggle";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
@@ -147,9 +148,7 @@ export default function LinktreeLanding() {
         </Link>
         <div className="flex items-center gap-3">
           <LocaleToggle />
-          <Link href="/explore" className="btn btn-ghost !py-2 !px-4 hidden sm:flex">
-            {t("navExamples")}
-          </Link>
+          <DiscoveryLink section="explore" variant="pill" className="hidden sm:inline-flex" />
           <Link
             href={user ? "/dashboard" : "/login"}
             className="btn btn-accent !py-2 !px-5"
@@ -416,7 +415,7 @@ export default function LinktreeLanding() {
           <Logo className="h-6 w-auto" />
         </Link>
         <div className="lt-footer-links">
-          <Link href="/explore">{t("footerExplore")}</Link>
+          <DiscoveryLink section="explore" className="min-h-0" />
           <Link href="/blog">{t("footerBlog")}</Link>
           <Link href="/login">{t("footerLogin")}</Link>
         </div>

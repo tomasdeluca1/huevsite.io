@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, LayoutGroup } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
 import { ArrowBigUp, Check, Trophy } from "lucide-react";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
 import type { NetworkPulse, WinnerHistoryItem } from "@/lib/showcase-service";
 import { COMMUNITY_IMAGE_EXCLUDED } from "@/lib/community-exclusions";
 import { proxiedAvatar } from "@/lib/landing-avatar";
@@ -294,7 +295,7 @@ function HuntCard({ loggedIn, onTrack }: { loggedIn: boolean; onTrack: Props["on
 
       <div className="mt-auto flex items-center justify-between gap-3">
         <Link href={loggedIn ? "/dashboard" : "/login"} onClick={() => onTrack("landing_cv_hunt_launch")} className={linkRow}>{t("cvHuntLaunch")}</Link>
-        <Link href="/feed" onClick={() => onTrack("landing_cv_hunt_feed")} className={linkRow}>{t("cvHuntFeed")}</Link>
+        <DiscoveryLink section="hunt" onClick={() => onTrack("landing_cv_hunt_feed")} arrow />
       </div>
     </div>
   );
@@ -387,7 +388,7 @@ function ScoreCard({ top3, fmt, loggedIn, onTrack }: { top3: NetworkPulse["top3"
               </li>
             ))}
           </ol>
-          <Link href="/leaderboard" onClick={() => onTrack("landing_cv_rank_all")} className={`${linkRow} mt-auto`}>{t("cvRankAll")}</Link>
+          <DiscoveryLink section="ranking" label="cta" onClick={() => onTrack("landing_cv_rank_all")} arrow className="mt-auto self-start" />
         </div>
       )}
     </div>

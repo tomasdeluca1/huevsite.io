@@ -97,6 +97,15 @@ html.lang-switching body {
   html.lang-switching body { opacity: 1; filter: none; }
 }
 
+/* ── Entrada de página: Builders Hunt, Explorar, Ranking y las tabs del dashboard.
+   Solo transform y opacity, sin JS. Sin animation-fill-mode ni delay: el estado de
+   reposo es el visible. Arranca en 0.4 y no en 0, así el contenido se lee aunque la
+   animación quede trabada en el primer cuadro. ─────────────────────────────── */
+@keyframes pageEnter { from { opacity: 0.4; transform: translateY(8px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .page-enter { animation: pageEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
 /* ── Loaders (components/ui/HuevLoader.tsx). Solo transform y opacity; quietos con
    prefers-reduced-motion. ───────────────────────────────────────────────── */
 @keyframes huevSpin { to { transform: rotate(360deg); } }

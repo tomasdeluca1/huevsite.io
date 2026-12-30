@@ -1,4 +1,5 @@
 import { AWARD_POINTS_PER_WIN, projectBlockPoints, scoreAwards } from "./builder-score";
+import { discoveryHref } from "./discovery-nav";
 
 // Traduce el JSON de get_builder_score_breakdown a lo que muestra el modal de Builder
 // Score: cuatro categorías cuyos ítems suman exactamente el puntaje guardado. Los puntos
@@ -47,7 +48,7 @@ export const PROFILE_BLOCKS_ANCHOR = "bloques";
 
 const EDITOR = "/dashboard?tab=board";
 const STATS = "/dashboard?tab=insights";
-const EXPLORE = "/explore";
+const EXPLORE = discoveryHref("explore");
 const PRICING = "/precios";
 const HALL_OF_FAME = "/builders-de-la-semana";
 

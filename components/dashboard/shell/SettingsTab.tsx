@@ -94,7 +94,7 @@ export function SettingsTab(props: Props) {
   );
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+    <div className="page-enter mx-auto grid max-w-5xl gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
       <div role="navigation" className="sticky top-24 hidden h-fit flex-col gap-0.5 lg:flex" aria-label={t("tabSettings")}>
         {SECTIONS.map((s) => (
           <button

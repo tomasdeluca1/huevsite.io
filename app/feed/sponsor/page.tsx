@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getLocale } from "@/lib/locale";
 import { keywordsFor, pageMetadata } from "@/lib/seo";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
 import { currentLaunchWeek, launchWeekStart, weekLabel } from "@/lib/launch-week";
 import { sponsorWeeks, SPONSOR_PRICE_USD } from "@/lib/sponsor";
 import { sponsorCheckoutConfig } from "@/lib/sponsor-checkout";
@@ -61,9 +62,7 @@ export default async function SponsorPage({ searchParams }: { searchParams: { ch
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-12 sm:py-20 text-white">
-      <Link href="/feed" className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white">
-        <ArrowLeft size={16} /> Builders Hunt
-      </Link>
+      <DiscoveryLink section="hunt" back />
       <div className="mt-10 grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
         <div>
           <p className="font-mono text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent)]">Builders Hunt · Sponsors</p>

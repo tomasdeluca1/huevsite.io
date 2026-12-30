@@ -180,13 +180,13 @@ export function DiscoveryRail({
       )}
 
       {data && data.topBuilders.length > 0 && (
-        <RailSection title={t("railTopLabel")} href="/leaderboard">
+        <RailSection title={t("railTopLabel")} section="ranking">
           <RankedBuilders builders={data.topBuilders.map((b) => ({ ...b, value: b.score }))} />
         </RailSection>
       )}
 
       {data && data.topCommits.year.length > 0 && (
-        <RailSection title={t("railCommitsLabel")} href="/leaderboard">
+        <RailSection title={t("railCommitsLabel")} section="ranking">
           <RankedBuilders builders={data.topCommits.year.map((b) => ({ ...b, value: b.commits }))} />
         </RailSection>
       )}

@@ -142,7 +142,7 @@ export const MonthlyDigestEmail: React.FC<Readonly<MonthlyDigestEmailProps>> = (
         style={link}
         href="https://huevsite.io/leaderboard?utm_source=email&utm_medium=email&utm_campaign=monthly-digest&utm_content=leaderboard"
       >
-        Ver el leaderboard →
+        Ver el ranking →
       </a>
     </p>
 

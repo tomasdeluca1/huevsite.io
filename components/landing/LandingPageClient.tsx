@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
 import LocaleToggle from "@/components/LocaleToggle";
+import { DiscoveryLink, STACKED_ITEM } from "@/components/discovery/DiscoveryLink";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { CommunityValue } from "@/components/landing/CommunityValue";
 import { CommunityWallHero } from "@/components/landing/CommunityWallHero";
@@ -18,7 +19,7 @@ import { PricingTiers } from "@/components/landing/PricingTiers";
 import { ProShowcase } from "@/components/landing/ProShowcase";
 import { TestimonialsWall } from "@/components/landing/TestimonialsWall";
 import { User } from "@supabase/supabase-js";
-import { Activity, Compass, PlusCircle, Layout, Check, BookOpen, Globe, BarChart3, ArrowRight, Sparkles, Zap, LayoutGrid, Eye, ChevronDown, ChevronUp, X, Trophy, TrendingUp, HeartHandshake, Rocket, ArrowBigUp, CalendarDays, ThumbsUp } from "lucide-react";
+import { PlusCircle, Layout, Check, BookOpen, Globe, BarChart3, ArrowRight, Sparkles, Zap, LayoutGrid, Eye, ChevronDown, ChevronUp, X, Trophy, TrendingUp, HeartHandshake, Rocket, ArrowBigUp, CalendarDays, ThumbsUp } from "lucide-react";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
 import type { Faq } from "@/lib/faq-service";
 import type { NetworkPulse, WinnerHistoryItem } from "@/lib/showcase-service";
@@ -34,10 +35,12 @@ import { SponsoredSlot } from "@/components/sponsors/SponsoredSlot";
 import { sponsorForPlacement } from "@/lib/sponsors";
 import { CrossPromoLink } from "@/components/promo/CrossPromoLink";
 import { crossPromoHref, referralHref } from "@/lib/cross-promo";
+import { discoveryHref } from "@/lib/discovery-nav";
 import { withOutboundUtm } from "@/lib/outbound-utm";
 import { STUDIO_URL } from "@/lib/creator";
 import { AEO_FAQ, mergeFaqs } from "@/lib/aeo-faq";
 import type { Locale } from "@/lib/locale";
+import { cn } from "@/lib/utils";
 import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface LandingPageClientProps {
@@ -70,6 +73,7 @@ export type HeroAbVariant = "identity" | "outcome";
 export default function LandingPageClient({ showcaseData, testimonials = [], faqs = [], founderVideoUrl = "", founderQuote = "", activeThisWeek = 0, networkPulse, heroAbVariant = "identity", founderOffer, yearlyAvailable, pricingUser, attribution, communityWall = { total: 0, builders: [] }, winners = [], projectCount = 0 }: LandingPageClientProps) {
   const t = useTranslations("landing");
   const tNav = useTranslations("nav");
+  const td = useTranslations("discovery");
   const tFooter = useTranslations("footer");
   const locale = useLocale();
   // Format numbers with the ACTIVE locale explicitly. Bare `.toLocaleString()`
@@ -125,7 +129,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
       eyebrow: t("heroClaimEyebrow"),
       title: t.rich("heroClaimTitle", heroRich),
       description: t("heroClaimDescription"),
-      primaryHref: "/explore",
+      primaryHref: discoveryHref("explore"),
       primaryLabel: t("heroClaimPrimary"),
       secondaryHref: "/onboarding",
       secondaryLabel: t("heroClaimSecondary"),
@@ -137,14 +141,14 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
       description: t("heroSocialDescription"),
       primaryHref: user ? "/dashboard" : "/login",
       primaryLabel: user ? t("heroDashboardCta") : t("heroBuildCta"),
-      secondaryHref: "/explore",
-      secondaryLabel: t("heroSocialSecondary"),
+      secondaryHref: discoveryHref("explore"),
+      secondaryLabel: td("ctaExplore"),
     },
     product: {
       eyebrow: t("heroProductEyebrow"),
       title: t.rich("heroProductTitle", heroRich),
       description: t("heroProductDescription"),
-      primaryHref: "/explore",
+      primaryHref: discoveryHref("explore"),
       primaryLabel: t("heroProductPrimary"),
       secondaryHref: user ? "/dashboard" : "/login",
       secondaryLabel: user ? t("heroDashboardCta") : t("heroBuildCta"),
@@ -160,6 +164,13 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
   }>;
 
   const currentHero = heroExperiment[heroVariant];
+  const heroSecondary = (variant: "ghost" | "inline", className: string) => {
+    const { secondaryHref: href, secondaryLabel } = currentHero;
+    const onClick = () => trackLandingEvent("landing_hero_secondary_click", { variant: heroVariant, href });
+    return href === discoveryHref("explore")
+      ? <DiscoveryLink section="explore" variant={variant} label="cta" arrow={variant === "inline"} onClick={onClick} className={className} />
+      : <Link href={href} onClick={onClick} className="btn btn-ghost">{secondaryLabel}</Link>;
+  };
   const normalizedClaim = claimInput.trim().toLowerCase();
   const claimPath = normalizedClaim ? `/onboarding?claim=${encodeURIComponent(normalizedClaim)}` : "/onboarding";
   const claimHref = user ? claimPath : `/login?next=${encodeURIComponent(claimPath)}`;
@@ -305,24 +316,21 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             animate={{ opacity: 1, y: 0, x: "-50%", scale: 1 }}
             exit={{ opacity: 0, y: 20, x: "-50%", scale: 0.95 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="lg:hidden fixed bottom-8 left-1/2 z-[100] w-[90%] max-w-[400px]"
+            className="lg:hidden fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[100] w-[calc(100%-2rem)] max-w-[400px]"
           >
-            <div className="bg-black/80 backdrop-blur-xl border border-white/10 rounded-full p-2 flex items-center justify-between shadow-2xl">
-              <Link href="/feed" className="flex-1 flex flex-col items-center gap-1 py-1.5 text-[var(--text-dim)] hover:text-[var(--accent)] transition-colors">
-                <Activity size={18} />
-                <span className="text-[9px] font-bold uppercase tracking-tighter">{tNav("feed")}</span>
+            <div className="flex items-center rounded-[22px] border border-white/[0.08] bg-[#0b0b0c]/95 p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+              <DiscoveryLink section="hunt" variant="stacked" className="min-w-11 flex-auto" />
+              <DiscoveryLink section="explore" variant="stacked" className="min-w-11 flex-auto" />
+              <Link href="/blog" className={cn(STACKED_ITEM, "min-w-11 flex-auto")}>
+                <BookOpen size={18} strokeWidth={1.5} aria-hidden />
+                {tNav("blog")}
               </Link>
-              <Link href="/explore" className="flex-1 flex flex-col items-center gap-1 py-1.5 text-[var(--text-dim)] hover:text-[var(--accent)] transition-colors">
-                <Compass size={18} />
-                <span className="text-[9px] font-bold uppercase tracking-tighter">{tNav("explore")}</span>
-              </Link>
-              <Link href="/blog" className="flex-1 flex flex-col items-center gap-1 py-1.5 text-[var(--text-dim)] hover:text-[var(--accent)] transition-colors">
-                <BookOpen size={18} />
-                <span className="text-[9px] font-bold uppercase tracking-tighter">{tNav("blog")}</span>
-              </Link>
-              <Link href={user ? "/dashboard" : "/login"} className="flex-1 flex flex-col items-center gap-1 py-1.5 text-[var(--accent)] transition-colors">
-                {user ? <Layout size={18} /> : <PlusCircle size={18} />}
-                <span className="text-[9px] font-bold uppercase tracking-tighter">{user ? tNav("myHuevsite") : tNav("create")}</span>
+              {/* El único acento de la barra: el ícono de la acción principal. */}
+              <Link href={user ? "/dashboard" : "/login"} className={cn(STACKED_ITEM, "min-w-11 flex-auto text-white")}>
+                {user
+                  ? <Layout size={18} strokeWidth={1.5} aria-hidden className="text-[var(--accent)]" />
+                  : <PlusCircle size={18} strokeWidth={1.5} aria-hidden className="text-[var(--accent)]" />}
+                {user ? tNav("myHuevsite") : tNav("create")}
               </Link>
             </div>
           </motion.div>
@@ -375,13 +383,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             >
               {currentHero.primaryLabel}
             </Link>
-            <Link
-              href={currentHero.secondaryHref}
-              className="btn btn-ghost !px-6 !py-4 text-sm"
-              onClick={() => trackLandingEvent("landing_hero_secondary_click", { variant: heroVariant, href: currentHero.secondaryHref })}
-            >
-              {currentHero.secondaryLabel}
-            </Link>
+            {heroSecondary("ghost", "min-h-[56px] px-6")}
           </div>
         )}
 
@@ -443,14 +445,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
                     ))}
                   </div>
                 )}
-                <Link
-                  href={currentHero.secondaryHref}
-                  onClick={() => trackLandingEvent("landing_hero_secondary_click", { variant: heroVariant, href: currentHero.secondaryHref })}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-dim)] hover:text-white transition-colors"
-                >
-                  {currentHero.secondaryLabel}
-                  <ArrowRight size={14} />
-                </Link>
+                {heroSecondary("inline", "text-sm")}
               </div>
             )}
 
@@ -483,10 +478,10 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
           </p>
           <nav aria-label={t("definitionNavLabel")} className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-mono text-[var(--text-muted)]">
             <Link href="/builders" className="hover:text-white">{t("linkDirectory")}</Link>
-            <Link href="/explore" className="hover:text-white">{t("linkExplore")}</Link>
+            <DiscoveryLink section="explore" />
             <Link href="/linktree" className="hover:text-white">{t("linkLinktree")}</Link>
             <Link href="/precios" className="hover:text-white">{t("linkPricing")}</Link>
-            <Link href="/feed" className="hover:text-white">{t("linkHunt")}</Link>
+            <DiscoveryLink section="hunt" />
             <CrossPromoLink href={crossPromoHref("huevsite")} target="huevsite" placement="founder_nav" rel="author noopener noreferrer" className="hover:text-white">{t("linkFounder")}</CrossPromoLink>
           </nav>
         </div>
@@ -534,13 +529,12 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
                 >
                   {user ? t("heroDashboardCta") : t("heroBuildCta")}
                 </Link>
-                <Link
-                  href="/explore"
-                  onClick={() => trackLandingEvent("landing_how_secondary_click", { href: "/explore" })}
-                  className="btn btn-ghost !px-6 !py-3.5 text-sm w-full sm:w-auto"
-                >
-                  {t("howSecondaryCta")}
-                </Link>
+                <DiscoveryLink
+                  section="explore"
+                  variant="ghost"
+                  onClick={() => trackLandingEvent("landing_how_secondary_click", { href: discoveryHref("explore") })}
+                  className="min-h-[52px] w-full px-6 sm:w-auto"
+                />
               </div>
             </div>
 
@@ -743,9 +737,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
               )}
             </Link>
             {!user && (
-              <Link href="/explore" className="btn btn-ghost" style={{ fontSize: '15px', padding: '16px 28px' }}>
-                {t("finalCtaSecondary")}
-              </Link>
+              <DiscoveryLink section="explore" variant="ghost" className="min-h-[56px] px-7" />
             )}
           </div>
           <div className="final-cta-meta">

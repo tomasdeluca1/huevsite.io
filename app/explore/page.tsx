@@ -98,7 +98,7 @@ export default async function ExplorePage() {
       />
       <DiscoveryHeader currentUserId={user?.id ?? null} />
 
-      <main className={`${PAGE_SHELL} flex-1 pb-24 pt-8 md:pt-10`}>
+      <main className={`page-enter ${PAGE_SHELL} flex-1 pb-24 pt-8 md:pt-10`}>
         <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0 max-w-2xl">
             <p className="section-label !mb-2 tabular-nums">{t("badge", { count: totalRegistered })}</p>

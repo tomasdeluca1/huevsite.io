@@ -7,6 +7,8 @@ import { WinnerEmail } from "@/components/emails/WinnerEmail";
 import { BadgeAwardEmail } from "@/components/emails/BadgeAwardEmail";
 import { TasteSuggestionEmail } from "@/components/emails/TasteSuggestionEmail";
 import { WeeklyDigestEmail } from "@/components/emails/WeeklyDigestEmail";
+import { PersonalWeeklySummaryEmail } from "@/components/emails/PersonalWeeklySummaryEmail";
+import { buildPersonalSummaryEmailModel } from "./personal-weekly-summary";
 import { TrialLifecycleEmail } from "@/components/emails/TrialLifecycleEmail";
 import { FounderBatchEmail } from "@/components/emails/FounderBatchEmail";
 import { resolveFounderOffer } from "./founder-offer";
@@ -172,4 +174,37 @@ test("Founder letter can still be personalized after rendering", async () => {
   assert.match(html, /Hola A &amp; B,/);
   assert.match(html, /href="https:\/\/example.org\/unsubscribe"/);
   assert.doesNotMatch(html, /%%HUEVSITE_/);
+});
+
+test("personal weekly summary renders visits, zero-visit copy, offer and unsubscribe without em dashes", async () => {
+  const withVisits = await render(createElement(PersonalWeeklySummaryEmail, buildPersonalSummaryEmailModel({
+    siteUrl: "https://huevsite.io",
+    name: "Luz",
+    username: "luz",
+    visits7d: 4,
+    visits30d: 11,
+    botw: { kind: "can_launch" },
+    includeOffer: true,
+    unsubscribeUrl,
+  })));
+  assert.match(withVisits, /4(?:<!-- -->)? en los últimos 7 días/);
+  assert.match(withVisits, /Quiero Pro Fundador/);
+  assert.match(withVisits, /utm_campaign=experimento_pro_fundador/);
+  assert.equal(withVisits.split(unsubscribeUrl).length >= 2, true);
+  assert.doesNotMatch(withVisits, /—/);
+
+  const zero = await render(createElement(PersonalWeeklySummaryEmail, buildPersonalSummaryEmailModel({
+    siteUrl: "https://huevsite.io",
+    name: "Luz",
+    username: "luz",
+    visits7d: 0,
+    visits30d: 0,
+    botw: { kind: "next_launch", dateLabel: "lunes 1 de febrero" },
+    includeOffer: false,
+    unsubscribeUrl,
+  })));
+  assert.match(zero, /no tuvo visitas/);
+  assert.match(zero, /Copiar mi link/);
+  assert.doesNotMatch(zero, /Quiero Pro Fundador/);
+  assert.doesNotMatch(zero, /—/);
 });

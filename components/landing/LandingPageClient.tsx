@@ -68,6 +68,9 @@ export type HeroAbVariant = "identity" | "outcome";
 
 const footerLink = "inline-flex min-h-[44px] items-center font-mono text-xs text-[var(--text-muted)] underline-offset-4 hover:text-white hover:underline";
 
+/** Fondo oscuro para el texto chico del hero, que cae sobre las fotos del muro. Los márgenes negativos compensan el padding: no mueve nada. */
+const heroBacking = "-mx-2.5 -my-1 rounded-xl bg-[#050505]/85 px-2.5 py-1 backdrop-blur-sm";
+
 export default function LandingPageClient({ showcaseData, testimonials = [], faqs = [], founderVideoUrl = "", founderQuote = "", activeThisWeek = 0, networkPulse, heroAbVariant = "identity", founderOffer, yearlyAvailable, pricingUser, attribution, communityWall = { total: 0, builders: [] }, winners = [], projectCount = 0 }: LandingPageClientProps) {
   const t = useTranslations("landing");
   const tNav = useTranslations("nav");
@@ -278,7 +281,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
         builders={communityWall.builders}
         onBuilderClick={(username) => trackLandingEvent("landing_wall_click", { username })}
       >
-        <div className="flex items-center gap-2 font-mono text-[12px] font-bold uppercase tracking-[0.2em] text-[var(--accent)]">
+        <div className={`${heroBacking} flex items-center gap-2 font-mono text-[12px] font-bold uppercase tracking-[0.2em] text-[var(--accent)]`}>
           <span className="h-[7px] w-[7px] rounded-full bg-[var(--accent)] shadow-[0_0_10px_var(--accent)]" />
           {t("wallEyebrow")}
         </div>
@@ -371,10 +374,10 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             {/* La confianza y los errores comparten lugar, para que el hero se mueva lo menos posible. */}
             <div id="claim-status" aria-live="polite" className="flex min-h-[24px] flex-wrap items-center justify-center gap-1.5 font-mono text-xs text-[var(--text-dim)]">
               {claimStatus === "invalid" ? (
-                <span className="text-red-300">{t("claimInvalid")}</span>
+                <span className={`${heroBacking} text-red-300`}>{t("claimInvalid")}</span>
               ) : claimStatus === "taken" ? (
                 <>
-                  <span className="text-red-300">{t("claimTaken")}</span>
+                  <span className={`${heroBacking} text-red-300`}>{t("claimTaken")}</span>
                   {claimSuggestions.map((suggestion) => (
                     <button
                       key={suggestion}
@@ -390,16 +393,18 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
                   ))}
                 </>
               ) : (
-                t("claimTrustLine")
+                <span className={heroBacking}>{t("claimTrustLine")}</span>
               )}
             </div>
             <Link
               href="/explore"
               onClick={() => trackLandingEvent("landing_hero_secondary_click", { variant: HERO_VARIANT, href: "/explore" })}
-              className="group inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-[var(--text-dim)] hover:text-white"
+              className="group inline-flex min-h-[44px] items-center rounded-lg px-2 text-sm font-medium text-white hover:text-[var(--accent)]"
             >
-              {t("heroSocialSecondary")}
-              <ArrowRight size={14} aria-hidden="true" className="lift-arrow" />
+              <span className={`${heroBacking} inline-flex items-center gap-1.5`}>
+                {t("heroSocialSecondary")}
+                <ArrowRight size={14} aria-hidden="true" className="lift-arrow" />
+              </span>
             </Link>
           </div>
         )}

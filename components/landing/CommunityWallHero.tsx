@@ -204,12 +204,14 @@ export function CommunityWallHero({ builders, children, onBuilderClick }: Props)
           {children}
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-6 z-[5] flex justify-center">
-          <span className="flex items-center gap-2 rounded-full border border-white/10 bg-[#0e0e0f]/90 px-3.5 py-1.5 font-mono text-[11.5px] text-[var(--text-dim)] backdrop-blur">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#00FF88]" />
-            {t("wallShowing", { n: builders.length })}
-          </span>
-        </div>
+        {builders.length > 0 && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-6 z-[5] flex justify-center">
+            <span className="flex items-center gap-2 rounded-full border border-white/10 bg-[#0e0e0f]/90 px-3.5 py-1.5 font-mono text-[11.5px] text-[var(--text-dim)] backdrop-blur">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#00FF88]" />
+              {t("wallShowing", { n: builders.length })}
+            </span>
+          </div>
+        )}
       </div>
       {card}
     </section>

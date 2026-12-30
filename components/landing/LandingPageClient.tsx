@@ -2,7 +2,7 @@
 
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
 import LocaleToggle from "@/components/LocaleToggle";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
@@ -11,18 +11,16 @@ import { CommunityWallHero } from "@/components/landing/CommunityWallHero";
 import { CommunityProof } from "@/components/landing/CommunityProof";
 import { CreatorStrip } from "@/components/landing/CreatorStrip";
 import type { CommunityWall } from "@/lib/community-wall";
-import { LatamFlags } from "@/components/landing/LatamFlags";
 import { BuilderSpotlightCard } from "@/components/landing/BuilderSpotlightCard";
 import { supabase } from "@/lib/supabase";
 import { PricingTiers } from "@/components/landing/PricingTiers";
-import { ProShowcase } from "@/components/landing/ProShowcase";
+import { Reveal } from "@/components/landing/Reveal";
 import { TestimonialsWall } from "@/components/landing/TestimonialsWall";
 import { User } from "@supabase/supabase-js";
-import { Activity, Compass, PlusCircle, Layout, Check, BookOpen, Globe, BarChart3, ArrowRight, Sparkles, Zap, LayoutGrid, Eye, ChevronDown, ChevronUp, X, Trophy, TrendingUp, HeartHandshake, Rocket, ArrowBigUp, CalendarDays, ThumbsUp } from "lucide-react";
+import { Activity, Compass, PlusCircle, Layout, Check, BookOpen, Globe, ArrowRight, Sparkles, LayoutGrid, Eye, ChevronDown, X } from "lucide-react";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
 import type { Faq } from "@/lib/faq-service";
 import type { NetworkPulse, WinnerHistoryItem } from "@/lib/showcase-service";
-import { toEmbedUrl } from "@/lib/site-settings-service";
 import { trackEvent, HERO_VARIANT_KEY } from "@/lib/track";
 import type { FounderOffer } from "@/lib/founder-offer";
 import type { PricingUser } from "@/lib/pricing-user";
@@ -32,8 +30,7 @@ import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
 import { SponsoredSlot } from "@/components/sponsors/SponsoredSlot";
 import { sponsorForPlacement } from "@/lib/sponsors";
-import { CrossPromoLink } from "@/components/promo/CrossPromoLink";
-import { crossPromoHref, referralHref } from "@/lib/cross-promo";
+import { referralHref } from "@/lib/cross-promo";
 import { withOutboundUtm } from "@/lib/outbound-utm";
 import { STUDIO_URL } from "@/lib/creator";
 import { AEO_FAQ, mergeFaqs } from "@/lib/aeo-faq";
@@ -63,9 +60,13 @@ interface LandingPageClientProps {
   projectCount?: number;
 }
 
-type HeroVariant = "claim" | "social" | "product";
-/** T1 experiment: identity-challenge H1 (control) vs outcome-focused H1. */
+/** Hero copy in use. Travels in the landing events next to the A/B dimension. */
+const HERO_VARIANT = "social";
+
+/** T1 experiment: identity-challenge (control) vs outcome-focused. */
 export type HeroAbVariant = "identity" | "outcome";
+
+const footerLink = "inline-flex min-h-[44px] items-center font-mono text-xs text-[var(--text-muted)] underline-offset-4 hover:text-white hover:underline";
 
 export default function LandingPageClient({ showcaseData, testimonials = [], faqs = [], founderVideoUrl = "", founderQuote = "", activeThisWeek = 0, networkPulse, heroAbVariant = "identity", founderOffer, yearlyAvailable, pricingUser, attribution, communityWall = { total: 0, builders: [] }, winners = [], projectCount = 0 }: LandingPageClientProps) {
   const t = useTranslations("landing");
@@ -76,11 +77,8 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
   // uses the runtime default locale, which differs between the Node server
   // ("1.635") and the browser ("1635"), causing a hydration mismatch.
   const fmtNum = (n: number) => n.toLocaleString(locale === "en" ? "en-US" : "es-AR");
-  const founderVideo = founderVideoUrl ? toEmbedUrl(founderVideoUrl) : null;
-  const [heatmap, setHeatmap] = useState<string[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [showMobileNav, setShowMobileNav] = useState(false);
-  const [heroVariant] = useState<HeroVariant>("social");
   const lang: Locale = locale === "en" ? "en" : "es";
   const aeo = AEO_FAQ[lang];
   const faqItems = mergeFaqs(
@@ -115,51 +113,11 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
     return [];
   }, [showcaseData]);
 
-  const heroRich = {
+  const rich = {
     accent: (chunks: ReactNode) => <span className="accent">{chunks}</span>,
-    br: () => <br className="hidden md:block" />,
   };
-
-  const heroExperiment = {
-    claim: {
-      eyebrow: t("heroClaimEyebrow"),
-      title: t.rich("heroClaimTitle", heroRich),
-      description: t("heroClaimDescription"),
-      primaryHref: "/explore",
-      primaryLabel: t("heroClaimPrimary"),
-      secondaryHref: "/onboarding",
-      secondaryLabel: t("heroClaimSecondary"),
-    },
-    social: {
-      eyebrow: t("heroSocialEyebrow"),
-      // T1: only the H1 changes between variants (isolate the variable).
-      title: t.rich(heroAbVariant === "outcome" ? "heroSocialTitleOutcome" : "heroSocialTitle", heroRich),
-      description: t("heroSocialDescription"),
-      primaryHref: user ? "/dashboard" : "/login",
-      primaryLabel: user ? t("heroDashboardCta") : t("heroBuildCta"),
-      secondaryHref: "/explore",
-      secondaryLabel: t("heroSocialSecondary"),
-    },
-    product: {
-      eyebrow: t("heroProductEyebrow"),
-      title: t.rich("heroProductTitle", heroRich),
-      description: t("heroProductDescription"),
-      primaryHref: "/explore",
-      primaryLabel: t("heroProductPrimary"),
-      secondaryHref: user ? "/dashboard" : "/login",
-      secondaryLabel: user ? t("heroDashboardCta") : t("heroBuildCta"),
-    },
-  } satisfies Record<HeroVariant, {
-    eyebrow: string;
-    title: ReactNode;
-    description: string;
-    primaryHref: string;
-    primaryLabel: string;
-    secondaryHref: string;
-    secondaryLabel: string;
-  }>;
-
-  const currentHero = heroExperiment[heroVariant];
+  const buildHref = user ? "/dashboard" : "/login";
+  const buildLabel = user ? t("heroDashboardCta") : t("heroBuildCta");
   const normalizedClaim = claimInput.trim().toLowerCase();
   const claimPath = normalizedClaim ? `/onboarding?claim=${encodeURIComponent(normalizedClaim)}` : "/onboarding";
   const claimHref = user ? claimPath : `/login?next=${encodeURIComponent(claimPath)}`;
@@ -172,7 +130,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
   const submitClaim = () => {
     if (claimStatus !== "available") return;
     window.localStorage.setItem("huevsite_pending_claim", normalizedClaim);
-    trackLandingEvent("landing_claim_submit", { variant: heroVariant, username: normalizedClaim });
+    trackLandingEvent("landing_claim_submit", { variant: HERO_VARIANT, username: normalizedClaim });
     window.location.href = claimHref;
   };
 
@@ -205,20 +163,8 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
         window.localStorage.setItem(HERO_VARIANT_KEY, heroAbVariant);
       } catch { /* storage unavailable */ }
 
-      trackLandingEvent("landing_hero_seen", { variant: "social" });
+      trackLandingEvent("landing_hero_seen", { variant: HERO_VARIANT });
     }
-
-    const cells = [];
-    for (let i = 0; i < 182; i++) {
-      const r = Math.random();
-      let cls = 'hm-cell';
-      if (r > 0.85) cls += ' hm-4';
-      else if (r > 0.65) cls += ' hm-3';
-      else if (r > 0.45) cls += ' hm-2';
-      else if (r > 0.3) cls += ' hm-1';
-      cells.push(cls);
-    }
-    setHeatmap(cells);
 
     // Scroll stop detection - simplified to show for everyone
     let scrollTimeout: NodeJS.Timeout;
@@ -289,11 +235,9 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
     };
   }, [normalizedClaim]);
 
-  // Price Section - Show to everyone
-  const showPricing = true;
-
   return (
-    <div className="landing">
+    <MotionConfig reducedMotion="user">
+    <div className="landing landing-home">
       {/* NAV — same header component, but tabs hidden so it doesn't compete with the hero */}
       <DiscoveryHeader currentUserId={user?.id ?? null} hideTabs />
 
@@ -352,7 +296,7 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
           href={withOutboundUtm("https://www.premiostech.la/", { medium: "referral", campaign: "premios_techla", content: "landing_badge" })}
           target="_blank"
           rel="noopener noreferrer"
-          className="block"
+          className="-my-1.5 block rounded-sm py-1.5"
           onClick={() => trackLandingEvent("landing_techla_click", {})}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -369,191 +313,174 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
         {user && (
           <div className="flex flex-wrap items-center justify-center gap-3.5">
             <Link
-              href={currentHero.primaryHref}
-              className="btn btn-accent !px-8 !py-4 text-base"
-              onClick={() => trackLandingEvent("landing_hero_primary_click", { variant: heroVariant, href: currentHero.primaryHref })}
+              href={buildHref}
+              className="btn btn-accent !px-8 !py-4 !text-base"
+              onClick={() => trackLandingEvent("landing_hero_primary_click", { variant: HERO_VARIANT, href: buildHref })}
             >
-              {currentHero.primaryLabel}
+              {buildLabel}
             </Link>
             <Link
-              href={currentHero.secondaryHref}
-              className="btn btn-ghost !px-6 !py-4 text-sm"
-              onClick={() => trackLandingEvent("landing_hero_secondary_click", { variant: heroVariant, href: currentHero.secondaryHref })}
+              href="/explore"
+              className="btn btn-ghost !px-6 !py-4 !text-sm"
+              onClick={() => trackLandingEvent("landing_hero_secondary_click", { variant: HERO_VARIANT, href: "/explore" })}
             >
-              {currentHero.secondaryLabel}
+              {t("heroSocialSecondary")}
             </Link>
           </div>
         )}
 
-            {!user && (
-              <div className="w-full max-w-[440px] mx-auto flex flex-col items-center gap-3">
-                <div
-                  className={`flex w-full items-center rounded-2xl border bg-[#0e0e0f]/95 overflow-hidden transition-colors ${
-                    claimStatus === "available"
-                      ? "border-[var(--accent)]/50"
-                      : claimStatus === "taken" || claimStatus === "invalid"
-                      ? "border-red-400/40"
-                      : "border-white/10"
-                  }`}
-                >
-                  <span className="pl-3.5 sm:pl-4 py-3 text-sm font-mono text-[var(--text-muted)] select-none shrink-0">huevsite.io/</span>
-                  <input
-                    value={claimInput}
-                    onChange={(e) => setClaimInput(e.target.value.replace(/[^a-zA-Z0-9_]/g, "").toLowerCase())}
-                    onKeyDown={(e) => { if (e.key === "Enter") submitClaim(); }}
-                    placeholder={t("claimPlaceholder")}
-                    maxLength={20}
-                    aria-label={t("claimAriaLabel")}
-                    className="min-w-0 flex-1 bg-transparent py-3 pr-1 text-sm font-mono text-white outline-none placeholder:text-white/25"
-                  />
-                  <span className="flex w-5 shrink-0 items-center justify-center">
-                    {claimStatus === "checking" && <HuevSpinner size={14} className="text-white/40" />}
-                    {claimStatus === "available" && <Check size={14} className="text-[var(--accent)]" />}
-                    {(claimStatus === "taken" || claimStatus === "invalid") && <X size={14} className="text-red-400" />}
-                  </span>
-                  <button
-                    onClick={submitClaim}
-                    disabled={claimStatus !== "available"}
-                    className="m-1.5 ml-1.5 shrink-0 rounded-xl bg-[var(--accent)] px-3.5 sm:px-4 py-2 text-sm font-bold text-black transition-opacity disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap min-h-[44px]"
-                  >
-                    {t("claimButton")}
-                  </button>
-                </div>
-                {/* Trust microcopy at the point of max intent (the claim bar IS the
-                    primary CTA) — the same reassurance was previously only visible
-                    on the preview card and the final CTA. */}
-                <div className="text-[11px] font-mono text-[var(--text-dim)]">{t("claimTrustLine")}</div>
-                {claimStatus === "invalid" && (
-                  <div className="text-[11px] font-mono text-red-300/80">{t("claimInvalid")}</div>
-                )}
-                {claimStatus === "taken" && (
-                  <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    <span className="text-[11px] font-mono text-red-300/80">{t("claimTaken")}</span>
-                    {claimSuggestions.map((suggestion) => (
-                      <button
-                        key={suggestion}
-                        onClick={() => {
-                          setClaimInput(suggestion);
-                          trackLandingEvent("landing_claim_suggestion_click", { variant: heroVariant, suggestion });
-                        }}
-                        className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-mono text-[var(--text-dim)] hover:border-[var(--accent)]/40 hover:text-white transition-colors"
-                      >
-                        {suggestion}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <Link
-                  href={currentHero.secondaryHref}
-                  onClick={() => trackLandingEvent("landing_hero_secondary_click", { variant: heroVariant, href: currentHero.secondaryHref })}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-dim)] hover:text-white transition-colors"
-                >
-                  {currentHero.secondaryLabel}
-                  <ArrowRight size={14} />
-                </Link>
-              </div>
-            )}
-
+        {!user && (
+          <div className="mx-auto flex w-full max-w-[440px] flex-col items-center gap-1.5">
+            <div
+              className={`flex w-full items-center overflow-hidden rounded-2xl border bg-[#0e0e0f]/95 focus-within:ring-2 focus-within:ring-[rgba(200,255,0,0.6)] ${
+                claimStatus === "available"
+                  ? "border-[rgba(200,255,0,0.5)]"
+                  : claimStatus === "taken" || claimStatus === "invalid"
+                  ? "border-red-400/40"
+                  : "border-white/15"
+              }`}
+            >
+              <span className="shrink-0 select-none py-3 pl-3.5 font-mono text-sm text-[var(--text-muted)] sm:pl-4">huevsite.io/</span>
+              <input
+                value={claimInput}
+                onChange={(e) => setClaimInput(e.target.value.replace(/[^a-zA-Z0-9_]/g, "").toLowerCase())}
+                onKeyDown={(e) => { if (e.key === "Enter") submitClaim(); }}
+                placeholder={t("claimPlaceholder")}
+                maxLength={20}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-label={t("claimAriaLabel")}
+                aria-describedby="claim-status"
+                className="min-w-0 flex-1 bg-transparent py-3 pr-1 font-mono text-base text-white outline-none placeholder:text-white/45 sm:text-sm"
+              />
+              <span className="flex w-5 shrink-0 items-center justify-center">
+                {claimStatus === "checking" && <HuevSpinner size={14} className="text-white/40" />}
+                {claimStatus === "available" && <Check size={14} className="text-[var(--accent)]" />}
+                {(claimStatus === "taken" || claimStatus === "invalid") && <X size={14} className="text-red-400" />}
+              </span>
+              <button
+                type="button"
+                onClick={submitClaim}
+                disabled={claimStatus !== "available"}
+                className="press m-1.5 min-h-[44px] shrink-0 whitespace-nowrap rounded-[10px] bg-[var(--accent)] px-3.5 text-sm font-bold text-black hover:bg-[#d4ff1a] disabled:cursor-not-allowed disabled:bg-[#2b3310] disabled:text-[var(--accent)] sm:px-4"
+              >
+                {t("claimButton")}
+              </button>
+            </div>
+            {/* La confianza y los errores comparten lugar, para que el hero se mueva lo menos posible. */}
+            <div id="claim-status" aria-live="polite" className="flex min-h-[24px] flex-wrap items-center justify-center gap-1.5 font-mono text-xs text-[var(--text-dim)]">
+              {claimStatus === "invalid" ? (
+                <span className="text-red-300">{t("claimInvalid")}</span>
+              ) : claimStatus === "taken" ? (
+                <>
+                  <span className="text-red-300">{t("claimTaken")}</span>
+                  {claimSuggestions.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => {
+                        setClaimInput(suggestion);
+                        trackLandingEvent("landing_claim_suggestion_click", { variant: HERO_VARIANT, suggestion });
+                      }}
+                      className="press min-h-[44px] rounded-full border border-white/15 bg-[#0e0e0f] px-3.5 text-[var(--text-dim)] hover:border-[rgba(200,255,0,0.5)] hover:text-white"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </>
+              ) : (
+                t("claimTrustLine")
+              )}
+            </div>
+            <Link
+              href="/explore"
+              onClick={() => trackLandingEvent("landing_hero_secondary_click", { variant: HERO_VARIANT, href: "/explore" })}
+              className="group inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-[var(--text-dim)] hover:text-white"
+            >
+              {t("heroSocialSecondary")}
+              <ArrowRight size={14} aria-hidden="true" className="lift-arrow" />
+            </Link>
+          </div>
+        )}
       </CommunityWallHero>
 
-      {/* QUIÉN LO HACE — nombre, apodo y todos sus proyectos apenas bajás del
-          hero: es donde cae la gente que escanea el NFC de Tomás. */}
-      <CreatorStrip />
+      {/* QUIÉN LO HACE: nombre, apodo, sus palabras y todos sus proyectos apenas
+          bajás del hero. Es donde cae la gente que escanea el NFC de Tomás. */}
+      <Reveal>
+        <CreatorStrip founderVideoUrl={founderVideoUrl} founderQuote={founderQuote} />
+      </Reveal>
 
-      <CommunityProof
-        totalBuilders={communityWall.total}
-        projectCount={projectCount}
-        activeThisWeek={activeThisWeek}
-        testimonials={testimonials}
-      />
+      {/* Las cifras reales de la comunidad se muestran una sola vez, acá. */}
+      <Reveal>
+        <CommunityProof
+          totalBuilders={communityWall.total}
+          projectCount={projectCount}
+          activeThisWeek={activeThisWeek}
+          testimonials={testimonials}
+        />
+      </Reveal>
 
-      {/* POR QUÉ EXISTE HUEVSITE — el manifiesto corto + números reales de la
-          comunidad (nunca inventados: cada celda se oculta si el dato es
-          débil o la consulta falla). */}
+      {/* QUÉ ES Y CÓMO FUNCIONA: la definición y los 3 pasos. La preview de la
+          derecha es BuilderSpotlightCard con blocks reales de showcaseData,
+          nunca copy inventado: si no hay builders con blocks válidos, el
+          componente no renderiza nada. */}
       <section style={{ padding: 'var(--section-y) var(--section-x) 0' }}>
-        <div style={{ maxWidth: '900px', margin: '0 auto' }} className="text-center">
-          <div className="section-label" style={{ justifyContent: 'center' }}>{t("manifestoLabel")}</div>
-          <h2 className="section-title text-center mx-auto">{t.rich("manifestoTitle", heroRich)}</h2>
-          <p className="section-sub mx-auto max-w-[620px]">
-            {t("manifestoBody")}
-            <LatamFlags />
-          </p>
-          <p data-speakable className="mx-auto mt-6 max-w-[640px] text-sm leading-relaxed text-[var(--text-dim)]">
-            {t("definition")}
-          </p>
-          <nav aria-label={t("definitionNavLabel")} className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-mono text-[var(--text-muted)]">
-            <Link href="/builders" className="hover:text-white">{t("linkDirectory")}</Link>
-            <Link href="/explore" className="hover:text-white">{t("linkExplore")}</Link>
-            <Link href="/linktree" className="hover:text-white">{t("linkLinktree")}</Link>
-            <Link href="/precios" className="hover:text-white">{t("linkPricing")}</Link>
-            <Link href="/feed" className="hover:text-white">{t("linkHunt")}</Link>
-            <CrossPromoLink href={crossPromoHref("huevsite")} target="huevsite" placement="founder_nav" rel="author noopener noreferrer" className="hover:text-white">{t("linkFounder")}</CrossPromoLink>
-          </nav>
-        </div>
+        <div className={`mx-auto grid max-w-[1100px] grid-cols-1 items-center gap-10 ${heroProfiles.length > 0 ? "lg:grid-cols-2 lg:gap-14" : ""}`}>
+          <div className={heroProfiles.length > 0 ? "" : "mx-auto max-w-2xl"}>
+            <Reveal>
+              <div className="section-label">{t("howLabel")}</div>
+              <h2 className="section-title">{t.rich("howTitle", rich)}</h2>
+              <p data-speakable className="section-sub !max-w-[540px]">{t("definition")}</p>
+            </Reveal>
 
-      </section>
-
-      {/* CÓMO FUNCIONA — el portfolio builder en 3 pasos. La preview de la
-          derecha es BuilderSpotlightCard con blocks reales de showcaseData
-          (el mismo shape que usa WinnerSection), nunca copy inventado: si no
-          hay builders con blocks válidos, el componente no renderiza nada. */}
-      <section style={{ padding: 'var(--section-y) var(--section-x) 0' }}>
-        <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-          <div className={`grid grid-cols-1 items-center gap-10 ${heroProfiles.length > 0 ? "lg:grid-cols-2 lg:gap-14" : ""}`}>
-            <div className={heroProfiles.length > 0 ? "text-center lg:text-left" : "mx-auto max-w-2xl text-center"}>
-              <div className={`section-label ${heroProfiles.length > 0 ? "text-center lg:text-left" : "justify-center"}`}>{t("howLabel")}</div>
-              <h2 className="section-title">{t.rich("howTitle", heroRich)}</h2>
-              <p className={`section-sub ${heroProfiles.length > 0 ? "mx-auto lg:mx-0" : "mx-auto"}`}>{t("howSub")}</p>
-
-              <div className="mt-7 flex flex-col gap-4 text-left">
-                {[
-                  { icon: Sparkles, title: t("howStep1Title"), desc: t("howStep1Desc") },
-                  { icon: LayoutGrid, title: t("howStep2Title"), desc: t("howStep2Desc") },
-                  { icon: Globe, title: t("howStep3Title"), desc: t("howStep3Desc") },
-                ].map((s, i) => {
-                  const Icon = s.icon;
-                  return (
-                    <div key={s.title} className="flex items-start gap-3.5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)]/10 text-[var(--accent)]">
-                        <Icon size={16} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-black tracking-tight text-white">{i + 1}. {s.title}</div>
-                        <p className="mt-0.5 text-sm leading-6 text-[var(--text-dim)]">{s.desc}</p>
-                      </div>
+            <ol className="mt-8 flex flex-col gap-5">
+              {[
+                { icon: Sparkles, title: t("howStep1Title"), desc: t("howStep1Desc") },
+                { icon: LayoutGrid, title: t("howStep2Title"), desc: t("howStep2Desc") },
+                { icon: Globe, title: t("howStep3Title"), desc: t("howStep3Desc") },
+              ].map(({ icon: Icon, title, desc }, i) => (
+                <li key={title}>
+                  <Reveal delay={i * 70} className="flex items-start gap-3.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[rgba(200,255,0,0.1)] text-[var(--accent)]">
+                      <Icon size={16} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold tracking-tight text-white"><span className="tabular-nums">{i + 1}.</span> {title}</h3>
+                      <p className="mt-0.5 text-sm leading-6 text-[var(--text-dim)]">{desc}</p>
                     </div>
-                  );
-                })}
-              </div>
+                  </Reveal>
+                </li>
+              ))}
+            </ol>
 
-              <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3">
-                <Link
-                  href={user ? "/dashboard" : "/login"}
-                  onClick={() => trackLandingEvent("landing_how_primary_click", { href: user ? "/dashboard" : "/login" })}
-                  className="btn btn-accent !px-7 !py-3.5 text-base w-full sm:w-auto"
-                >
-                  {user ? t("heroDashboardCta") : t("heroBuildCta")}
-                </Link>
-                <Link
-                  href="/explore"
-                  onClick={() => trackLandingEvent("landing_how_secondary_click", { href: "/explore" })}
-                  className="btn btn-ghost !px-6 !py-3.5 text-sm w-full sm:w-auto"
-                >
-                  {t("howSecondaryCta")}
-                </Link>
-              </div>
-            </div>
-
-            {heroProfiles.length > 0 && (
-              <div className="relative w-full max-w-[440px] mx-auto lg:mx-0 lg:ml-auto">
-                <div className="hpp-badge mb-3 justify-center lg:justify-start">
-                  <Eye size={12} />
-                  {t("howPreviewBadge")}
-                </div>
-                <BuilderSpotlightCard builders={heroProfiles} />
-              </div>
-            )}
+            <Reveal className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+              <Link
+                href={buildHref}
+                onClick={() => trackLandingEvent("landing_how_primary_click", { href: buildHref })}
+                className="btn btn-accent !px-7 !py-3.5 !text-base"
+              >
+                {buildLabel}
+              </Link>
+              <Link
+                href="/explore"
+                onClick={() => trackLandingEvent("landing_how_secondary_click", { href: "/explore" })}
+                className="btn btn-ghost !px-6 !py-3.5 !text-sm"
+              >
+                {t("howSecondaryCta")}
+              </Link>
+            </Reveal>
           </div>
+
+          {heroProfiles.length > 0 && (
+            <Reveal className="mx-auto w-full max-w-[440px] lg:mx-0 lg:ml-auto">
+              <div className="hpp-badge mb-3">
+                <Eye size={12} aria-hidden="true" />
+                {t("howPreviewBadge")}
+              </div>
+              <BuilderSpotlightCard builders={heroProfiles} />
+            </Reveal>
+          )}
         </div>
       </section>
 
@@ -567,183 +494,91 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
         </div>
       )}
 
-      {/* LA COMUNIDAD TE DA — la vuelta completa: publicás, te ven, te votan,
-          te destacan. Cifras reales + Builder de la Semana, Builders Hunt y score. */}
+      {/* LA COMUNIDAD TE DA: por qué existe huevsite, el Builder de la Semana y
+          las entradas a Builders Hunt, Explorar y Ranking. */}
       <CommunityValue
-        totalBuilders={communityWall.total}
-        projectCount={projectCount}
-        activeThisWeek={activeThisWeek}
+        builders={communityWall.builders}
         winners={winners}
         networkPulse={networkPulse}
         loggedIn={!!user}
         onTrack={(event, payload) => trackLandingEvent(event, payload ?? {})}
       />
 
-      {/* LO QUE DICEN LOS BUILDERS: cita grande que rota + dos filas en movimiento. */}
+      {/* LO QUE DICEN LOS BUILDERS: la pizarra y una fila de citas. */}
       {testimonials.length > 0 && <TestimonialsWall testimonials={testimonials} />}
 
-      <ProShowcase
-        pricing={showPricing ? (
-          <PricingTiers
-            user={pricingUser}
-            attribution={attribution}
-            ab={heroAbVariant}
-            founderOffer={founderOffer}
-            yearlyAvailable={yearlyAvailable}
-            testimonial={testimonials[0]}
-            builderCount={communityWall.total}
-          />
-        ) : null}
-      />
+      {/* PRECIOS: lo que suma Pro ya está en la lista de cada plan. */}
+      <section id="precios" className="scroll-mt-8" style={{ padding: 'var(--section-y) var(--section-x) 0' }}>
+        <div className="mx-auto flex max-w-[1100px] flex-col gap-10">
+          <Reveal className="mx-auto max-w-[720px] text-center">
+            <div className="section-label">{t("proPricingLabelClean")}</div>
+            <h2 className="section-title">{t("proTitlePrefix")} <span className="accent">{t("proTitleAccent")}</span></h2>
+            <p className="section-sub mx-auto max-w-[540px]">{t("proSub")}</p>
+          </Reveal>
+          <Reveal className="grid items-stretch gap-4 md:grid-cols-3">
+            <PricingTiers
+              user={pricingUser}
+              attribution={attribution}
+              ab={heroAbVariant}
+              founderOffer={founderOffer}
+              yearlyAvailable={yearlyAvailable}
+              // La primera cita ya está en CommunityProof.
+              testimonial={testimonials[1]}
+              builderCount={communityWall.total}
+            />
+          </Reveal>
+        </div>
+      </section>
 
       {/* FAQ — answers stay in the HTML (details/summary) so crawlers and
           answer engines read them without running the click handler. */}
-      <section id="preguntas" style={{ padding: 'var(--section-y) var(--section-x) 0' }}>
+      <section id="preguntas" className="scroll-mt-8" style={{ padding: 'var(--section-y) var(--section-x)' }}>
         <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-          <div className="section-label" style={{ justifyContent: 'center' }}>{aeo.label}</div>
-          <h2 className="section-title text-center">{aeo.title}</h2>
-          <div className="mt-10 space-y-3">
+          <Reveal className="text-center">
+            <div className="section-label">{aeo.label}</div>
+            <h2 className="section-title">{aeo.title}</h2>
+          </Reveal>
+          <Reveal className="mt-8 divide-y divide-white/10 border-y border-white/10">
             {faqItems.map((faq) => (
               <details
                 key={faq.question}
-                className="group rounded-2xl border border-white/[0.06] bg-white/[0.02] overflow-hidden transition-colors hover:border-white/10"
+                className="group"
                 onToggle={(event) => {
                   if ((event.currentTarget as HTMLDetailsElement).open) {
                     trackLandingEvent("landing_faq_open", { question: faq.question });
                   }
                 }}
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 [&::-webkit-details-marker]:hidden">
-                  <span className="text-[15px] font-bold text-white">{faq.question}</span>
-                  <ChevronDown size={18} className="shrink-0 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
+                <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-4 text-white/90 hover:text-white [&::-webkit-details-marker]:hidden">
+                  <span className="text-base font-bold">{faq.question}</span>
+                  <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-[var(--text-muted)] transition-transform duration-200 ease-out group-open:rotate-180 group-hover:text-white motion-reduce:transition-none" />
                 </summary>
-                <div className="px-5 pb-5 -mt-1 text-sm leading-relaxed text-[var(--text-dim)]">
-                  {faq.answer}
-                </div>
+                <p className="faq-answer max-w-[65ch] pb-6 text-[15px] leading-relaxed text-[var(--text-dim)]">{faq.answer}</p>
               </details>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FOUNDER — people buy from people (Marc Lou #15). Video if set in admin, else text. */}
-      <section id="quien-lo-hizo" style={{ padding: 'var(--section-y) var(--section-x)' }}>
-        <div style={{ maxWidth: '760px', margin: '0 auto' }}>
-          {founderVideo && (founderVideo.embed || founderVideo.file) ? (
-            <div>
-              <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] mb-4 text-center">
-                {t("founderEyebrow")}
-              </div>
-              <div className="rounded-[1.5rem] overflow-hidden border border-white/[0.08] bg-black aspect-video">
-                {founderVideo.file ? (
-                  <video src={founderVideo.file} controls playsInline className="w-full h-full object-cover" />
-                ) : (
-                  <iframe
-                    src={founderVideo.embed!}
-                    title={t("founderVideoTitle")}
-                    className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                    allowFullScreen
-                  />
-                )}
-              </div>
-              <a href="/tomidelu" className="group flex items-center justify-center gap-3 mt-5">
-                <img
-                  src="https://sdijcsgsfvwwdehcllsm.supabase.co/storage/v1/object/public/assets/6e919edb-d649-412b-b5f8-0263b60ffa0e/avatars/39wv6adk9l8-1778691295879.webp"
-                  alt="Tomás Deluca"
-                  width={44}
-                  height={44}
-                  className="w-11 h-11 rounded-full object-cover border border-[var(--accent)]/40"
-                />
-                <div className="text-left text-[13px] font-mono">
-                  <div className="font-bold text-white/85 group-hover:underline">
-                    Tomás Deluca <span className="text-[var(--accent)]">@tomidelu</span>
-                  </div>
-                  <div className="text-[var(--text-muted)]">{t("founderRole")}</div>
-                </div>
-              </a>
-            </div>
-          ) : (
-            <a
-              href="/tomidelu"
-              className="group flex flex-col sm:flex-row sm:items-stretch gap-6 sm:gap-7 p-7 sm:p-9 rounded-[2rem] bg-[linear-gradient(135deg,rgba(255,255,255,0.04),rgba(255,255,255,0.015))] border border-white/[0.07] hover:border-[var(--accent)]/30 transition-colors text-center sm:text-left"
-            >
-              <div className="flex flex-col items-center sm:items-start shrink-0">
-                {/* plain img: avatar is webp; the landing renders avatars without next/image */}
-                <img
-                  src="https://sdijcsgsfvwwdehcllsm.supabase.co/storage/v1/object/public/assets/6e919edb-d649-412b-b5f8-0263b60ffa0e/avatars/39wv6adk9l8-1778691295879.webp"
-                  alt="Tomás Deluca"
-                  width={80}
-                  height={80}
-                  className="w-20 h-20 rounded-full object-cover border-2 border-[var(--accent)]/40"
-                />
-              </div>
-              <div className="flex-1 min-w-0 flex flex-col justify-center">
-                <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] mb-3">
-                  {t("founderEyebrow")}
-                </div>
-                <p className="text-base sm:text-[19px] text-white/90 leading-relaxed font-medium mb-4">
-                  {founderQuote
-                    ? `“${founderQuote}”`
-                    : (
-                      t.rich("founderQuoteFallback", {
-                        accent: (chunks) => <span style={{ color: 'var(--accent)' }}>{chunks}</span>,
-                      })
-                    )}
-                </p>
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1 text-[13px] font-mono text-[var(--text-muted)]">
-                  <span className="font-bold text-white/80">Tomás Deluca</span>
-                  <span className="text-[var(--accent)] group-hover:underline">@tomidelu</span>
-                  <span className="hidden sm:inline text-white/20">·</span>
-                  <span className="hidden sm:inline">{t("founderTagline")}</span>
-                </div>
-              </div>
-            </a>
-          )}
-          <p className="mx-auto mt-6 max-w-[640px] text-center text-sm leading-relaxed text-[var(--text-dim)]">
-            {t.rich("founderBio", {
-              site: (chunks) => (
-                <CrossPromoLink href={crossPromoHref("huevsite")} target="huevsite" placement="founder_bio" rel="author noopener noreferrer" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</CrossPromoLink>
-              ),
-              profile: (chunks) => (
-                <Link href="/tomidelu" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</Link>
-              ),
-              studio: (chunks) => (
-                <a href={referralHref(STUDIO_URL)} rel="noopener noreferrer" target="_blank" className="text-white underline decoration-[var(--border)] underline-offset-2">{chunks}</a>
-              ),
-            })}
-          </p>
+          </Reveal>
         </div>
       </section>
 
       {/* FINAL CTA */}
       <section className="final-cta-section">
-        <div className="final-cta-inner">
-          <div className="section-label" style={{ justifyContent: 'center' }}>{t("finalCtaSectionLabel")}</div>
+        <Reveal className="final-cta-inner">
           <h2 className="final-cta-title">
-            {t("finalCtaTitleLine1")}<br /><span style={{ color: 'var(--accent)' }}>{t("finalCtaTitleLine2")}</span>
+            {t("finalCtaTitleLine1")}<br /><span className="text-[var(--accent)]">{t("finalCtaTitleLine2")}</span>
           </h2>
           <p className="final-cta-sub">
             {t("finalCtaSubLine1")}<br />{t("finalCtaSubLine2")}
           </p>
           <div className="final-cta-actions">
             <Link
-              href={user ? "/dashboard" : "/login"}
-              onClick={() => trackLandingEvent("landing_final_cta_click", { href: user ? "/dashboard" : "/login" })}
-              className="btn btn-accent"
-              style={{ fontSize: '17px', padding: '16px 40px' }}
+              href={buildHref}
+              onClick={() => trackLandingEvent("landing_final_cta_click", { href: buildHref })}
+              className="btn btn-accent !px-10 !py-4 !text-[17px]"
             >
-              {user ? (
-                <>
-                  <Layout size={18} className="mr-2 inline" />
-                  <span>{t("finalCtaUserButton")}</span>
-                </>
-              ) : (
-                <span>{t("finalCtaGuestButton")}</span>
-              )}
+              {user ? t("finalCtaUserButton") : t("finalCtaGuestButton")}
             </Link>
             {!user && (
-              <Link href="/explore" className="btn btn-ghost" style={{ fontSize: '15px', padding: '16px 28px' }}>
+              <Link href="/explore" className="btn btn-ghost !px-7 !py-4 !text-[15px]">
                 {t("finalCtaSecondary")}
               </Link>
             )}
@@ -755,37 +590,46 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             <span className="final-cta-dot">·</span>
             <span>{t("finalCtaMetaByBuilders")}</span>
           </div>
-        </div>
+        </Reveal>
       </section>
 
       <HuevsiteFamily />
 
       {/* FOOTER */}
-      <footer>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <Logo className="h-6 w-auto" />
-          <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+      <footer className="!items-start gap-8">
+        <div className="flex flex-col gap-1">
+          <Logo className="h-6 w-auto self-start" />
+          <p className="text-[13px] text-[var(--text-muted)]">
             {tFooter("tagline")}{' '}
-            <a
-              href={referralHref(STUDIO_URL)}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: 'var(--text-muted)', textDecoration: 'underline', textDecorationColor: 'var(--border)', textUnderlineOffset: '2px' }}
-            >
+            <a href={referralHref(STUDIO_URL)} target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-2 hover:text-white">
               Huevsite Studio
             </a>
             .
-          </div>
+          </p>
         </div>
-        <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <Link href="/mcp" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textDecoration: 'none' }}>{tFooter("agents")}</Link>
-          <Link href="/blog" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textDecoration: 'none' }}>{tFooter("blog")}</Link>
-          <Link href="https://x.com/i/communities/2026312282527932637" target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textDecoration: 'none' }}>X Community</Link>
-          <Link href="https://discord.gg/qE4CWG6D" target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textDecoration: 'none' }}>Discord Community</Link>
-          <Link href="https://github.com/tomasdeluca1" target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', textDecoration: 'none' }}>GitHub</Link>
-          <LocaleToggle />
+        {/* div y no <nav>: globals.css le da a todo <nav> el estilo de barra fija. */}
+        <div className="flex max-w-[640px] flex-col gap-1 md:items-end">
+          <div role="navigation" aria-label={t("definitionNavLabel")} className="flex flex-wrap gap-x-5 md:justify-end">
+            <Link href="/feed" className={footerLink}>{t("linkHunt")}</Link>
+            <Link href="/explore" className={footerLink}>{t("linkExplore")}</Link>
+            <Link href="/leaderboard" className={footerLink}>{t("linkRanking")}</Link>
+            <Link href="/builders" className={footerLink}>{t("linkDirectory")}</Link>
+            <Link href="/precios" className={footerLink}>{t("linkPricing")}</Link>
+            <Link href="/linktree" className={footerLink}>{t("linkLinktree")}</Link>
+            <Link href="/blog" className={footerLink}>{tFooter("blog")}</Link>
+            <Link href="/mcp" className={footerLink}>{tFooter("agents")}</Link>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 md:justify-end">
+            <a href="https://x.com/i/communities/2026312282527932637" target="_blank" rel="noopener noreferrer" className={footerLink}>X Community</a>
+            <a href="https://discord.gg/qE4CWG6D" target="_blank" rel="noopener noreferrer" className={footerLink}>Discord Community</a>
+            <a href="https://github.com/tomasdeluca1" target="_blank" rel="noopener noreferrer" className={footerLink}>GitHub</a>
+            <Link href="/privacy" className={footerLink}>{tFooter("privacy")}</Link>
+            <Link href="/terms" className={footerLink}>{tFooter("terms")}</Link>
+            <LocaleToggle />
+          </div>
         </div>
       </footer>
     </div>
+    </MotionConfig>
   );
 }

@@ -1,11 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { Medal } from "lucide-react";
-import LocaleToggle from "@/components/LocaleToggle";
 import { LeaderboardClient } from "@/components/leaderboard/LeaderboardClient";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
-import { HallOfFameButton } from "@/components/discovery/HallOfFameButton";
 import type { Metadata } from "next";
 import { getLocale } from "@/lib/locale";
 import { keywordsFor, pageMetadata } from "@/lib/seo";
@@ -14,6 +11,7 @@ import { safeJsonLd } from "@/lib/json-ld";
 import { breadcrumbLd, collectionPageLd } from "@/lib/structured-data";
 import { Logo } from "@/components/brand/Logo";
 import { HuevsiteFamily } from "@/components/seo/HuevsiteFamily";
+import { SECONDARY_BUTTON } from "@/components/ui/classes";
 
 export const revalidate = 60;
 
@@ -76,27 +74,21 @@ export default async function LeaderboardPage({
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <DiscoveryHeader currentUserId={user?.id ?? null} />
-      <HallOfFameButton />
 
-      {/* HERO (full-width; gradient lives on the page wrapper so it never cuts) */}
-      <header className="relative py-12 px-6 text-center">
-        <div className="max-w-3xl mx-auto relative z-10">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--surface2)] border border-[var(--border-bright)] text-[var(--accent)] text-xs font-mono mb-6 justify-center">
-            <Medal size={14} /> {t("badge")}
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6 pb-24 pt-8 md:px-10 md:pt-10">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+          <div className="min-w-0 max-w-xl">
+            <h1 className="text-balance text-3xl font-extrabold tracking-tighter sm:text-4xl">
+              {t("titleLine1")} {t("titleLine2")}
+            </h1>
+            <p className="mt-3 text-pretty text-sm leading-relaxed text-[var(--text-dim)]">{t("subtitle")}</p>
           </div>
-          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tighter mb-4">
-            {t("titleLine1")}
-            <br />
-            <span className="text-[var(--accent)]">{t("titleLine2")}</span>
-          </h1>
-          <p className="text-base md:text-lg text-[var(--text-dim)] max-w-xl mx-auto leading-relaxed">
-            {t("subtitle")}
-          </p>
-        </div>
-      </header>
-
-      {/* CONTENT (full-width, no rail) */}
-      <main className="flex-1 px-6 md:px-10 pb-32 max-w-[1440px] mx-auto w-full pt-4">
+          <Link href="/builders-de-la-semana" className={SECONDARY_BUTTON}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/badge/laurel-dark.png" alt="" className="h-5 w-auto" />
+            {t("winnerBadge")}
+          </Link>
+        </header>
         <LeaderboardClient currentUserId={user?.id} />
       </main>
 

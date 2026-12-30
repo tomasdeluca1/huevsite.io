@@ -7,9 +7,11 @@ interface BdlsWinnerReminderEmailProps {
   step: "form" | "review";
   reminder: 1 | 2;
   actionUrl: string;
+  /** Vencimiento en hora de Argentina, ej. "lunes 28 de diciembre a las 16:48". */
+  deadline: string;
 }
 
-const COPY = {
+const copyFor = (deadline: string) => ({
   form: {
     1: {
       preview: "falta tu entrevista de Builder de la Semana",
@@ -23,7 +25,7 @@ const COPY = {
       title: "Todavía estás a tiempo",
       body: "te escribimos una vez más porque nos encantaría contar tu historia esta semana y solo falta tu entrevista. No hace falta que quede perfecta: contalo como te salga y nosotros lo ordenamos.",
       button: "Completar entrevista",
-      note: "Es opcional: el link cierra el viernes a las 16 (hora de Argentina) y tu premio queda igual.",
+      note: `Es opcional: el link cierra el ${deadline} (hora de Argentina) y tu premio queda igual.`,
     },
   },
   review: {
@@ -32,23 +34,23 @@ const COPY = {
       title: "Tu nota espera tu OK",
       body: "tu nota de Builder de la Semana ya está escrita y solo falta que la apruebes. Leela y, si está bien, la publicamos al toque. Si querés cambiar algo, lo pedís desde el mismo link.",
       button: "Revisar mi nota",
-      note: "Si te surge alguna duda, respondé este mail y la vemos.",
+      note: `Tenés tiempo hasta el ${deadline} (hora de Argentina). Si no la aprobás antes, se publica igual.`,
     },
     2: {
-      preview: "falta solo tu OK para publicar la nota",
-      title: "Falta solo tu OK",
-      body: "tu nota sigue lista para salir y nos encantaría publicarla esta semana. Dale una leída y aprobala, o contanos qué cambiarías.",
+      preview: "tu nota está por publicarse",
+      title: "Tu nota está por salir",
+      body: "este es el último aviso antes de que salga tu nota. Dale una leída y aprobala, o pedí desde el mismo link lo que quieras cambiar.",
       button: "Revisar mi nota",
-      note: "Si hay algo que no te cierra, respondé este mail y lo vemos juntos.",
+      note: `Si no la aprobás antes del ${deadline} (hora de Argentina), se publica igual. Si hay algo que no te cierra, respondé este mail y lo vemos juntos.`,
     },
   },
-};
+});
 
 export const BdlsWinnerReminderEmail: React.FC<
   Readonly<BdlsWinnerReminderEmailProps>
-> = ({ builderName, step, reminder, actionUrl }) => {
+> = ({ builderName, step, reminder, actionUrl, deadline }) => {
   const firstName = builderName.split(" ")[0] || builderName;
-  const copy = COPY[step][reminder];
+  const copy = copyFor(deadline)[step][reminder];
   return (
     <EmailLayout category="Entrevista" previewText={`${firstName}, ${copy.preview}`}>
       <EmailHero eyebrow="Builder de la Semana">{copy.title}</EmailHero>

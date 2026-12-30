@@ -5,7 +5,7 @@ import {
   generateJointCarouselPrompt,
   type JointCarouselBuilder,
 } from "@/lib/openrouter";
-import { sendBuilderReviewReadyEmail } from "@/lib/bdls-autonomous";
+import { closeBdlsInterview, isBdlsPastDeadline, sendBuilderReviewReadyEmail } from "@/lib/bdls-autonomous";
 import { sendOpsAlert } from "@/lib/ops-alert";
 
 export const dynamic = "force-dynamic";
@@ -36,13 +36,13 @@ export async function GET(
     return NextResponse.json({ error: "Entrevista no encontrada." }, { status: 404 });
   }
 
-  // "expired" también es el cierre automático del viernes (lib/bdls-autonomous.ts).
-  if (interview.status === "expired" || new Date(interview.expires_at) < new Date()) {
-    await supabase
-      .from("builder_interviews")
-      .update({ status: "expired" })
-      .eq("id", interview.id)
-      .neq("status", "published");
+  // "expired" también es el cierre automático (lib/bdls-autonomous.ts). Con el
+  // form enviado el vencimiento no la cierra: esa nota se publica sola.
+  const now = new Date();
+  if (interview.status === "expired" || (!interview.form_submitted_at && isBdlsPastDeadline(interview, now))) {
+    await closeBdlsInterview(supabase, interview.id, "no_form", now).catch((error) =>
+      console.error("Interview close error (non-fatal):", error)
+    );
     return NextResponse.json({ error: "expired" }, { status: 410 });
   }
 
@@ -119,7 +119,7 @@ export async function POST(
     return NextResponse.json({ error: "Ya fue enviada." }, { status: 409 });
   }
 
-  if (new Date(interview.expires_at) < new Date()) {
+  if (isBdlsPastDeadline(interview, new Date())) {
     return NextResponse.json({ error: "Token expirado." }, { status: 410 });
   }
 

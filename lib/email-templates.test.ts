@@ -91,12 +91,13 @@ test("high-open transactional mail invites a Builders Hunt vote or a nomination"
   }
 });
 
-test("the winner mail offers the interview as optional and never promises a note without approval", async () => {
+test("the winner mail offers the interview as optional and says the note goes out at expiry without approval", async () => {
   const html = await render(
     createElement(WinnerEmail, { name: "Luz", username: "luz", week: "2026-W52", formUrl: "https://huevsite.io/f" }),
   );
   assert.match(html, /Es opcional/);
-  assert.match(html, /sale solo si la aprobás/);
+  assert.match(html, /Si no la aprobás antes del vencimiento, se publica igual/);
+  assert.doesNotMatch(html, /solo si la aprobás|viernes/);
   assert.doesNotMatch(html, /borrador/);
 });
 

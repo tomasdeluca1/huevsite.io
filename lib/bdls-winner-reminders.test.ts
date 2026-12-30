@@ -31,7 +31,7 @@ function interview(overrides: Partial<Row> = {}): Row {
     status: "ready",
     invited_at: INVITED,
     created_at: INVITED,
-    expires_at: "2027-01-13T03:00:00.000Z",
+    expires_at: FRIDAY.toISOString(),
     form_submitted_at: null,
     builder_review_sent_at: null,
     builder_approved_at: null,
@@ -134,7 +134,7 @@ async function runCron(t: TestContext, now: Date) {
   return { status: response.status, json: await response.json() };
 }
 
-test("el cron es diario y los recordatorios caen antes del cierre", async () => {
+test("el cron es diario y los recordatorios del form salen miércoles y jueves", async () => {
   const { default: config } = await import("../vercel.json");
   const cron = config.crons.find((c) => c.path === "/api/cron/bdls-followup-alert");
   assert.equal(cron?.schedule, "0 19 * * *");
@@ -241,14 +241,17 @@ test("sin la migración los recordatorios avisan el error y el cierre del vierne
   const friday = await runCron(t, FRIDAY);
   assert.equal(friday.status, 200);
   assert.deepEqual(friday.json.closed, [{ username: "giannidona", reason: "no_form" }]);
-  assert.equal(state.mails.length, 1);
+  // El viernes vuelve a fallar la consulta de recordatorios y avisa otra vez.
+  assert.deepEqual(state.mails.map((mail) => mail.to), [ADMIN, ADMIN]);
 });
 
-test("el cierre pasa una sola vez, el viernes, y no manda ningún mail", async (t) => {
+test("el cierre pasa una sola vez, al vencer, y no manda ningún mail", async (t) => {
   // Recordatorios agotados: cualquier mail que salga sería un aviso del cierre.
+  // La nota sin aprobar se publica al vencer: está en bdls-flow.test.ts.
   const rows = [
     interview({ winner_reminder_count: MAX_BDLS_WINNER_REMINDERS }),
-    interview({ ...IN_REVIEW, id: "interview-2", winner_reminder_count: MAX_BDLS_WINNER_REMINDERS }),
+    interview({ id: "interview-2", status: "invited", winner_reminder_count: MAX_BDLS_WINNER_REMINDERS }),
+    interview({ id: "interview-3", expires_at: "2027-01-13T03:00:00.000Z", winner_reminder_count: MAX_BDLS_WINNER_REMINDERS }),
   ];
   const state = setup(t, rows);
 
@@ -258,13 +261,15 @@ test("el cierre pasa una sola vez, el viernes, y no manda ningún mail", async (
   }
   const friday = await runCron(t, FRIDAY);
   assert.equal(friday.json.success, true);
-  assert.deepEqual(friday.json.closed.map((c: { reason: string }) => c.reason), ["no_form", "not_approved"]);
+  assert.deepEqual(friday.json.closed.map((c: { reason: string }) => c.reason), ["no_form", "no_form"]);
+  assert.equal(rows[2].status, "ready", "la de 30 días sigue abierta");
   assert.deepEqual((await runCron(t, FRIDAY)).json.closed, []);
   assert.equal(state.mails.length, 0);
 });
 
 test("no le escribe al builder cuando no hay nada pendiente de su lado", () => {
   assert.ok(nextWinnerReminder(interview(), WEDNESDAY));
+  assert.ok(nextWinnerReminder(interview(IN_REVIEW), WEDNESDAY));
 
   const skipped: Record<string, Partial<Row>> = {
     publicada: { status: "published" },
@@ -272,6 +277,7 @@ test("no le escribe al builder cuando no hay nada pendiente de su lado", () => {
     "form y nota aprobados": { ...IN_REVIEW, builder_approved_at: "2026-12-15T15:00:00.000Z" },
     "form enviado y nota todavía sin mandar": { form_submitted_at: "2026-12-15T12:00:00.000Z" },
     "nota regenerándose": { ...IN_REVIEW, status: "generating" },
+    "nota que falló al regenerarse": { ...IN_REVIEW, status: "submitted" },
     "sin email": { builder_email: null },
     "link vencido": { expires_at: "2026-12-16T18:59:00.000Z" },
     "fuera de la ventana": { invited_at: "2026-12-08T03:00:00.000Z" },
@@ -294,4 +300,47 @@ test("no le escribe al builder cuando no hay nada pendiente de su lado", () => {
 test("los días que no son de recordatorio no le escribe a nadie", () => {
   assert.equal(nextWinnerReminder(interview(), TUESDAY), null);
   assert.equal(nextWinnerReminder(interview(), FRIDAY), null);
+});
+
+const REMINDED_FORM: Partial<Row> = {
+  winner_reminder_count: MAX_BDLS_WINNER_REMINDERS,
+  winner_reminder_sent_at: "2026-12-15T10:00:00.000Z",
+};
+
+test("los de la nota no dependen del día de semana ni de la ventana de 7 días", () => {
+  // Invitación de 30 días que vence un miércoles a las 03:00 UTC.
+  const row = interview({ ...IN_REVIEW, ...REMINDED_FORM, expires_at: "2027-01-13T03:00:00.000Z" });
+  const at = (iso: string) => nextWinnerReminder(row, new Date(iso))?.reminder ?? null;
+  assert.equal(at("2027-01-10T19:00:00.000Z"), null, "faltan 56 h");
+  assert.equal(at("2027-01-11T19:00:00.000Z"), 1, "faltan 32 h, lunes");
+  assert.equal(at("2027-01-12T19:00:00.000Z"), 2, "faltan 8 h, martes");
+  assert.equal(at("2027-01-13T19:00:00.000Z"), null, "ya venció");
+});
+
+test("a cualquier hora que venza, el cron diario manda exactamente dos", () => {
+  for (let minutes = 0; minutes < 24 * 60; minutes += 10) {
+    const expires = Date.parse("2026-12-27T19:00:00.000Z") + minutes * 60_000;
+    const row = interview({ ...IN_REVIEW, ...REMINDED_FORM, expires_at: new Date(expires).toISOString() });
+    const sent: number[] = [];
+    for (let day = 18; day <= 29; day++) {
+      const now = new Date(`2026-12-${day}T19:00:00.000Z`);
+      const mail = nextWinnerReminder(row, now);
+      if (!mail) continue;
+      sent.push(mail.reminder);
+      row.winner_reminder_count += 1;
+      row.winner_reminder_sent_at = now.toISOString();
+    }
+    assert.deepEqual(sent, [1, 2], row.expires_at!);
+  }
+});
+
+test("pedir cambios después de los dos recordatorios no habilita un tercero", () => {
+  const row = interview({
+    ...IN_REVIEW,
+    expires_at: "2026-12-28T19:48:58.000Z",
+    winner_reminder_count: 2,
+    winner_reminder_sent_at: "2026-12-27T19:00:04.000Z",
+    builder_review_sent_at: "2026-12-27T20:00:00.000Z",
+  });
+  assert.equal(nextWinnerReminder(row, new Date("2026-12-28T19:00:04.000Z")), null);
 });

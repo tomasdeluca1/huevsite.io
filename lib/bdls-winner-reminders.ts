@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailFailure, sendRenderedEmail, type EmailFailure } from "@/lib/email";
 import { BdlsWinnerReminderEmail } from "@/components/emails/BdlsWinnerReminderEmail";
 import {
-  BDLS_FOLLOWUP_WINDOW_DAYS,
+  OPEN_STATUSES,
+  bdlsDeadline,
   bdlsFormUrl,
   bdlsReviewUrl,
   followupPendingStep,
@@ -12,11 +13,18 @@ import {
 } from "@/lib/bdls-autonomous";
 import { sendOpsAlert } from "@/lib/ops-alert";
 
-// Días en UTC, con 0 = domingo. El ganador se elige el lunes, así que el primer
-// recordatorio cae el miércoles y el segundo el jueves, un día antes del cierre
-// automático. El día habilita el envío; cuál toca sale del contador.
+// Recordatorios del form. Días en UTC, con 0 = domingo: el ganador se elige el
+// lunes, así que caen el miércoles y el jueves. El día habilita el envío; cuál
+// toca sale del contador.
 export const BDLS_WINNER_REMINDER_WEEKDAYS = [3, 4];
 export const MAX_BDLS_WINNER_REMINDERS = 2;
+// Recordatorios para aprobar la nota: uno a ~48 h y otro a ~24 h del vencimiento,
+// cualquier día. El cron corre cada 24 horas, así que cada tramo mide 24 y le
+// toca una sola corrida. El margen adelanta los tramos: con vencimiento a las
+// 19:48, la corrida de las 19:00 dos días antes (faltan 48 h 48 min) es la de 48,
+// y el segundo aviso no queda para la última hora.
+export const BDLS_REVIEW_REMINDER_HOURS = [48, 24];
+export const BDLS_REVIEW_REMINDER_MARGIN_HOURS = 3;
 // Mínimo desde el último mail de BDLS que recibió el builder (invitación, nota
 // lista o recordatorio). Menos de 24 porque Vercel no dispara a la hora exacta.
 export const BDLS_WINNER_REMINDER_MIN_GAP_HOURS = 20;
@@ -44,6 +52,8 @@ export type WinnerReminder = {
   reminder: 1 | 2;
   subject: string;
   actionUrl: string;
+  /** Vencimiento en hora de Argentina, para el texto. */
+  deadline: string;
 };
 
 export type WinnerRemindersResult = {
@@ -59,7 +69,7 @@ const SUBJECTS = {
   },
   review: {
     1: "Tu nota de Builder de la Semana espera tu OK",
-    2: "Falta solo tu OK para publicar tu nota",
+    2: "Tu nota de Builder de la Semana está por publicarse",
   },
 };
 
@@ -67,21 +77,52 @@ export function isBdlsWinnerReminderDay(now: Date): boolean {
   return BDLS_WINNER_REMINDER_WEEKDAYS.includes(now.getUTCDay());
 }
 
+function formatDeadline(deadline: Date): string {
+  const timeZone = "America/Argentina/Buenos_Aires";
+  const day = deadline.toLocaleDateString("es-AR", { timeZone, weekday: "long", day: "numeric", month: "long" });
+  const time = deadline.toLocaleTimeString("es-AR", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${day.replace(",", "")} a las ${time}`;
+}
+
+function formReminder(row: WinnerReminderInterview, now: Date): 1 | 2 | null {
+  if (!isBdlsWinnerReminderDay(now)) return null;
+  if (row.winner_reminder_count >= MAX_BDLS_WINNER_REMINDERS) return null;
+  // Si el anterior falló, el builder nunca lo recibió: va el texto del primero.
+  return row.winner_reminder_count > 0 && !row.winner_reminder_error ? 2 : 1;
+}
+
+function reviewReminder(row: WinnerReminderInterview, deadline: Date, now: Date): 1 | 2 | null {
+  const [first, second] = BDLS_REVIEW_REMINDER_HOURS.map(
+    (hours) => deadline.getTime() - (hours + BDLS_REVIEW_REMINDER_MARGIN_HOURS) * HOUR_MS
+  );
+  if (now.getTime() < first) return null;
+  const reminder = now.getTime() < second ? 1 : 2;
+
+  // El contador es compartido con el form, así que acá no limita: sale uno por
+  // tramo. Un envío anterior a form_submitted_at fue del form y no cuenta. Se
+  // compara con esa fecha y no con builder_review_sent_at porque esa se renueva
+  // con cada ronda de cambios y habilitaría un tercer mail.
+  const lastSent = Date.parse(row.winner_reminder_sent_at || "");
+  const sentInWindow =
+    lastSent >= Date.parse(row.form_submitted_at || "") && lastSent >= (reminder === 1 ? first : second);
+  return sentInWindow ? null : reminder;
+}
+
 /** El recordatorio que le toca hoy a este builder, o null si no hay que escribirle. */
 export function nextWinnerReminder(
   row: WinnerReminderInterview,
   now: Date
 ): WinnerReminder | null {
-  if (!isBdlsWinnerReminderDay(now)) return null;
   if (!isBdlsBuilderPending(row, now)) return null;
-  // Mientras regeneramos la nota la pelota está de nuestro lado.
-  if (row.status === "generating") return null;
+  const step = followupPendingStep(row);
+  // Mientras generamos la nota la pelota está de nuestro lado.
+  if (row.status === "generating" || (step === "review" && row.status !== "ready")) return null;
 
   const to = row.builder_email?.trim();
   if (!to) return null;
-  if (!row.expires_at || !(new Date(row.expires_at) > now)) return null;
+  const deadline = bdlsDeadline(row);
+  if (!deadline || deadline <= now) return null;
 
-  if (row.winner_reminder_count >= MAX_BDLS_WINNER_REMINDERS) return null;
   const lastMailAt = Math.max(
     ...[
       row.invited_at || row.created_at,
@@ -93,16 +134,15 @@ export function nextWinnerReminder(
     return null;
   }
 
-  const step = followupPendingStep(row);
-  // Si el anterior falló, el builder nunca lo recibió: va el texto del primero.
-  const reminder =
-    row.winner_reminder_count > 0 && !row.winner_reminder_error ? 2 : 1;
+  const reminder = step === "form" ? formReminder(row, now) : reviewReminder(row, deadline, now);
+  if (!reminder) return null;
   return {
     to,
     step,
     reminder,
     subject: SUBJECTS[step][reminder],
     actionUrl: step === "form" ? bdlsFormUrl(row.token) : bdlsReviewUrl(row.token),
+    deadline: formatDeadline(deadline),
   };
 }
 
@@ -140,6 +180,7 @@ async function deliverReminder(
         step: mail.step,
         reminder: mail.reminder,
         actionUrl: mail.actionUrl,
+        deadline: mail.deadline,
       }),
     });
     return emailFailure(result);
@@ -155,13 +196,10 @@ export async function sendBdlsWinnerReminders(
 ): Promise<WinnerRemindersResult> {
   const result: WinnerRemindersResult = { sent: [], failed: [] };
   try {
-    const since = new Date(
-      now.getTime() - BDLS_FOLLOWUP_WINDOW_DAYS * 24 * HOUR_MS
-    ).toISOString();
     const { data, error } = await supabase
       .from("builder_interviews")
       .select(REMINDER_COLS)
-      .gte("invited_at", since);
+      .in("status", OPEN_STATUSES);
     if (error) throw error;
 
     for (const row of (data || []) as WinnerReminderInterview[]) {

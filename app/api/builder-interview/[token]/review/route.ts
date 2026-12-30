@@ -26,6 +26,9 @@ function getServiceRoleClient() {
 const REVIEWABLE_STATUSES = new Set(["submitted", "generating", "ready", "published"]);
 const FLOW = "BDLS · nota publicada";
 
+const changedMeanwhile = () =>
+  NextResponse.json({ error: "Tu nota cambió recién. Recargá la página." }, { status: 409 });
+
 /** La respuesta si esta entrevista no se puede revisar, o null si se puede. */
 function notReviewable(interview: { status: string; form_submitted_at: string | null }) {
   if (interview.status === "expired") {
@@ -203,7 +206,7 @@ export async function POST(
     }
 
     // Condicionado al status: dos aprobaciones a la vez, o una aprobación que
-    // llega junto con el cierre automático, no publican dos veces.
+    // llega junto con la publicación automática, no publican dos veces.
     const { data: approved, error: interviewError } = await supabase
       .from("builder_interviews")
       .update({
@@ -219,10 +222,7 @@ export async function POST(
       return NextResponse.json({ error: interviewError.message }, { status: 500 });
     }
     if (approved.length === 0) {
-      return NextResponse.json(
-        { error: "Tu nota cambió recién. Recargá la página." },
-        { status: 409 }
-      );
+      return changedMeanwhile();
     }
 
     const { error: blogError } = await supabase
@@ -268,7 +268,8 @@ export async function POST(
   if (!canAutoRegenerate(revisionCount)) {
     // Se terminaron las rondas automáticas: el ciclo se cierra solo.
     try {
-      await closeBdlsInterview(supabase, interview.id, "revision_limit", new Date());
+      const closed = await closeBdlsInterview(supabase, interview.id, "revision_limit", new Date());
+      if (!closed) return changedMeanwhile();
     } catch (error: any) {
       await sendOpsAlert({ flow: "BDLS · cierre automático", service: "supabase", error });
       return NextResponse.json({ error: error?.message || "Algo salió mal." }, { status: 500 });
@@ -285,10 +286,17 @@ export async function POST(
 
   const nextCount = nextRevisionCount(revisionCount);
 
-  await supabase
+  // Condicionado al status: si la nota se publicó recién, no vuelve a borrador.
+  const { data: regenerating, error: regeneratingErr } = await supabase
     .from("builder_interviews")
     .update({ status: "generating", revision_count: nextCount, generation_error: null })
-    .eq("id", interview.id);
+    .eq("id", interview.id)
+    .eq("status", interview.status)
+    .select("id");
+  if (regeneratingErr) {
+    return NextResponse.json({ error: regeneratingErr.message }, { status: 500 });
+  }
+  if (regenerating.length === 0) return changedMeanwhile();
 
   const { data: builderProfile } = await supabase
     .from("profiles")

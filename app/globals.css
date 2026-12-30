@@ -2996,8 +2996,7 @@ footer {
   flex-wrap: wrap;
   font-size: 12px;
   font-family: var(--font-mono);
-  color: var(--text-muted);
-  opacity: 0.6;
+  color: var(--text-dim);
 }
 
 .final-cta-dot {
@@ -3908,10 +3907,9 @@ footer {
   }
 }
 
-/* Testimonios: filas que se mueven solas (TestimonialsWall). Pausa al pasar el mouse. */
+/* Testimonios: una fila que se mueve sola (TestimonialsWall). Pausa al pasar el mouse. */
 @keyframes hv-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .hv-marquee { animation: hv-marquee var(--hv-dur, 60s) linear infinite; will-change: transform; }
-.hv-marquee-reverse { animation-direction: reverse; }
 .hv-marquee-wrap:hover .hv-marquee { animation-play-state: paused; }
 .hv-marquee-row {
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
@@ -3920,4 +3918,67 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .hv-marquee { animation: none; }
   .hv-marquee-row { overflow-x: auto; }
+}
+.hv-marquee-wrap:focus-within .hv-marquee { animation-play-state: paused; }
+
+/* ─── Home (.landing-home) ───────────────────────────────────────────────
+   Solo se animan transform y opacity. El HTML sale visible y nada arranca en
+   opacity 0: si el JS o una animación fallan, el contenido se lee igual. */
+.landing-home :is(h1, h2, h3) { text-wrap: balance; }
+.landing-home :is(p, blockquote) { text-wrap: pretty; }
+.landing-home .section-title .accent,
+.landing-home h3 .accent { color: var(--accent); }
+:where(.landing-home) :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Entrada del hero: cada línea sube un poco después de la anterior. */
+@keyframes landing-enter {
+  from { opacity: 0.35; transform: translateY(16px); }
+}
+.landing-home .community-wall-copy > * { animation: landing-enter 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.landing-home .community-wall-copy > :nth-child(2) { animation-delay: 60ms; }
+.landing-home .community-wall-copy > :nth-child(3) { animation-delay: 120ms; }
+.landing-home .community-wall-copy > :nth-child(4) { animation-delay: 180ms; }
+.landing-home .community-wall-copy > :nth-child(5) { animation-delay: 240ms; }
+
+/* Aparición al scrollear (components/landing/Reveal.tsx). "armed" lo pone el JS,
+   y solo en lo que todavía está debajo de la pantalla. */
+[data-reveal="armed"] { opacity: 0.35; transform: translateY(24px); }
+[data-reveal="in"] {
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+/* Botones y tarjetas: suben apenas al pasar el mouse y se hunden al tocar. */
+.landing-home section .btn { min-height: 44px; font-size: 14px; }
+.landing-home section .btn,
+.landing-home .press,
+.landing-home .lift-card { transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+.landing-home section .btn:active,
+.landing-home .press:active:not(:disabled) { transform: scale(0.97); }
+.landing-home .lift-arrow { transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (hover: hover) {
+  .landing-home .lift-card:hover { transform: translateY(-3px); }
+  .landing-home .group:hover .lift-arrow { transform: translateX(3px); }
+}
+.landing-home .lift-card:active { transform: scale(0.99); }
+
+/* FAQ: la respuesta baja y aclara al abrir. */
+@keyframes landing-answer {
+  from { opacity: 0.35; transform: translateY(-6px); }
+}
+.landing-home details[open] > .faq-answer { animation: landing-answer 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-home .community-wall-copy > *,
+  .landing-home details[open] > .faq-answer { animation: none; }
+  [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .landing-home :is(.btn, .press, .lift-card, .lift-arrow) { transition: none; }
+  .landing-home :is(.btn, .press, .lift-card, .lift-arrow):is(:hover, :active),
+  .landing-home .group:hover .lift-arrow { transform: none; }
+}
+@media print {
+  [data-reveal] { opacity: 1; transform: none; }
 }

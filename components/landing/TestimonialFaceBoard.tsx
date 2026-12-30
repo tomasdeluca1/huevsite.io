@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { LandingTestimonial } from "@/lib/testimonial-service";
 import { buildBoard, CTA_HREF, ticketQuote, WIDE_AT, type BoardFace, type FaceCutout } from "@/lib/testimonial-faces";
+import { onFirstView } from "@/lib/reveal";
 import { trackEvent } from "@/lib/track";
 import styles from "./TestimonialFaceBoard.module.css";
 
@@ -54,10 +55,10 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
     setEntry("armed");
     setShownCount(0);
     let raf = 0;
-    const io = new IntersectionObserver(
-      ([hit]) => {
-        if (!hit.isIntersecting) return;
-        io.disconnect();
+    // Si el observer no contesta, los imanes aparecen igual (lib/reveal.ts).
+    const stop = onFirstView(
+      el,
+      () => {
         setEntry("live");
         const start = performance.now();
         const total = faces.length;
@@ -71,9 +72,8 @@ export function TestimonialFaceBoard({ testimonials }: { testimonials: LandingTe
       },
       { threshold: 0.25 },
     );
-    io.observe(el);
     return () => {
-      io.disconnect();
+      stop();
       cancelAnimationFrame(raf);
     };
   }, [faces.length]);

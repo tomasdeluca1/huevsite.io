@@ -65,7 +65,7 @@ export function BuilderSpotlightCard({ builders }: { builders: Builder[] }) {
 
   return (
     <div onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={c.username}
           initial={{ opacity: 0, y: 12 }}
@@ -73,7 +73,7 @@ export function BuilderSpotlightCard({ builders }: { builders: Builder[] }) {
           exit={{ opacity: 0, y: -12 }}
           transition={{ duration: 0.3 }}
         >
-          <Link href={`/${c.username}`} target="_blank" onClick={track} className="hpp-card group block" style={{ textDecoration: "none" }}>
+          <Link href={`/${c.username}`} target="_blank" onClick={track} className="hpp-card lift-card group block" style={{ textDecoration: "none" }}>
             <div className="hpp-header">
               <div className="hpp-avatar" style={{ overflow: "hidden", padding: 0, ...(c.img ? { background: "transparent" } : {}) }}>
                 {c.img ? (
@@ -126,22 +126,18 @@ export function BuilderSpotlightCard({ builders }: { builders: Builder[] }) {
       </AnimatePresence>
 
       {list.length > 1 && (
-        <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 14 }}>
+        <div className="mt-1 flex justify-center">
           {list.map((_, idx) => (
             <button
               key={idx}
+              type="button"
               onClick={() => setI(idx)}
               aria-label={t("spotlightViewBuilder", { index: idx + 1 })}
-              style={{
-                width: idx === safeIndex ? 18 : 6,
-                height: 6,
-                borderRadius: 999,
-                border: "none",
-                cursor: "pointer",
-                transition: "all 0.3s",
-                background: idx === safeIndex ? "var(--accent)" : "rgba(255,255,255,0.2)",
-              }}
-            />
+              aria-current={idx === safeIndex || undefined}
+              className="group/dot grid h-11 w-8 place-items-center rounded-lg"
+            >
+              <span className={`h-1.5 rounded-full ${idx === safeIndex ? "w-5 bg-[var(--accent)]" : "w-1.5 bg-white/40 group-hover/dot:bg-white/70"}`} />
+            </button>
           ))}
         </div>
       )}

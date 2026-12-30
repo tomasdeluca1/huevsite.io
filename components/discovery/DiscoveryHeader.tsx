@@ -81,7 +81,7 @@ export function DiscoveryHeader({
       }`}
     >
       <div className={`${SHELL} flex items-center justify-between gap-4 py-5`}>
-        <Link href="/" className="shrink-0">
+        <Link href="/" className="-my-2.5 shrink-0 py-2.5">
           <Logo className="h-6 w-auto" />
         </Link>
         {!hideTabs && <div className="hidden md:block">{tabs(false)}</div>}

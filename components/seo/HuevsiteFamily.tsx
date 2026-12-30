@@ -51,7 +51,7 @@ export function HuevsiteFamily() {
             href={crossPromoHref("productos")}
             target="productos"
             placement="footer"
-            className="text-xs font-mono text-[var(--text-muted)] underline decoration-[var(--border)] underline-offset-2 hover:text-white"
+            className="-my-3.5 inline-block py-3.5 text-xs font-mono text-[var(--text-muted)] underline decoration-[var(--border)] underline-offset-2 hover:text-white"
           >
             {t("familySeeAll")}
           </CrossPromoLink>
@@ -63,7 +63,7 @@ export function HuevsiteFamily() {
                 href={crossPromoHref(product.target)}
                 target={product.target}
                 placement="footer"
-                className="font-bold text-white hover:text-[var(--accent)]"
+                className="-my-2.5 inline-block py-2.5 font-bold text-white hover:text-[var(--accent)]"
               >
                 {product.name}
               </CrossPromoLink>

@@ -177,8 +177,10 @@
   display: block;
 }
 
+/* Misma pose que el arranque de hv-snap: atenuados, nunca invisibles. */
 .armed .drop {
-  opacity: 0;
+  opacity: 0.35;
+  transform: translateY(-70px) scale(1.4) rotate(-9deg);
 }
 
 .live .drop {
@@ -752,7 +754,7 @@
 
 /* Los imanes se pegan de a uno al entrar en pantalla. */
 @keyframes hv-snap {
-  0% { opacity: 0; transform: translateY(-70px) scale(1.4) rotate(-9deg); }
+  0% { opacity: 0.35; transform: translateY(-70px) scale(1.4) rotate(-9deg); }
   55% { opacity: 1; transform: translateY(5px) scale(0.93) rotate(1deg); }
   75% { transform: translateY(-3px) scale(1.035) rotate(0deg); }
   100% { opacity: 1; transform: none; }
@@ -841,6 +843,7 @@
   }
   .armed .drop {
     opacity: 1;
+    transform: none;
   }
   .cta:hover .ctaPlus,
   .cta:focus-visible .ctaPlus {

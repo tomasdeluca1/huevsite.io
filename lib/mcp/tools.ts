@@ -628,7 +628,7 @@ export const MCP_TOOLS: Array<{
   },
   {
     name: "announce_launch",
-    description: "Lanza un proyecto en Builders Hunt, en la semana actual (sin week) o agendado para la próxima (week: YYYY-Wxx). Un agendado no se ve ni se puede votar hasta su lunes 00:00 UTC, y ahí se publica solo. Más allá de la próxima semana es Pro. Build of the Week es una competencia semanal: un producto por builder por semana (lunes a domingo, UTC), así que se puede tener uno en esta y otro en la próxima. Free: además, un lanzamiento por mes calendario, que cuenta en el mes en que se publica. El proyecto necesita un link http(s).",
+    description: "Lanza un proyecto en Builders Hunt, en la semana actual (sin week) o agendado para la próxima (week: YYYY-Wxx). Un agendado no se ve ni se puede votar hasta su lunes 00:00 UTC, y ahí se publica solo. El voto del propio builder se suma solo al lanzar. Más allá de la próxima semana es Pro. Build of the Week es una competencia semanal: un producto por builder por semana (lunes a domingo, UTC), así que se puede tener uno en esta y otro en la próxima. Free: además, un lanzamiento por mes calendario, que cuenta en el mes en que se publica. El proyecto necesita un link http(s).",
     inputSchema: announceLaunchInputSchema,
     handler: (store, userId, args) => announceLaunch(store, userId, args),
   },

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, useRef, Suspense, useMemo, type ReactNode } from "react";
+import { useEffect, useState, useRef, Suspense, useMemo, type CSSProperties, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Activity as ActivityIcon, AlertCircle, ArrowUpRight, CalendarClock, Rocket, UserPlus, type LucideIcon } from "lucide-react";
+import { Activity as ActivityIcon, AlertCircle, ArrowUpRight, CalendarClock, Rocket, SlidersHorizontal, UserPlus, type LucideIcon } from "lucide-react";
 import { formatLaunchDate, type WeeklyQuota } from "@/lib/launch-limit";
 import type { BuildWinnerItem } from "@/lib/build-winner-service";
 import type { LaunchFeedItem } from "@/lib/launch-service";
@@ -17,7 +17,6 @@ import { ActivityCard, type Activity } from "@/components/discovery/ActivityCard
 import { DiscoveryRail } from "@/components/discovery/DiscoveryRail";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { BuildOfTheWeek } from "@/components/discovery/BuildOfTheWeek";
-import { BuildWinnerCard } from "@/components/discovery/BuildWinnerCard";
 import { LaunchCard } from "@/components/discovery/LaunchCard";
 import { CARD, FOCUS_RING, PAGE_SHELL, PRIMARY_BUTTON, SCROLL_ROW, SECONDARY_BUTTON, STICKY_TOOLBAR } from "@/components/ui/classes";
 import { Segmented } from "@/components/ui/Segmented";
@@ -25,7 +24,16 @@ import { Select } from "@/components/ui/Select";
 import { sponsorUrl, weeklySponsorHref, type Sponsor } from "@/lib/sponsor";
 import { HuevSkeleton } from "@/components/ui/HuevLoader";
 
-const PAGE_BACKGROUND = "radial-gradient(circle at 50% 0%, rgba(200,255,0,0.06), transparent 720px), var(--bg)";
+const PAGE_STYLE = {
+  background: "radial-gradient(circle at 50% 0%, rgba(200,255,0,0.06), transparent 720px), var(--bg)",
+  // El alto de DiscoveryHeader en desktop. La barra de tabs y la lateral se pegan debajo.
+  "--header-h": "87px",
+} as CSSProperties;
+
+/** STICKY_TOOLBAR dentro de la columna de la lista: en desktop llega hasta la barra lateral. */
+const TOOLBAR = `${STICKY_TOOLBAR} flex flex-wrap items-center gap-2 lg:top-[var(--header-h)] lg:-mr-6 lg:pr-6`;
+const TOOLBAR_CONTROL = `h-[46px] min-w-0 flex-1 whitespace-nowrap rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold tabular-nums text-white transition-colors hover:border-white/25 active:bg-white/[0.06] md:max-w-[220px] md:flex-none lg:max-xl:max-w-[150px] ${FOCUS_RING}`;
+const TEXT_LINK = `inline-flex min-h-11 items-center gap-1 rounded-lg font-bold text-white underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white md:min-h-8 ${FOCUS_RING}`;
 
 /** Vacío y error: mismo molde, siempre con el próximo paso. */
 function Notice({ icon: Icon, title, body, alert, children }: { icon: LucideIcon; title: string; body?: string; alert?: boolean; children?: ReactNode }) {
@@ -120,6 +128,7 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
   const [weeklyQuota, setWeeklyQuota] = useState<WeeklyQuota | null>(null);
   const [nextWeekQuota, setNextWeekQuota] = useState<WeeklyQuota | null>(null);
   const [stackFilter, setStackFilter] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -330,6 +339,14 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
         : t("weekOption", { range: weekLabel(value, locale), count: weekCounts.get(value) ?? 0 }),
     }));
   const canSchedule = !nextWeekQuota?.blockedBy;
+  const sortOptions: { value: LaunchSort; label: string }[] = [
+    { value: "trending", label: t("filterTrending") },
+    { value: "top", label: t("filterTop") },
+    { value: "new", label: t("filterNew") },
+  ];
+  // El nombre accesible incluye lo elegido: solo con el rótulo no se oiría.
+  const named = (label: string, options: { value: string; label: string }[], value: string) =>
+    `${label}: ${options.find((option) => option.value === value)?.label}`;
 
   const retryButton = (
     <button type="button" onClick={() => setRetry((attempt) => attempt + 1)} className={SECONDARY_BUTTON}>
@@ -379,39 +396,44 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
       : weeklyQuota?.nextAvailableAt
         ? t(weeklyQuota.blockedBy === "monthly_limit" ? "monthlySlotUsed" : "weeklySlotUsed", { date: formatLaunchDate(weeklyQuota.nextAvailableAt, locale) })
         : null;
-  // La próxima semana, sin adelantar quiénes son: cuántos hay y cómo sumarse.
-  const nextWeekStrip = nextWeek && (
-    <div className="flex flex-wrap items-center gap-x-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-1.5">
-      <p className="flex min-w-0 flex-1 basis-64 items-center gap-2.5 py-1.5 text-pretty text-sm leading-relaxed tabular-nums text-white/80">
-        <CalendarClock size={16} className="shrink-0 text-[var(--accent)]" aria-hidden />
-        <span>
-          {slotMessage}{" "}
-          {nextWeek.scheduledCount > 0
-            ? t("scheduledCount", { count: nextWeek.scheduledCount })
-            : !slotMessage && t("nextWeekStarts", { date: formatLaunchDate(nextWeek.startsAt, locale) })}
-        </span>
-      </p>
-      {weeklyQuota?.blockedBy === "weekly_limit" && weeklyQuota.existingLaunchId && (
-        <a
-          href={`#launch-${weeklyQuota.existingLaunchId}`}
-          className={`inline-flex min-h-11 items-center rounded-lg text-sm font-bold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white ${FOCUS_RING}`}
-        >
-          {t("weeklySlotView")}
-        </a>
+  // Lo que acompaña a la lista sin competirle: la próxima semana (cuántos hay
+  // agendados, sin adelantar quiénes son), la regla y los ganadores.
+  const launchesFooter = (
+    <div className="space-y-3 border-t border-[var(--border)] pt-5 text-[13px] leading-relaxed text-white/65 md:space-y-1">
+      {nextWeek && (
+        <div className="flex flex-wrap items-center gap-x-4">
+          <p className="flex min-w-0 items-start gap-2 text-pretty tabular-nums">
+            <CalendarClock size={15} className="mt-[3px] shrink-0" aria-hidden />
+            <span>
+              {slotMessage}{" "}
+              {nextWeek.scheduledCount > 0
+                ? t("scheduledCount", { count: nextWeek.scheduledCount })
+                : !slotMessage && t("nextWeekStarts", { date: formatLaunchDate(nextWeek.startsAt, locale) })}
+            </span>
+          </p>
+          {weeklyQuota?.blockedBy === "weekly_limit" && weeklyQuota.existingLaunchId && (
+            <a href={`#launch-${weeklyQuota.existingLaunchId}`} className={TEXT_LINK}>{t("weeklySlotView")}</a>
+          )}
+          {canSchedule && <Link href={SCHEDULE_BUILD_HREF} className={TEXT_LINK}>{t("scheduleCta")}</Link>}
+        </div>
       )}
-      {canSchedule && (
-        <Link
-          href={SCHEDULE_BUILD_HREF}
-          className={`inline-flex min-h-11 items-center rounded-lg text-sm font-bold text-[var(--accent)] underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current ${FOCUS_RING}`}
-        >
-          {t("scheduleCta")}
-        </Link>
-      )}
+      <div className="flex flex-wrap items-center gap-x-4">
+        <p className="min-w-0 text-pretty">{t("buildOfTheWeek")}. {t("buildOfTheWeekRule")}</p>
+        <Link href="/builders-de-la-semana?tab=builds" className={TEXT_LINK}>{t("buildOfTheWeekWinners")}</Link>
+        <Link href="/feed/sponsor" className={TEXT_LINK}>{t("buildOfTheWeekSponsor")}</Link>
+      </div>
     </div>
   );
 
   const launchesTab = (
     <div className="space-y-4">
+      {!isCurrentWeek && (
+        <p className="flex flex-wrap items-center gap-x-4 text-[13px] tabular-nums text-white/65">
+          {t("weekPastNote", { range: weekLabel(week, locale) })}
+          <button type="button" onClick={() => chooseWeek(currentWeek)} className={TEXT_LINK}>{t("weekBack")}</button>
+        </p>
+      )}
+
       <BuildOfTheWeek enabled={showBuildOfTheWeek} />
 
       {sponsor && sponsorUrl(sponsor.website_url) && (
@@ -433,70 +455,9 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
         </a>
       )}
 
-      {nextWeekStrip}
-
-      {buildWinner && <BuildWinnerCard build={buildWinner} />}
-
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pt-2">
-        <h2 className="min-w-0 text-balance text-xl font-extrabold tracking-tight text-white">
-          {t(isCurrentWeek ? "launchesOfWeek" : "weekPastTitle")}{" "}
-          <span className="block text-sm font-semibold tracking-normal tabular-nums text-white/65">{weekLabel(week, locale)}</span>
-        </h2>
-        <Select
-          options={weekOptions}
-          value={week}
-          onChange={chooseWeek}
-          ariaLabel={t("weekSelectLabel")}
-          minPanelWidth={260}
-          className={`h-[46px] w-full min-w-0 whitespace-nowrap rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-[13px] font-bold tabular-nums text-white transition-colors hover:border-white/25 sm:w-auto sm:min-w-[220px] ${FOCUS_RING}`}
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-x-6">
-        <p className="min-w-0 flex-1 basis-72 text-pretty text-[13px] leading-relaxed text-white/65">
-          <span className="font-bold text-white">{t("buildOfTheWeek")}.</span> {t("buildOfTheWeekRule")}
-        </p>
-        <span className="flex flex-wrap gap-x-5">
-          {!isCurrentWeek && (
-            <button type="button" onClick={() => chooseWeek(currentWeek)} className={`inline-flex min-h-11 items-center rounded-lg text-[13px] font-bold text-white underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white ${FOCUS_RING}`}>
-              {t("weekBack")}
-            </button>
-          )}
-          <Link href="/builders-de-la-semana?tab=builds" className={`inline-flex min-h-11 items-center rounded-lg text-[13px] font-bold text-[var(--accent)] underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current ${FOCUS_RING}`}>
-            {t("buildOfTheWeekWinners")}
-          </Link>
-          {!showBuildOfTheWeek && (
-            <Link href="/feed/sponsor" className={`inline-flex min-h-11 items-center gap-1 rounded-lg text-[13px] text-white/65 transition-colors hover:text-white ${FOCUS_RING}`}>
-              {t("buildOfTheWeekSponsor")} <ArrowUpRight size={13} aria-hidden="true" />
-            </Link>
-          )}
-        </span>
-      </div>
-
-      {stackChips.length > 0 && (
-        <div role="group" aria-label={t("stackLabel")} className={SCROLL_ROW}>
-          {[null, ...stackChips].map((stack) => {
-            const active = stackFilter === stack;
-            return (
-              <button
-                key={stack ?? "all"}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setStackFilter(active ? null : stack)}
-                className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors md:min-h-8 md:text-xs ${
-                  active
-                    ? "border-[var(--accent-mid)] bg-[var(--accent-dim)] text-[var(--accent)]"
-                    : "border-white/10 text-white/65 hover:border-white/25 hover:text-white"
-                } ${FOCUS_RING}`}
-              >
-                {stack ?? t("filterStackAll")}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
       {launchesList}
+
+      {launchesFooter}
     </div>
   );
 
@@ -533,66 +494,115 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
     </div>
   );
 
-  return (
-    <div className="min-h-screen font-display" style={{ background: PAGE_BACKGROUND }}>
-      <DiscoveryHeader currentUserId={currentUserId} />
-      <main className={`${PAGE_SHELL} pb-24 pt-8 md:pt-10`}>
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-          <div className="min-w-0 max-w-2xl">
-            <p className="section-label !mb-2">{t("sectionLabel")}</p>
-            <h1 className="text-balance text-3xl font-extrabold tracking-tighter sm:text-4xl">{t("title")}</h1>
-            <p className="mt-3 text-pretty text-sm leading-relaxed text-[var(--text-dim)]">{t("subtitle")}</p>
-          </div>
-          <Link href={SUBMIT_BUILD_HREF} className={`${PRIMARY_BUTTON} max-sm:w-full`}>
-            <Rocket size={16} aria-hidden /> {t("submitBuild")}
-          </Link>
-        </header>
-
-        <div className={`${STICKY_TOOLBAR} flex flex-col gap-2 md:flex-row md:items-center md:justify-between`}>
-          <Segmented
-            stretch
-            label={t("tabsLabel")}
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "launches", label: t("tabLaunchesShort") },
-              { value: "activity", label: t("tabActivity") },
-            ]}
-          />
-          {tab === "launches" ? (
-            <Segmented
-              stretch
-              label={t("sortLabel")}
-              value={launchSort}
-              onChange={setLaunchSort}
-              options={[
-                { value: "trending", label: t("filterTrending") },
-                { value: "top", label: t("filterTop") },
-                { value: "new", label: t("filterNew") },
-              ]}
-            />
-          ) : (
-            <Segmented
-              stretch
-              label={t("audienceLabel")}
-              value={audienceFilter}
-              onChange={setAudienceFilter}
-              options={[
-                { value: "all", label: t("filterAll") },
-                { value: "following", label: t("filterFollowing") },
-              ]}
-            />
+  const toolbar = (
+    <div className={TOOLBAR}>
+      <Segmented
+        stretch
+        label={t("tabsLabel")}
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "launches", label: t("tabLaunchesShort") },
+          { value: "activity", label: t("tabActivity") },
+        ]}
+      />
+      {tab === "launches" ? (
+        <div className="flex w-full min-w-0 items-center gap-2 md:ml-auto md:w-auto">
+          {stackChips.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls={filtersOpen ? "stack-filters" : undefined}
+              onClick={() => setFiltersOpen((open) => !open)}
+              className={`inline-flex h-[46px] min-w-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold transition-colors active:bg-white/[0.06] ${
+                stackFilter
+                  ? "border-[var(--accent-mid)] bg-[var(--accent-dim)] text-[var(--accent)]"
+                  : "border-white/10 bg-white/[0.03] text-white/80 hover:border-white/25 hover:text-white"
+              } ${FOCUS_RING}`}
+            >
+              <SlidersHorizontal size={15} aria-hidden />
+              <span className="max-md:sr-only lg:max-xl:sr-only">{t("filters")}{stackFilter && `: ${stackFilter}`}</span>
+            </button>
           )}
-        </div>
-
-        <div className="flex flex-col gap-8 pt-5 lg:flex-row lg:items-start lg:gap-6">
-          <div className="w-full min-w-0 flex-1">{tab === "launches" ? launchesTab : activityTab}</div>
-          <DiscoveryRail
-            currentUserId={currentUserId}
-            canSubmit={!weeklyQuota?.blockedBy || canSchedule}
-            weekLaunches={!isCurrentWeek ? undefined : launches.map((l) => ({ id: l.id, userId: l.userId, title: l.title, link: l.link, faviconUrl: l.faviconUrl, upvoteCount: l.upvoteCount, featured: l.featured }))}
+          <Select
+            options={weekOptions}
+            value={week}
+            onChange={chooseWeek}
+            ariaLabel={named(t("weekSelectLabel"), weekOptions, week)}
+            minPanelWidth={260}
+            className={TOOLBAR_CONTROL}
+          />
+          <Select
+            options={sortOptions}
+            value={launchSort}
+            onChange={(value) => setLaunchSort(parseLaunchSort(value))}
+            ariaLabel={named(t("sortLabel"), sortOptions, launchSort)}
+            minPanelWidth={180}
+            className={TOOLBAR_CONTROL}
           />
         </div>
+      ) : (
+        <Segmented
+          stretch
+          label={t("audienceLabel")}
+          value={audienceFilter}
+          onChange={setAudienceFilter}
+          className="md:ml-auto"
+          options={[
+            { value: "all", label: t("filterAll") },
+            { value: "following", label: t("filterFollowing") },
+          ]}
+        />
+      )}
+      {tab === "launches" && filtersOpen && stackChips.length > 0 && (
+        <div id="stack-filters" className="w-full min-w-0">
+          <div role="group" aria-label={t("stackLabel")} className={SCROLL_ROW}>
+            {[null, ...stackChips].map((stack) => {
+              const active = stackFilter === stack;
+              return (
+                <button
+                  key={stack ?? "all"}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setStackFilter(active ? null : stack)}
+                  className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors md:min-h-8 md:text-xs ${
+                    active
+                      ? "border-[var(--accent-mid)] bg-[var(--accent-dim)] text-[var(--accent)]"
+                      : "border-white/10 text-white/65 hover:border-white/25 hover:text-white"
+                  } ${FOCUS_RING}`}
+                >
+                  {stack ?? t("filterStackAll")}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen font-display" style={PAGE_STYLE}>
+      <DiscoveryHeader currentUserId={currentUserId} pinned />
+      <main className={`${PAGE_SHELL} lg:flex lg:items-start`}>
+        <div className="min-w-0 flex-1 pb-12 pt-8 lg:pb-24 lg:pr-6">
+          <header className="mb-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
+            <div className="min-w-0">
+              <h1 className="text-balance text-3xl font-extrabold tracking-tighter">{t("title")}</h1>
+              <p className="mt-2 text-pretty text-sm leading-relaxed text-[var(--text-dim)]">{t("subtitle")}</p>
+            </div>
+            <Link href={SUBMIT_BUILD_HREF} className={`${PRIMARY_BUTTON} max-sm:w-full`}>
+              <Rocket size={16} aria-hidden /> {t("submitBuild")}
+            </Link>
+          </header>
+          {toolbar}
+          <div className="pt-5">{tab === "launches" ? launchesTab : activityTab}</div>
+        </div>
+        <DiscoveryRail
+          currentUserId={currentUserId}
+          buildWinner={buildWinner}
+          weekLaunches={!isCurrentWeek ? undefined : launches.map((l) => ({ id: l.id, userId: l.userId, title: l.title, link: l.link, faviconUrl: l.faviconUrl, upvoteCount: l.upvoteCount, featured: l.featured }))}
+        />
       </main>
     </div>
   );
@@ -602,16 +612,18 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
  *  rail) so the loading state fills the screen instead of a spinner on black. */
 function FeedSkeleton() {
   return (
-    <div className="min-h-screen font-display" style={{ background: PAGE_BACKGROUND }}>
-      <div className="h-[81px] border-b border-[var(--border)]" />
-      <div className={`${PAGE_SHELL} pb-24 pt-8 md:pt-10`}>
-        <div className="mb-6 space-y-3">
-          <HuevSkeleton className="h-3 w-24 rounded" />
-          <HuevSkeleton className="h-9 w-80 max-w-full rounded" />
-          <HuevSkeleton soft className="h-4 w-[28rem] max-w-full rounded" />
+    <div className="min-h-screen font-display" style={PAGE_STYLE}>
+      <div className="h-[151px] border-b border-[var(--border)] md:h-[var(--header-h)]" />
+      <div className={`${PAGE_SHELL} lg:flex`}>
+        <div className="min-w-0 flex-1 pb-24 pt-8 lg:pr-6">
+          <div className="mb-4 space-y-3">
+            <HuevSkeleton className="h-9 w-80 max-w-full rounded" />
+            <HuevSkeleton soft className="h-4 w-[28rem] max-w-full rounded" />
+          </div>
+          <HuevSkeleton soft className="mb-8 mt-7 h-[46px] w-full rounded-xl" />
+          <LaunchSkeletons />
         </div>
-        <HuevSkeleton soft className="mb-8 h-[46px] w-full rounded-xl" />
-        <LaunchSkeletons />
+        <div className="hidden w-[344px] shrink-0 border-l border-[var(--border)] lg:block lg:min-h-[calc(100dvh-var(--header-h))]" />
       </div>
     </div>
   );

@@ -34,7 +34,7 @@ export function LaunchCard({ launch, rank, voted, highlighted, onVote }: Props) 
   return (
     <li
       id={`launch-${launch.id}`}
-      className={`${CARD} relative flex min-w-0 scroll-mt-40 items-start gap-3 p-3 hover:border-white/25 sm:gap-4 sm:p-4 md:scroll-mt-24 ${
+      className={`${CARD} relative flex min-w-0 scroll-mt-40 items-start gap-3 p-3 hover:border-white/25 sm:gap-4 sm:p-4 md:scroll-mt-24 lg:scroll-mt-44 ${
         launch.featured ? "!border-[var(--accent-mid)]" : ""
       } ${highlighted ? "launch-highlight" : ""}`}
     >

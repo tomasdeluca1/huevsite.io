@@ -23,9 +23,9 @@ test("the Builders Hunt sponsor slot does not render when disabled", () => {
   assert.equal(renderSpotlight(false, "en"), "");
 });
 
-for (const { locale, visit, sponsor, label } of [
-  { locale: "en", visit: "Try Anti Web Slop", sponsor: "Sponsor Builders Hunt", label: /Featured sponsor/ },
-  { locale: "es", visit: "Probá Anti Web Slop", sponsor: "Sponsoreá Builders Hunt", label: /Sponsor destacado/ },
+for (const { locale, visit, label } of [
+  { locale: "en", visit: "Try Anti Web Slop", label: /Featured sponsor/ },
+  { locale: "es", visit: "Probá Anti Web Slop", label: /Sponsor destacado/ },
 ] as const) {
   test(`the sponsor slot is labeled as a sponsor and never as the award in ${locale}`, () => {
     const { document } = new JSDOM(renderSpotlight(true, locale)).window;
@@ -41,7 +41,6 @@ for (const { locale, visit, sponsor, label } of [
       product?.getAttribute("href"),
       "https://antiwebslop.com/?utm_source=huevsite.io&utm_medium=referral&utm_campaign=build_of_the_week&utm_content=feed_featured",
     );
-    assert.equal(document.querySelector('a[href="/feed/sponsor"]')?.textContent?.trim(), sponsor);
   });
 }
 
@@ -52,15 +51,15 @@ const winner: BuildWinnerItem = {
 
 function renderWinner(build: BuildWinnerItem) {
   const html = renderToStaticMarkup(createElement(NextIntlClientProvider, {
-    locale: "es", timeZone: "UTC", messages: { feed: es.feed }, children: createElement(BuildWinnerCard, { build }),
+    locale: "es", timeZone: "UTC", messages: { feed: es.feed, discovery: es.discovery }, children: createElement(BuildWinnerCard, { build }),
   }));
   return new JSDOM(html).window.document;
 }
 
 test("the award card shows the winner with its laurel and is never labeled as a sponsor", () => {
   const document = renderWinner(winner);
-  assert.equal(document.querySelector("h2")?.textContent, "Nave");
-  assert.match(document.body.textContent!, /Build of the Week/);
+  assert.equal(document.querySelector("h2")?.textContent, "Build of the Week");
+  assert.equal(document.querySelector("h3")?.textContent, "Nave");
   assert.match(document.body.textContent!, /1 voto/);
   assert.ok(document.querySelector('img[src="/badge/laurel-dark.png"]'));
   assert.doesNotMatch(document.body.innerHTML, /sponsor/i);
@@ -68,6 +67,6 @@ test("the award card shows the winner with its laurel and is never labeled as a 
   assert.ok(document.querySelector('a[href^="/ana?"]'));
 });
 
-test("the award card drops the product button when the link is not navigable", () => {
+test("the award card drops the product link when the link is not navigable", () => {
   assert.equal(renderWinner({ ...winner, link: "javascript:alert(1)" }).querySelector('a[target="_blank"]'), null);
 });

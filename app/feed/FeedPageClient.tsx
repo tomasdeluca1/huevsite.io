@@ -28,7 +28,7 @@ import { HuevSkeleton } from "@/components/ui/HuevLoader";
 const PAGE_STYLE = {
   background: "radial-gradient(circle at 50% 0%, rgba(200,255,0,0.06), transparent 720px), var(--bg)",
   // El alto de DiscoveryHeader en desktop. La barra de tabs y la lateral se pegan debajo.
-  "--header-h": "87px",
+  "--header-h": "85px",
 } as CSSProperties;
 
 /** STICKY_TOOLBAR dentro de la columna de la lista: en desktop llega hasta la barra lateral. */
@@ -614,7 +614,7 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
 function FeedSkeleton() {
   return (
     <div className="min-h-screen font-display" style={PAGE_STYLE}>
-      <div className="h-[151px] border-b border-[var(--border)] md:h-[95px] lg:h-[var(--header-h)]" />
+      <div className="h-[129px] border-b border-[var(--border)] md:h-[85px] lg:h-[var(--header-h)]" />
       <div className={`${PAGE_SHELL} lg:flex`}>
         <div className="min-w-0 flex-1 pb-24 pt-8 lg:pr-6">
           <div className="mb-4 space-y-3">

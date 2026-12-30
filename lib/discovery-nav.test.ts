@@ -56,6 +56,7 @@ test("the header marks one tab per nav, with the indicator already in the server
     assert.equal(current.length, 1);
     assert.equal(current[0].getAttribute("href"), "/leaderboard");
     assert.ok(current[0].querySelector("span[aria-hidden]"));
+    assert.equal(nav.querySelectorAll('[class*="bg-[var(--accent)]"]').length, 1, "lime only on the active line");
   }
   assert.equal(document.querySelectorAll("[style*=opacity]").length, 0, "nothing waits for JS to be visible");
 });
@@ -64,6 +65,13 @@ test("logged out, login keeps its accessible name next to the tabs; logged in, i
   const login = (document: Document) => Array.from(document.querySelectorAll("a")).find((a) => a.textContent === es.nav.login);
   assert.equal(login(render(t, createElement(DiscoveryHeader), "/feed"))?.getAttribute("href"), "/login");
   assert.equal(login(render(t, createElement(DiscoveryHeader, { currentUserId: "u-1" }), "/feed")), undefined);
+});
+
+test("logged out, the short CTA next to the tabs says what it creates", (t) => {
+  const cta = render(t, createElement(DiscoveryHeader), "/feed").querySelector("a.btn-accent")!;
+  assert.equal(cta.getAttribute("href"), "/login");
+  assert.deepEqual(Array.from(cta.querySelectorAll("span"), (span) => span.textContent), [es.nav.buildCta, "Crear perfil"]);
+  assert.equal(en.nav.create, "Create profile");
 });
 
 test("without tabs the header has no section nav", (t) => {

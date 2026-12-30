@@ -21,8 +21,11 @@ const VARIANTS: Record<Variant, string> = {
   /** Link de texto: pies, encabezados de bloque, navegación secundaria. */
   inline: "gap-1.5 rounded-lg text-[13px] font-semibold text-white/65 underline decoration-transparent underline-offset-4 hover:text-white hover:decoration-current",
   /** Ícono arriba y texto abajo: barras flotantes de celular. */
-  stacked: "flex-col gap-1 rounded-2xl text-[10px] font-bold tracking-tight text-[var(--text-dim)] hover:text-white",
+  stacked: "flex-col gap-1.5 whitespace-nowrap rounded-2xl py-1.5 font-[family-name:var(--font-display)] text-[11px] font-medium leading-none tracking-[0.005em] text-white/65 hover:text-white active:text-white",
 };
+
+/** La misma forma para lo que comparte barra con un DiscoveryLink "stacked" y no es una sección. */
+export const STACKED_ITEM = cn(BASE, VARIANTS.stacked);
 
 const ICON_SIZE: Record<Variant, number> = { pill: 15, "card-cta": 16, ghost: 16, inline: 14, stacked: 18 };
 
@@ -53,10 +56,11 @@ export function DiscoveryLink({
       {back && <ArrowLeft size={size} aria-hidden className="shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover/dl:-translate-x-0.5" />}
       <Icon
         size={size}
+        strokeWidth={variant === "stacked" ? 1.5 : 2}
         aria-hidden
         className={cn(
           "shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover/dl:-translate-y-0.5",
-          variant !== "card-cta" && "text-[var(--accent)]",
+          variant !== "card-cta" && variant !== "stacked" && "text-[var(--accent)]",
         )}
       />
       {children ?? t(withCta ? ctaKey : nameKey)}

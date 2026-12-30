@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
 import LocaleToggle from "@/components/LocaleToggle";
-import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
+import { DiscoveryLink, STACKED_ITEM } from "@/components/discovery/DiscoveryLink";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
 import { CommunityValue } from "@/components/landing/CommunityValue";
 import { CommunityWallHero } from "@/components/landing/CommunityWallHero";
@@ -40,6 +40,7 @@ import { withOutboundUtm } from "@/lib/outbound-utm";
 import { STUDIO_URL } from "@/lib/creator";
 import { AEO_FAQ, mergeFaqs } from "@/lib/aeo-faq";
 import type { Locale } from "@/lib/locale";
+import { cn } from "@/lib/utils";
 import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 interface LandingPageClientProps {
@@ -315,18 +316,21 @@ export default function LandingPageClient({ showcaseData, testimonials = [], faq
             animate={{ opacity: 1, y: 0, x: "-50%", scale: 1 }}
             exit={{ opacity: 0, y: 20, x: "-50%", scale: 0.95 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="lg:hidden fixed bottom-8 left-1/2 z-[100] w-[90%] max-w-[400px]"
+            className="lg:hidden fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[100] w-[calc(100%-2rem)] max-w-[400px]"
           >
-            <div className="bg-black/80 backdrop-blur-xl border border-white/10 rounded-full p-2 flex items-center justify-between shadow-2xl">
-              <DiscoveryLink section="hunt" variant="stacked" className="flex-1" />
-              <DiscoveryLink section="explore" variant="stacked" className="flex-1" />
-              <Link href="/blog" className="flex-1 flex flex-col items-center gap-1 py-1.5 text-[var(--text-dim)] hover:text-[var(--accent)] transition-colors">
-                <BookOpen size={18} />
-                <span className="text-[10px] font-bold tracking-tight">{tNav("blog")}</span>
+            <div className="flex items-center rounded-[22px] border border-white/[0.08] bg-[#0b0b0c]/95 p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+              <DiscoveryLink section="hunt" variant="stacked" className="min-w-11 flex-auto" />
+              <DiscoveryLink section="explore" variant="stacked" className="min-w-11 flex-auto" />
+              <Link href="/blog" className={cn(STACKED_ITEM, "min-w-11 flex-auto")}>
+                <BookOpen size={18} strokeWidth={1.5} aria-hidden />
+                {tNav("blog")}
               </Link>
-              <Link href={user ? "/dashboard" : "/login"} className="flex-1 flex flex-col items-center gap-1 py-1.5 text-[var(--accent)] transition-colors">
-                {user ? <Layout size={18} /> : <PlusCircle size={18} />}
-                <span className="text-[10px] font-bold tracking-tight">{user ? tNav("myHuevsite") : tNav("create")}</span>
+              {/* El único acento de la barra: el ícono de la acción principal. */}
+              <Link href={user ? "/dashboard" : "/login"} className={cn(STACKED_ITEM, "min-w-11 flex-auto text-white")}>
+                {user
+                  ? <Layout size={18} strokeWidth={1.5} aria-hidden className="text-[var(--accent)]" />
+                  : <PlusCircle size={18} strokeWidth={1.5} aria-hidden className="text-[var(--accent)]" />}
+                {user ? tNav("myHuevsite") : tNav("create")}
               </Link>
             </div>
           </motion.div>

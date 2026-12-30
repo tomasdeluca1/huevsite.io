@@ -112,6 +112,13 @@ html.lang-switching body {
   .huev-spinner, .huev-tile, .huev-skeleton { animation: none; }
 }
 
+/* Entrada del ranking. Sin fill-mode ni opacity: 0 de base: si la animación no
+   corre, el contenido se ve igual. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes lbRise { from { opacity: 0; transform: translateY(8px); } }
+  .lb-rise { animation: lbRise 0.28s ease-out; }
+}
+
 @layer base {
   * {
     border-color: var(--border);

@@ -1,57 +1,19 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { Trophy, Crown, ArrowRight } from "lucide-react";
-import { HuevLoader, HuevSpinner } from "@/components/ui/HuevLoader";
-
-interface LbProfile {
-  id: string;
-  username: string;
-  name: string;
-  image?: string | null;
-  tagline: string;
-  accent_color: string;
-  pro_since: string | null;
-  followers_count?: number;
-  nominations_count?: number;
-  endorsements_count?: number;
-  builder_score?: number;
-  github_commits_year?: number;
-  github_commits_month?: number;
-  is_winner?: boolean;
-}
-
-const TABS = [
-  { value: "score", emoji: "🔥" },
-  { value: "commits", emoji: "⚡" },
-  { value: "followers", emoji: "📈" },
-  { value: "nominations", emoji: "🏆" },
-  { value: "endorsements", emoji: "💬" },
-] as const;
-
-type PrimaryTab = (typeof TABS)[number]["value"];
-type CommitsRange = "year" | "month";
-
-/** The actual `sort` sent to /api/explore — commits expands into year/month. */
-function effectiveSort(tab: PrimaryTab, range: CommitsRange): string {
-  return tab === "commits" ? `commits_${range}` : tab;
-}
-
-function metricOf(p: LbProfile, sort: string): number {
-  switch (sort) {
-    case "followers": return p.followers_count || 0;
-    case "nominations": return p.nominations_count || 0;
-    case "endorsements": return p.endorsements_count || 0;
-    case "commits_year": return p.github_commits_year || 0;
-    case "commits_month": return p.github_commits_month || 0;
-    default: return p.builder_score || 0;
-  }
-}
+import { GitCommitHorizontal, Trophy, WifiOff, type LucideIcon } from "lucide-react";
+import { LeaderboardControls } from "@/components/leaderboard/LeaderboardControls";
+import { LeaderboardPodium, PodiumSkeleton } from "@/components/leaderboard/LeaderboardPodium";
+import { LeaderboardRows, RowsSkeleton } from "@/components/leaderboard/LeaderboardRows";
+import { MyPosition } from "@/components/leaderboard/MyPosition";
+import { effectiveSort, type CommitsRange, type LbProfile, type PrimaryTab } from "@/components/leaderboard/ranking";
+import { SECONDARY_BUTTON } from "@/components/ui/classes";
+import { HuevSpinner } from "@/components/ui/HuevLoader";
 
 const PAGE_SIZE = 50;
+const PODIUM_SIZE = 3;
 
 export function LeaderboardClient({ currentUserId }: { currentUserId?: string | null }) {
   const t = useTranslations("leaderboard");
@@ -62,26 +24,32 @@ export function LeaderboardClient({ currentUserId }: { currentUserId?: string | 
   const [hasMore, setHasMore] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
+  const [loadError, setLoadError] = useState<"initial" | "more" | null>(null);
   const sortSignal = useRef<AbortSignal | null>(null);
 
   const sort = effectiveSort(tab, commitsRange);
 
-  const load = useCallback(async (pageToLoad: number, reset: boolean, signal: AbortSignal) => {
+  const load = useCallback(async (pageToLoad: number, signal: AbortSignal) => {
+    const reset = pageToLoad === 0;
+    setLoadError(null);
     reset ? setIsLoading(true) : setIsFetchingMore(true);
     try {
       // Pass a non-"score" (but valid) filter so the API does NOT pin winners/Pro
-      // to the top — a ranking must be pure metric order or the rank numbers lie.
+      // to the top. A ranking must be pure metric order or the rank numbers lie.
       const filterParam = sort === "score" || sort.startsWith("commits") ? "created_at" : sort;
       const res = await fetch(`/api/explore?page=${pageToLoad}&limit=${PAGE_SIZE}&sort=${sort}&filter=${filterParam}&q=`, { signal });
-      if (res.ok) {
-        const data = await res.json();
-        if (signal.aborted) return;
-        const incoming: LbProfile[] = data.profiles || [];
-        setProfiles((prev) => (reset ? incoming : [...prev, ...incoming]));
-        setHasMore(Boolean(data.hasMore));
-      }
+      if (!res.ok) throw new Error(`Explore API returned ${res.status}`);
+      const data = await res.json();
+      if (signal.aborted) return;
+      const incoming: LbProfile[] = data.profiles || [];
+      setProfiles((prev) => (reset ? incoming : [...prev, ...incoming]));
+      setHasMore(Boolean(data.hasMore));
+      setPage(pageToLoad);
     } catch (e) {
-      if (!signal.aborted) console.error("Leaderboard fetch error", e);
+      if (!signal.aborted) {
+        console.error("Leaderboard fetch error", e);
+        setLoadError(reset ? "initial" : "more");
+      }
     } finally {
       if (!signal.aborted) {
         setIsLoading(false);
@@ -93,250 +61,85 @@ export function LeaderboardClient({ currentUserId }: { currentUserId?: string | 
   useEffect(() => {
     const controller = new AbortController();
     sortSignal.current = controller.signal;
-    setPage(0);
-    load(0, true, controller.signal);
+    load(0, controller.signal);
     return () => controller.abort();
   }, [load]);
 
-  const handleLoadMore = () => {
+  // Load more and both retries share the signal of the current sort.
+  const loadPage = (pageToLoad: number) => {
     const signal = sortSignal.current;
     if (!signal || signal.aborted) return;
-    const next = page + 1;
-    setPage(next);
-    load(next, false, signal);
+    load(pageToLoad, signal);
   };
 
-  const unit = t(`unit_${sort}`);
-  const podium = profiles.slice(0, 3);
-  const rest = profiles.slice(3);
+  const myIndex = currentUserId ? profiles.findIndex((p) => p.id === currentUserId) : -1;
+  const rest = profiles.slice(PODIUM_SIZE);
+
+  const results = isLoading ? (
+    <div aria-busy="true" className="flex flex-col gap-4">
+      <p role="status" className="sr-only">{t("loading")}</p>
+      <PodiumSkeleton />
+      <RowsSkeleton />
+    </div>
+  ) : loadError === "initial" ? (
+    <Notice icon={WifiOff} title={t("loadError")} body={t("loadErrorHint")} alert>
+      <button type="button" onClick={() => loadPage(0)} className={SECONDARY_BUTTON}>{t("retry")}</button>
+    </Notice>
+  ) : profiles.length === 0 ? (
+    <Notice
+      icon={tab === "commits" ? GitCommitHorizontal : Trophy}
+      title={t(tab === "commits" ? "emptyCommits" : "empty")}
+      body={t(tab === "commits" ? "emptyCommitsHint" : "emptyHint")}
+    >
+      <Link href="/explore" className={SECONDARY_BUTTON}>{t("exploreBuilders")}</Link>
+    </Notice>
+  ) : (
+    <div className="flex flex-col gap-4">
+      {myIndex >= 0 && <MyPosition profile={profiles[myIndex]} rank={myIndex + 1} sort={sort} />}
+      <LeaderboardPodium profiles={profiles.slice(0, PODIUM_SIZE)} sort={sort} currentUserId={currentUserId} />
+      {rest.length > 0 && (
+        <LeaderboardRows profiles={rest} firstRank={PODIUM_SIZE + 1} sort={sort} currentUserId={currentUserId} />
+      )}
+      {hasMore && (
+        <div className="mt-4 flex flex-col items-center gap-3">
+          {loadError === "more" && (
+            <p role="alert" className="text-center text-sm text-white/75">{t("loadMoreError")}</p>
+          )}
+          <button type="button" onClick={() => loadPage(page + 1)} disabled={isFetchingMore} className={SECONDARY_BUTTON}>
+            {isFetchingMore ? (
+              <><HuevSpinner size={16} /> {t("loading")}</>
+            ) : (
+              t(loadError === "more" ? "retry" : "loadMore")
+            )}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
-    <div className="flex flex-col gap-10">
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {TABS.map((tabItem) => (
-          <button
-            key={tabItem.value}
-            onClick={() => setTab(tabItem.value)}
-            className={`px-5 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all border ${
-              tab === tabItem.value
-                ? "bg-[var(--accent)] text-black border-[var(--accent)] shadow-lg shadow-[var(--accent)]/20"
-                : "bg-[var(--surface2)] text-[var(--text-muted)] border-[var(--border)] hover:text-white hover:border-[var(--border-bright)]"
-            }`}
-          >
-            {t(`tab_${tabItem.value}`)} {tabItem.emoji}
-          </button>
-        ))}
-      </div>
-
-      {/* Commits sub-tabs (year / month) */}
-      {tab === "commits" && (
-        <div className="flex items-center justify-center gap-2 -mt-6">
-          {(["year", "month"] as CommitsRange[]).map((r) => (
-            <button
-              key={r}
-              onClick={() => setCommitsRange(r)}
-              className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all border ${
-                commitsRange === r
-                  ? "bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/40"
-                  : "bg-transparent text-[var(--text-muted)] border-[var(--border)] hover:text-white"
-              }`}
-            >
-              {t(`commits_range_${r}`)}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {isLoading ? (
-        <HuevLoader label={t("loading")} />
-      ) : profiles.length === 0 ? (
-        <div className="text-center py-20 text-[var(--text-dim)] font-mono text-sm border-y border-dashed border-[var(--border-bright)]">
-          {t("empty")}
-        </div>
-      ) : (
-        <>
-          {/* Podium */}
-          {podium.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 items-end">
-              {/* Natural order 1,2,3 so mobile stacks correctly; CSS order centers #1 on desktop (2,1,3). */}
-              {[
-                { p: podium[0], order: "order-1 sm:order-2" },
-                { p: podium[1], order: "order-2 sm:order-1" },
-                { p: podium[2], order: "order-3 sm:order-3" },
-              ].map(({ p, order }, idx) => {
-                if (!p) return <div key={`empty-${idx}`} className={`hidden sm:block ${order}`} />;
-                const rank = profiles.indexOf(p) + 1;
-                return (
-                  <PodiumCard
-                    key={p.id}
-                    profile={p}
-                    rank={rank}
-                    value={metricOf(p, sort)}
-                    unit={unit}
-                    elevated={rank === 1}
-                    isMe={!!currentUserId && p.id === currentUserId}
-                    orderClass={order}
-                  />
-                );
-              })}
-            </div>
-          )}
-
-          {/* List */}
-          {rest.length > 0 && (
-            <div className="flex flex-col gap-2">
-              {rest.map((p, i) => (
-                <LeaderboardRow
-                  key={p.id}
-                  profile={p}
-                  rank={i + 4}
-                  value={metricOf(p, sort)}
-                  unit={unit}
-                  isMe={!!currentUserId && p.id === currentUserId}
-                />
-              ))}
-            </div>
-          )}
-
-          {hasMore && (
-            <div className="flex justify-center mt-4">
-              <button
-                onClick={handleLoadMore}
-                disabled={isFetchingMore}
-                className="btn btn-outline border-dashed text-sm font-mono hover:text-white disabled:opacity-50"
-              >
-                {isFetchingMore ? (
-                  <span className="flex items-center gap-2"><HuevSpinner size={16} /> {t("loading")}</span>
-                ) : (
-                  t("loadMore")
-                )}
-              </button>
-            </div>
-          )}
-        </>
-      )}
+    <div className="flex flex-col gap-6">
+      <LeaderboardControls tab={tab} onTab={setTab} range={commitsRange} onRange={setCommitsRange} />
+      <section aria-labelledby="ranking-heading">
+        <h2 id="ranking-heading" className="sr-only">{t(`tab_${tab}`)}</h2>
+        {results}
+      </section>
     </div>
   );
 }
 
-function PodiumCard({
-  profile, rank, value, unit, elevated, isMe, orderClass = "",
-}: {
-  profile: LbProfile; rank: number; value: number; unit: string; elevated: boolean; isMe: boolean; orderClass?: string;
+/** Vacío y error: mismo molde, siempre con el próximo paso. */
+function Notice({ icon: Icon, title, body, alert, children }: {
+  icon: LucideIcon; title: string; body: string; alert?: boolean; children: ReactNode;
 }) {
-  const t = useTranslations("leaderboard");
-  const accent = profile.accent_color || "var(--accent)";
-  const medalColor = rank === 1 ? "#FFD600" : rank === 2 ? "#C0C0C0" : "#CD7F32";
-
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: rank * 0.05 }}
-      className={`${elevated ? "sm:-mt-6" : ""} ${orderClass}`}
-    >
-      <Link
-        href={`/${profile.username}`}
-        className={`group relative flex flex-col items-center text-center rounded-[2rem] border-2 p-6 transition-all duration-500 ${
-          elevated
-            ? "border-[var(--accent)]/40 bg-gradient-to-b from-[var(--surface)] to-[var(--bg)] shadow-[0_0_40px_rgba(200,255,0,0.1)]"
-            : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-bright)]"
-        } ${isMe ? "ring-2 ring-[var(--accent)]" : ""}`}
-      >
-        {/* Rank medal */}
-        <div
-          className="absolute -top-4 left-1/2 -translate-x-1/2 w-9 h-9 rounded-full flex items-center justify-center font-black text-black text-sm shadow-lg border-2 border-[var(--bg)]"
-          style={{ backgroundColor: medalColor }}
-        >
-          {rank}
-        </div>
-
-        {elevated && (
-          <Crown size={22} className="text-[var(--accent)] mb-2 drop-shadow-[0_0_8px_rgba(200,255,0,0.5)]" />
-        )}
-
-        <div
-          className="w-20 h-20 rounded-[1.5rem] flex items-center justify-center text-2xl font-black text-black overflow-hidden border-2 mb-4 mt-2"
-          style={{
-            borderColor: accent,
-            background: profile.image ? "var(--surface2)" : `linear-gradient(135deg, ${accent}, #00FF88)`,
-          }}
-        >
-          {profile.image ? (
-            <img src={profile.image} alt={profile.name || profile.username} className="w-full h-full object-cover" />
-          ) : (
-            (profile.name || profile.username).charAt(0).toUpperCase()
-          )}
-        </div>
-
-        <p className="text-[10px] font-mono text-[var(--accent)] mb-0.5 truncate max-w-full">@{profile.username}</p>
-        <h3 className="text-base font-black tracking-tight text-white group-hover:text-[var(--accent)] transition-colors truncate max-w-full">
-          {profile.name || profile.username}
-        </h3>
-
-        <div className="mt-4 flex items-baseline gap-1.5">
-          <span className="text-3xl font-[950] tracking-tighter" style={{ color: accent }}>{value}</span>
-          <span className="text-[10px] font-black uppercase tracking-widest text-[var(--text-muted)]">{unit}</span>
-        </div>
-        {isMe && <span className="mt-2 text-[9px] font-black uppercase tracking-widest text-[var(--accent)]">{t("you")}</span>}
-      </Link>
-    </motion.div>
-  );
-}
-
-function LeaderboardRow({
-  profile, rank, value, unit, isMe,
-}: {
-  profile: LbProfile; rank: number; value: number; unit: string; isMe: boolean;
-}) {
-  const t = useTranslations("leaderboard");
-  const accent = profile.accent_color || "var(--accent)";
-  return (
-    <Link
-      href={`/${profile.username}`}
-      className={`group flex items-center gap-4 p-3.5 sm:p-4 rounded-2xl border transition-all ${
-        isMe
-          ? "border-[var(--accent)]/50 bg-[var(--accent)]/[0.06]"
-          : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-bright)] hover:bg-[var(--surface2)]"
-      }`}
-    >
-      <span className="w-7 text-center font-mono font-black text-sm text-[var(--text-muted)] shrink-0">{rank}</span>
-
-      <div
-        className="w-11 h-11 rounded-xl flex items-center justify-center text-base font-black text-black overflow-hidden border shrink-0"
-        style={{
-          borderColor: `${accent}40`,
-          background: profile.image ? "var(--surface2)" : `linear-gradient(135deg, ${accent}, #00FF88)`,
-        }}
-      >
-        {profile.image ? (
-          <img src={profile.image} alt={profile.name || profile.username} className="w-full h-full object-cover" />
-        ) : (
-          (profile.name || profile.username).charAt(0).toUpperCase()
-        )}
+    <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-white/15 px-6 py-16 text-center">
+      <Icon size={24} aria-hidden className="text-white/50" />
+      <div>
+        <p role={alert ? "alert" : undefined} className="text-balance text-base font-bold text-white">{title}</p>
+        <p className="mx-auto mt-1 max-w-sm text-pretty text-sm leading-relaxed text-white/65">{body}</p>
       </div>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-black text-white truncate group-hover:text-[var(--accent)] transition-colors">
-            {profile.name || profile.username}
-          </h3>
-          {profile.is_winner && <Trophy size={13} className="text-[var(--accent)] shrink-0" />}
-          {profile.pro_since && !profile.is_winner && (
-            <span className="text-[8px] font-black tracking-widest text-amber-400/70 shrink-0">PRO</span>
-          )}
-          {isMe && <span className="text-[8px] font-black uppercase tracking-widest text-[var(--accent)] shrink-0">{t("you")}</span>}
-        </div>
-        <p className="text-[11px] font-mono text-[var(--text-muted)] truncate">@{profile.username}</p>
-      </div>
-
-      <div className="flex items-baseline gap-1 shrink-0">
-        <span className="text-lg font-[900] tracking-tight" style={{ color: accent }}>{value}</span>
-        <span className="hidden sm:inline text-[9px] font-black uppercase tracking-widest text-[var(--text-muted)]">{unit}</span>
-      </div>
-
-      <ArrowRight size={16} className="text-[var(--text-muted)] opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0" />
-    </Link>
+      {children}
+    </div>
   );
 }

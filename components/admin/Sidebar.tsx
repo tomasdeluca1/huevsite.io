@@ -35,7 +35,7 @@ const NAV: NavItem[] = [
   { href: "/admin/showcase", label: "Showcase", icon: Trophy },
   { href: "/admin/taste-masters", label: "Taste Master", icon: Sparkles },
   { href: "/admin/jingles", label: "Jingles", icon: Music },
-  { href: "/admin/sponsors", label: "Sponsors", icon: Megaphone },
+  { href: "/admin/sponsors", label: "Destacados", icon: Megaphone },
   { href: "/admin/twitter", label: "Twitter", icon: Share2 },
   { href: "/admin/danger", label: "Danger", icon: AlertTriangle },
 ];

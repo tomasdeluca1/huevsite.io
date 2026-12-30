@@ -57,5 +57,5 @@ export function parseSponsor(fields: Record<string, unknown>): Sponsor | null {
 }
 
 export function sponsorPlainText(sponsor: Sponsor) {
-  return `Sponsor de la semana: ${sponsor.company_name}\n${sponsor.tagline}\n${weeklySponsorHref(sponsor, "newsletter_weekly_sponsor")}`;
+  return `Destacado de la semana: ${sponsor.company_name}\n${sponsor.tagline}\n${weeklySponsorHref(sponsor, "newsletter_weekly_sponsor")}`;
 }

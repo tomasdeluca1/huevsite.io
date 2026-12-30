@@ -162,3 +162,8 @@ test("the weekly sponsor link carries its UTM set on every surface and keeps its
   assert.match(sponsorEmailHtml(sponsor), /utm_content=newsletter_weekly_sponsor/);
   assert.match(sponsorPlainText(sponsor), /utm_content=newsletter_weekly_sponsor/);
 });
+
+test("the newsletter labels the paid placement as Destacado", () => {
+  assert.match(sponsorPlainText(sponsor), /^Destacado de la semana: /);
+  assert.match(sponsorEmailHtml(sponsor), />Destacado de la semana<\/p>/);
+});

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildOfTheWeekHref, buildersHuntHref, profileLinkHref, profileProjectHref, withOutboundUtm } from "./outbound-utm";
+import { buildersHuntHref, profileLinkHref, profileProjectHref, withOutboundUtm } from "./outbound-utm";
 
 const UTM = { medium: "referral", campaign: "test", content: "slot" };
 const SET = "utm_source=huevsite.io&utm_medium=referral&utm_campaign=test&utm_content=slot";
@@ -61,7 +61,6 @@ test("each surface reports its own campaign and content", () => {
     return [params.get("utm_source"), params.get("utm_medium"), params.get("utm_campaign"), params.get("utm_content")];
   };
   const url = "https://acme.dev";
-  assert.deepEqual(read(buildOfTheWeekHref(url)), ["huevsite.io", "referral", "build_of_the_week", "feed_featured"]);
   assert.deepEqual(read(buildersHuntHref(url)), ["huevsite.io", "referral", "builders_hunt", "feed_launch_card"]);
   assert.deepEqual(read(profileProjectHref(url, "project_card")), ["huevsite.io", "referral", "profile_project", "project_card"]);
   assert.deepEqual(read(profileLinkHref(url, "website")), ["huevsite.io", "referral", "profile_link", "website"]);

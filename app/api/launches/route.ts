@@ -12,6 +12,8 @@ import {
   parseLaunchSort,
 } from "@/lib/launch-service";
 import { parseLaunchShareParams } from "@/lib/launch-share";
+import { featuredFallback } from "@/lib/featured-fallback";
+import { getLocale } from "@/lib/locale";
 import { getWeekSponsor } from "@/lib/sponsor-bookings";
 
 export const dynamic = "force-dynamic";
@@ -47,10 +49,15 @@ export async function GET(req: NextRequest) {
     const requestedWeek = sharedWeek ?? shared.week;
     const week = requestedWeek && hasLaunchWeekStarted(requestedWeek) ? requestedWeek : currentWeek;
 
+    // La reserva paga manda. El fallback entra solo si la lectura salió bien y no
+    // había ninguna: si falla, `optional` deja el lugar vacío antes que tapar una.
+    const getFeatured = async () =>
+      (await getWeekSponsor(currentWeek)) ?? (week === currentWeek ? featuredFallback(week, await getLocale()) : null);
+
     const [{ launches, votedIds }, calendar, sponsor, quotas] = await Promise.all([
       getLaunches(week, sort, user?.id || null),
       optional("calendar", getLaunchCalendar()),
-      optional("sponsor", getWeekSponsor(currentWeek)),
+      optional("sponsor", getFeatured()),
       user ? optional("quota", getLaunchQuotas(user.id)) : null,
     ]);
     return NextResponse.json({

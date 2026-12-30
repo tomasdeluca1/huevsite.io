@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
-import { buildOfTheWeekShareUrl, cleanShareUrl, launchShareUrl, nativeShare, profileShareUrl, xIntentUrl } from "./share-utils";
+import { cleanShareUrl, launchShareUrl, nativeShare, profileShareUrl, xIntentUrl } from "./share-utils";
 
 test("shared links lose tracking and navigation context but keep what identifies them", () => {
   assert.equal(cleanShareUrl("https://huevsite.io/ada?from=feed&return_to=/feed&utm_source=x&fbclid=1"), "https://huevsite.io/ada");
@@ -12,7 +12,7 @@ test("shared links lose tracking and navigation context but keep what identifies
 });
 
 test("canonical share urls carry no utm", () => {
-  for (const url of [profileShareUrl("ada"), launchShareUrl("id"), buildOfTheWeekShareUrl()]) {
+  for (const url of [profileShareUrl("ada"), launchShareUrl("id")]) {
     assert.equal(url, cleanShareUrl(url));
     assert.equal(url.includes("utm_"), false);
   }
@@ -47,7 +47,6 @@ test("the prefilled share copy has no em dash and no embedded url", () => {
   for (const messages of [es, en]) {
     const copy = [
       messages.feed.shareLaunchText,
-      messages.feed.buildOfTheWeekShareText,
       messages.discovery.railShareText,
       messages.dashboard.submitBuild.shareText,
       messages.shared.share.shareMessage,

@@ -17,7 +17,7 @@ import { resolveXHandles } from "@/lib/twitter-utils";
 
 // Build of the Week: el lanzamiento de Builders Hunt que ganó cada semana. Lo
 // elige el cron de los lunes, o un admin desde /admin/showcase.
-// El sponsor de /feed (components/discovery/BuildOfTheWeek) no sale de acá.
+// El Destacado pago de /feed (lib/sponsor-bookings.ts) no sale de acá.
 
 export interface BuildWinnerItem {
   week: string;

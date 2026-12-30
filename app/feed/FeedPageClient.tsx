@@ -16,7 +16,6 @@ import { currentLaunchWeek, hasLaunchWeekStarted, weekLabel } from "@/lib/launch
 import { ActivityCard, type Activity } from "@/components/discovery/ActivityCard";
 import { DiscoveryRail } from "@/components/discovery/DiscoveryRail";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
-import { BuildOfTheWeek } from "@/components/discovery/BuildOfTheWeek";
 import { LaunchCard } from "@/components/discovery/LaunchCard";
 import { CARD, FOCUS_RING, PAGE_SHELL, PRIMARY_BUTTON, SCROLL_ROW, SECONDARY_BUTTON, STICKY_TOOLBAR } from "@/components/ui/classes";
 import { Segmented } from "@/components/ui/Segmented";
@@ -92,13 +91,11 @@ function ActivitySkeletons({ count }: { count: number }) {
 }
 
 interface FeedPageProps {
-  /** El espacio del sponsor, no el premio. */
-  showBuildOfTheWeek: boolean;
   /** El último Build of the Week. Sin ganador no se muestra nada. */
   buildWinner?: BuildWinnerItem | null;
 }
 
-function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
+function FeedContent({ buildWinner }: FeedPageProps) {
   const t = useTranslations("feed");
   const locale = useLocale();
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -434,8 +431,6 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
         </p>
       )}
 
-      <BuildOfTheWeek enabled={showBuildOfTheWeek} />
-
       {sponsor && sponsorUrl(sponsor.website_url) && (
         <a
           href={weeklySponsorHref(sponsor, "feed_weekly_sponsor")}
@@ -448,8 +443,8 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
           )}
           <span className="min-w-0 flex-1">
             <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">{t("weeklySponsorLabel")}</span>
-            <span className="mt-0.5 block break-words font-extrabold text-white">{sponsor.company_name}</span>
-            <span className="block break-words text-[13px] text-white/70">{sponsor.tagline}</span>
+            <span className="mt-0.5 block text-balance break-words font-extrabold text-white">{sponsor.company_name}</span>
+            <span className="block text-pretty break-words text-[13px] text-white/70">{sponsor.tagline}</span>
           </span>
           <ArrowUpRight size={18} className="shrink-0 text-white/60" aria-hidden="true" />
         </a>

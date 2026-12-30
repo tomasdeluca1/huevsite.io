@@ -18,6 +18,7 @@ export interface ExploreProfile {
   builder_score?: number;
   is_winner?: boolean;
   country?: string | null;
+  pro_fundador?: boolean | null;
 }
 
 /** Una fila del directorio. Toda la tarjeta es el link: no hay nada escondido en hover. */
@@ -65,6 +66,9 @@ export function BuilderCard({ profile }: { profile: ExploreProfile }) {
           </span>
         )}
         {profile.pro_since && <span className="font-bold text-white/80">Pro</span>}
+        {profile.pro_fundador && (
+          <span className="whitespace-nowrap text-[11px] font-semibold tracking-wide text-white/55">{t("proFundadorBadge")}</span>
+        )}
       </div>
     </Link>
   );

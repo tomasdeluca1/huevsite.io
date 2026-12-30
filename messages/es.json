@@ -1498,7 +1498,8 @@
     "clearFilters": "Limpiar filtros",
     "removeFilter": "Quitar filtro: {filter}",
     "results": "{count, plural, one {# builder} other {# builders}}",
-    "emptyTitle": "Ningún builder con esos filtros"
+    "emptyTitle": "Ningún builder con esos filtros",
+    "proFundadorBadge": "Pro Fundador"
   },
   "discovery": {
     "navBuildersHunt": "Builders Hunt",

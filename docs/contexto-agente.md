@@ -13,6 +13,9 @@ Movido del `CLAUDE.md` el 13-nov-2026 para que no se cargue en cada sesión. Lee
 | `POST /api/linktree` | Import from Linktree URL |
 | `GET /api/og/[username]` | Dynamic OG image |
 | `POST /api/webhooks` | Lemon Squeezy payment webhooks |
+| `POST /api/webhooks/rebill` | Rebill payment webhooks (Pro Fundador) |
+| `GET /api/checkout/pro-fundador` | Private Pro Fundador checkout (Rebill). Off without env vars |
+| `GET /api/cron/personal-weekly-summary` | Personal weekly summary. Off unless PERSONAL_WEEKLY_SUMMARY_ENABLED=true |
 | `POST /api/cron/monthly-digest` | Monthly digest email (Vercel cron) |
 | `GET /api/admin/pick-winner` | Builder de la Semana: Monday 03:00 UTC cron |
 | `GET /api/cron/pick-build-winner` | Build of the Week: Monday 03:05 UTC cron. `?week=` re-runs a closed week, safe to repeat |
@@ -34,6 +37,8 @@ NEXT_PUBLIC_SITE_URL
 LEMON_SQUEEZY_API_KEY / WEBHOOK_SECRET / CHECKOUT_URL
 LEMON_SQUEEZY_STORE_ID        # Store ID used to create yearly Pro checkouts
 LEMON_SQUEEZY_YEARLY_VARIANT_ID # Optional override for the $79 USD yearly variant (no Lemon trial)
+REBILL_API_KEY / REBILL_PLAN_ID / REBILL_WEBHOOK_SIGNING_SECRET  # Pro Fundador (USD 29/año). Sin las tres, checkout y webhook quedan apagados
+PERSONAL_WEEKLY_SUMMARY_ENABLED  # "true" para el envío real del resumen semanal personal. Apagado por defecto
 NEXT_PUBLIC_FF_SOCIAL          # "true" to enable social features
 ADMIN_SECRET
 CRON_SECRET                    # Bearer token Vercel sends to every cron

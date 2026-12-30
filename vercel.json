@@ -17,6 +17,10 @@
       "schedule": "0 15 * * 5"
     },
     {
+      "path": "/api/cron/personal-weekly-summary",
+      "schedule": "0 16 * * 5"
+    },
+    {
       "path": "/api/cron/avances-builders",
       "schedule": "0 14 * * 1,3,5"
     },

@@ -29,11 +29,14 @@ export function DiscoveryHeader({
   currentUserId,
   username,
   hideTabs = false,
+  pinned = false,
 }: {
   currentUserId?: string | null;
   username?: string | null;
   /** Landing: hide the product section tabs so the header doesn't compete with the hero. */
   hideTabs?: boolean;
+  /** Fijo arriba en desktop, con el alto que la página define en --header-h. */
+  pinned?: boolean;
 }) {
   const t = useTranslations("discovery");
   const tn = useTranslations("nav");
@@ -72,7 +75,11 @@ export function DiscoveryHeader({
   );
 
   return (
-    <header className="border-b border-[var(--border)]">
+    <header
+      className={`border-b border-[var(--border)] ${
+        pinned ? "lg:sticky lg:top-0 lg:z-50 lg:h-[var(--header-h)] lg:bg-[#050505]/90 lg:backdrop-blur-xl" : ""
+      }`}
+    >
       <div className={`${SHELL} flex items-center justify-between gap-4 py-5`}>
         <Link href="/" className="shrink-0">
           <Logo className="h-6 w-auto" />

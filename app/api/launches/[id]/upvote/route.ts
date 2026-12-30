@@ -1,22 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { addUpvote, recountUpvotes } from "@/lib/launch-votes";
 import { hasLaunchWeekStarted, launchWeekStartsAt } from "@/lib/launch-week";
 
 export const dynamic = "force-dynamic";
 
 function isMissingTable(err: any): boolean {
   return !!err && (err.code === "42P01" || /relation .* does not exist/i.test(err.message || ""));
-}
-
-async function recount(db: ReturnType<typeof createServiceRoleClient>, launchId: string): Promise<number> {
-  const { count } = await db
-    .from("project_upvotes")
-    .select("*", { count: "exact", head: true })
-    .eq("project_launch_id", launchId);
-  const n = count || 0;
-  await db.from("project_launches").update({ upvote_count: n }).eq("id", launchId);
-  return n;
 }
 
 // POST /api/launches/[id]/upvote — add the current user's upvote (idempotent).
@@ -48,19 +39,15 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     return NextResponse.json({ error: "not_started", startsAt: launchWeekStartsAt(launch.launch_week) }, { status: 403 });
   }
 
-  const { error } = await db
-    .from("project_upvotes")
-    .insert({ project_launch_id: launchId, voter_id: user.id });
-
-  if (error && error.code !== "23505") {
-    // 23505 = unique violation → already upvoted, treat as success (idempotent).
+  const error = await addUpvote(db, launchId, user.id);
+  if (error) {
     if (isMissingTable(error)) return NextResponse.json({ error: "unavailable" }, { status: 503 });
     if (error.code === "23503") return NextResponse.json({ error: "not_found" }, { status: 404 });
     console.error("[upvote] insert error:", error);
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 
-  const upvoteCount = await recount(db, launchId);
+  const upvoteCount = await recountUpvotes(db, launchId);
   return NextResponse.json({ upvoteCount, voted: true });
 }
 
@@ -87,6 +74,6 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 
-  const upvoteCount = await recount(db, launchId);
+  const upvoteCount = await recountUpvotes(db, launchId);
   return NextResponse.json({ upvoteCount, voted: false });
 }

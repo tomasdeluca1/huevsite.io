@@ -101,7 +101,36 @@ test("Builders Hunt retries the selected sort and only shows empty after success
   assert.deepEqual(requests.map((params) => params.get("sort")), ["top", "top"]);
   assert.equal(alert(), null);
   assert.ok(text().includes(feed.launchesEmptyTitle));
-  for (const label of ["Trending", "Top voted", "Recent"]) assert.ok(text().includes(label));
+});
+
+test("the sort is a compact selector that reloads the list", async (t) => {
+  freeze(t);
+  const { window, container, requests } = await renderFeed(t, "?sort=top", server);
+  const trigger = container.querySelector<HTMLButtonElement>(`button[aria-label="${feed.sortLabel}: Top voted"]`)!;
+  assert.ok(trigger, "it opens on ?sort=");
+  await act(async () => trigger.click());
+  const options = Array.from(window.document.querySelectorAll<HTMLElement>('[role="option"]'));
+  assert.deepEqual(options.map((option) => option.textContent), ["Trending", "Top voted", "Recent"]);
+  await act(async () => options[2].click());
+  assert.equal(requests.at(-1)!.get("sort"), "new");
+});
+
+test("the stack chips stay behind the Filters button, which shows the active one", async (t) => {
+  freeze(t);
+  const { container, button, click, text } = await renderFeed(t, "", () => Response.json({
+    week: "2026-W53", currentWeek: "2026-W53", votedIds: [], weeks: [], nextWeek: null,
+    launches: [{ ...item("one", "2026-W53"), stack: ["React"] }, { ...item("two", "2026-W53"), stack: ["Rust"] }],
+  }));
+  const group = () => container.querySelector(`[role="group"][aria-label="${feed.stackLabel}"]`);
+  assert.equal(group(), null);
+  await click(feed.filters);
+  assert.ok(group());
+  await click("Rust");
+  assert.equal(text().includes("Build one"), false);
+  assert.match(text(), /Build two/);
+  assert.equal(button(`${feed.filters}: Rust`)?.getAttribute("aria-expanded"), "true");
+  await click(feed.filterStackAll);
+  assert.match(text(), /Build one/);
 });
 
 const item = (id: string, launchWeek: string) => ({
@@ -126,7 +155,7 @@ test("the feed opens on the current week, with the scheduled count and a way to 
   const { container, requests, text } = await renderFeed(t, "", server);
   assert.equal(requests[0].has("week"), false);
   assert.match(text(), /Build 2026-W53/);
-  assert.ok(text().includes(feed.launchesOfWeek));
+  assert.deepEqual(Array.from(container.querySelectorAll("main h1, main h2")).map((el) => el.textContent), [feed.title, "Build 2026-W53"], "one title, then the list");
   assert.match(text(), /2 builds are scheduled for next week/);
   const cta = container.querySelector('a[href="/dashboard?launch=next"]');
   assert.equal(cta?.textContent, feed.scheduleCta);
@@ -136,7 +165,7 @@ test("the feed opens on the current week, with the scheduled count and a way to 
 test("past weeks can be picked from the feed, and coming back is one click", async (t) => {
   freeze(t);
   const { window, container, requests, click, text } = await renderFeed(t, "", server);
-  const trigger = container.querySelector<HTMLButtonElement>(`button[aria-label="${feed.weekSelectLabel}"]`)!;
+  const trigger = container.querySelector<HTMLButtonElement>(`button[aria-label="${feed.weekSelectLabel}: This week"]`)!;
   assert.ok(trigger, "the history selector is on the page");
   await act(async () => trigger.click());
   const options = Array.from(window.document.querySelectorAll<HTMLElement>('[role="option"]'));
@@ -146,7 +175,7 @@ test("past weeks can be picked from the feed, and coming back is one click", asy
   assert.equal(requests.at(-1)!.get("week"), "2026-W52");
   assert.equal(window.location.search, "?week=2026-W52");
   assert.match(text(), /Build 2026-W52/);
-  assert.ok(text().includes(feed.weekPastTitle));
+  assert.match(text(), /You're viewing the week of Dec 21 – Dec 27\./);
   assert.equal(text().includes("scheduled for next week"), false);
 
   await click(feed.weekBack);

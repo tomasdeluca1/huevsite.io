@@ -4,6 +4,7 @@ import { launchLiveAt, launchQuotas, weeklyLaunchQuota, type LaunchQuotas, type 
 import { resolveProjectIcon } from "@/lib/brand-logo-storage";
 import { faviconToPersist, hiResFaviconUrl, isAutomaticIcon, isStoredLogo } from "@/lib/favicon";
 import { parseLaunchSort, sortLaunches, type LaunchSort } from "@/lib/launch-sort";
+import { addOwnVote } from "@/lib/launch-votes";
 
 export type { LaunchSort };
 export { parseLaunchSort };
@@ -305,6 +306,7 @@ export async function getLaunchStatus(userId: string, now = new Date()): Promise
 
   const withLaunch = (quota: WeeklyQuota): SlotStatus => {
     const launch = existing.get(quota.existingLaunchId ?? "");
+    const started = !!launch && hasLaunchWeekStarted(launch.launchWeek, now);
     return {
       ...quota,
       launch: launch
@@ -313,8 +315,9 @@ export async function getLaunchStatus(userId: string, now = new Date()): Promise
             title: launch.title,
             link: launch.link,
             faviconUrl: launch.faviconUrl,
-            upvoteCount: launch.upvoteCount,
-            scheduledFor: hasLaunchWeekStarted(launch.launchWeek, now) ? null : launchWeekStartsAt(launch.launchWeek),
+            // El voto propio de un agendado ya está guardado, pero no cuenta hasta su lunes.
+            upvoteCount: started ? launch.upvoteCount : 0,
+            scheduledFor: started ? null : launchWeekStartsAt(launch.launchWeek),
           }
         : null,
     };
@@ -378,7 +381,8 @@ const USER_WEEK_INDEX = "uq_project_launches_user_week";
 
 /**
  * Create a launch row for a project block. `week` is the target week: the
- * current one goes live now, a later one stays hidden until its Monday.
+ * current one goes live now, a later one stays hidden until its Monday. The
+ * builder's own vote is added here, so the API and the MCP both get it.
  */
 export async function createLaunch(
   blockId: string,
@@ -442,6 +446,8 @@ export async function createLaunch(
     throw error;
   }
 
+  // Antes que el logo, que puede tardar segundos.
+  await addOwnVote(db, inserted.id, userId);
   await saveLaunchIcon(db, blockId, userId, block.data, resolveIcon);
 
   return { ok: true, launchId: inserted.id };

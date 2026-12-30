@@ -9,6 +9,10 @@ import { GET as GET_FEED, POST } from "@/app/api/launches/route";
 import { GET as GET_QUOTA } from "@/app/api/launches/quota/route";
 import { createLaunch } from "@/lib/launch-service";
 import { DELETE as UNVOTE, POST as VOTE } from "@/app/api/launches/[id]/upvote/route";
+import { createSupabaseMcpStore } from "@/lib/mcp/supabase-store";
+import { announceLaunch } from "@/lib/mcp/tools";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { applyOwnVote, findMissingOwnVotes } from "@/scripts/backfill-own-votes";
 
 // El camino entero (ruta + servicio) contra un PostgREST mínimo en memoria.
 
@@ -19,7 +23,7 @@ const NEXT_MONDAY = "2026-12-21T00:00:00.000Z"; // 2026-W52
 
 type Launch = { id: string; block_id: string; user_id: string; launch_week: string; launched_at: string; upvote_count?: number; scheduled?: boolean };
 
-function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[], insertError = null as null | { code: string; message: string } } = {}) {
+function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[], insertError = null as null | { code: string; message: string }, voteError = null as null | { code: string; message: string } } = {}) {
   const env = process.env;
   process.env = {
     ...env,
@@ -68,6 +72,11 @@ function setup(t: TestContext, { pro = [ANA, BETO], launches = [] as Launch[], i
         // El otro pedido ganó la carrera: su fila ya está.
         launches.push({ id: "launch-race", block_id: `${ANA}-b`, user_id: ANA, launch_week: "2026-W51", launched_at: WEDNESDAY });
         return Response.json(insertError, { status: 409 });
+      }
+      const vote = table === "project_upvotes" ? JSON.parse(String(init.body)) : null;
+      if (vote && voteError) return Response.json(voteError, { status: 500 });
+      if (vote && upvotes.some((other) => other.project_launch_id === vote.project_launch_id && other.voter_id === vote.voter_id)) {
+        return Response.json({ code: "23505", message: "duplicate key value violates unique constraint" }, { status: 409 });
       }
       const row = { id: `launch-${launches.length + 1}`, launched_at: new Date().toISOString(), ...JSON.parse(String(init.body)) };
       rows.push(row);
@@ -290,16 +299,91 @@ test("the vote is rejected before the launch week starts and accepted from Monda
     assert.equal(early.status, 403);
     assert.deepEqual(await early.json(), { error: "not_started", startsAt: NEXT_MONDAY });
   }
-  assert.equal(upvotes.length, 0);
+  assert.deepEqual(upvotes.map((row) => row.voter_id), [ANA], "only the vote saved when scheduling");
   assert.equal((await vote(BETO, "nope")).status, 404);
   assert.equal((await vote(null, "launch-1")).status, 401);
 
   travel(NEXT_MONDAY);
   const onTime = await vote(BETO, "launch-1");
   assert.equal(onTime.status, 200);
-  assert.deepEqual(await onTime.json(), { upvoteCount: 1, voted: true });
+  assert.deepEqual(await onTime.json(), { upvoteCount: 2, voted: true });
+  assert.equal(launches[0].upvote_count, 2);
+  assert.deepEqual(await (await unvote(BETO, "launch-1")).json(), { upvoteCount: 1, voted: false });
+});
+
+test("launching adds the builder's own vote once, and voting again changes nothing", async (t) => {
+  const { launch, feed, vote, unvote, upvotes, launches } = setup(t);
+  await launch(ANA, "a");
+  assert.deepEqual(upvotes.map((row) => [row.project_launch_id, row.voter_id]), [["launch-1", ANA]]);
   assert.equal(launches[0].upvote_count, 1);
-  assert.deepEqual(await (await unvote(BETO, "launch-1")).json(), { upvoteCount: 0, voted: false });
+
+  const mine = await (await feed(ANA)).json();
+  assert.deepEqual([mine.votedIds, mine.launches[0].upvoteCount], [["launch-1"], 1], "the owner sees it marked");
+  assert.deepEqual((await (await feed(BETO)).json()).votedIds, []);
+
+  const again = await vote(ANA, "launch-1");
+  assert.deepEqual([again.status, await again.json()], [200, { upvoteCount: 1, voted: true }]);
+  assert.equal(upvotes.length, 1);
+
+  assert.equal((await launch(ANA, "a")).status, 409);
+  assert.equal(upvotes.length, 1, "a rejected launch adds no vote");
+  assert.deepEqual(await (await unvote(ANA, "launch-1")).json(), { upvoteCount: 0, voted: false }, "and it can be taken back");
+});
+
+test("a scheduled build keeps its own vote hidden until Monday, then shows it already counted", async (t) => {
+  const { launch, feed, quota, vote, upvotes, travel } = setup(t);
+  await launch(ANA, "a", "2026-W52");
+  assert.equal(upvotes.length, 1);
+
+  travel("2026-12-20T23:59:59.999Z");
+  const before = await (await feed(ANA, "?week=2026-W52")).json();
+  assert.deepEqual([before.launches, before.votedIds], [[], []]);
+  assert.equal((await (await quota(ANA)).json()).nextWeekQuota.launch.upvoteCount, 0);
+  assert.equal((await vote(ANA, "launch-1")).status, 403, "the manual vote still waits");
+
+  travel(NEXT_MONDAY);
+  const after = await (await feed(ANA)).json();
+  assert.deepEqual([after.launches[0].upvoteCount, after.votedIds], [1, ["launch-1"]]);
+});
+
+test("the launch goes through when its own vote cannot be saved", async (t) => {
+  const { launch, launches, upvotes } = setup(t, { voteError: { code: "XX000", message: "boom" } });
+  const logged = t.mock.method(console, "error", () => {});
+  const response = await launch(ANA, "a");
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).launchId, "launch-1");
+  assert.deepEqual([launches.length, upvotes.length], [1, 0]);
+  assert.match(String(logged.mock.calls[0].arguments[0]), /voto propio al postular.*boom/);
+});
+
+test("announce_launch on the MCP adds the own vote too", async (t) => {
+  const { launches, upvotes, blocks } = setup(t);
+  const project = { ...blocks[0], id: "0f8fad5b-d9cb-469f-a165-70867728950e" };
+  blocks.push(project);
+  const store = { ...createSupabaseMcpStore(), getProfile: async () => ({ id: ANA, subscription_tier: "pro" }) } as never;
+  const result = await announceLaunch(store, ANA, { project_id: project.id });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.deepEqual(upvotes.map((row) => [row.project_launch_id, row.voter_id]), [["launch-1", ANA]]);
+  assert.equal(launches[0].upvote_count, 1);
+});
+
+test("the own vote backfill finds what is missing, skips closed weeks by default and can run twice", async (t) => {
+  const old = (id: string, user_id: string, launch_week: string): Launch =>
+    ({ id, block_id: `${user_id}-a`, user_id, launch_week, launched_at: WEDNESDAY, upvote_count: 0 });
+  const { launches, upvotes } = setup(t, { launches: [old("closed", ANA, "2026-W50"), old("open", ANA, "2026-W51"), old("voted", BETO, "2026-W51")] });
+  upvotes.push({ project_launch_id: "voted", voter_id: BETO }, { project_launch_id: "open", voter_id: BETO });
+  const db = createServiceRoleClient();
+  const ids = async (options?: { all: boolean }) => (await findMissingOwnVotes(db, options)).map((row) => row.id);
+
+  assert.deepEqual(await ids(), ["open"]);
+  assert.deepEqual(await ids({ all: true }), ["closed", "open"]);
+  assert.equal(upvotes.length, 2, "looking writes nothing");
+
+  const [open] = await findMissingOwnVotes(db);
+  assert.equal(await applyOwnVote(db, open), 2);
+  assert.equal(await applyOwnVote(db, open), 2);
+  assert.equal(launches[1].upvote_count, 2);
+  assert.deepEqual(await ids(), []);
 });
 
 test("the quota endpoint and the feed tell the UI about both slots", async (t) => {
@@ -323,7 +407,7 @@ test("the quota endpoint and the feed tell the UI about both slots", async (t) =
   await launch(ANA, "a");
   const used = { ...free, used: 1, blockedBy: "weekly_limit", nextAvailableAt: NEXT_MONDAY, existingLaunchId: "launch-1" };
   const slotLaunch = (n: string, extra: object) => ({
-    title: n, link: `https://${n}.dev`, faviconUrl: `https://www.google.com/s2/favicons?domain=${n}.dev&sz=128`, upvoteCount: 0, ...extra,
+    title: n, link: `https://${n}.dev`, faviconUrl: `https://www.google.com/s2/favicons?domain=${n}.dev&sz=128`, upvoteCount: 1, ...extra,
   });
   assert.deepEqual(await (await quota(ANA)).json(), {
     isPro: true,
@@ -337,7 +421,7 @@ test("the quota endpoint and the feed tell the UI about both slots", async (t) =
 
   await launch(ANA, "b", "2026-W52");
   const both = await (await quota(ANA)).json();
-  assert.deepEqual(both.nextWeekQuota.launch, slotLaunch("b", { id: "launch-2", scheduledFor: NEXT_MONDAY }), "the owner sees it, marked as scheduled");
+  assert.deepEqual(both.nextWeekQuota.launch, slotLaunch("b", { id: "launch-2", scheduledFor: NEXT_MONDAY, upvoteCount: 0 }), "the owner sees it, marked as scheduled");
   assert.equal(both.weeklyQuota.nextAvailableAt, "2026-12-28T00:00:00.000Z");
 });
 

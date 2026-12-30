@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowUpRight, ChevronUp } from "lucide-react";
 import { BuilderAvatar } from "@/components/discovery/BuilderAvatar";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
 import { ProductFavicon } from "@/components/discovery/ProductFavicon";
 import { WeekBadge } from "@/components/discovery/WeekBadge";
-import { CARD, FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/classes";
+import { CARD, FOCUS_RING, SECONDARY_BUTTON } from "@/components/ui/classes";
 import type { BuildWinnerItem } from "@/lib/build-winner-service";
 import { buildersHuntHref } from "@/lib/outbound-utm";
 import { safeHref } from "@/lib/safe-url";
@@ -21,7 +22,7 @@ export function BuildsHistory({ builds }: { builds: BuildWinnerItem[] }) {
       <div className="rounded-2xl border border-dashed border-white/15 px-6 py-14 text-center">
         <h2 className="text-balance text-xl font-extrabold tracking-tight text-white">{t("buildsEmptyTitle")}</h2>
         <p className="mx-auto mt-2 max-w-sm text-pretty text-sm leading-relaxed text-white/65">{t("buildsEmptyBody")}</p>
-        <Link href="/feed" className={`${PRIMARY_BUTTON} mt-6`}>{t("buildsEmptyCta")}</Link>
+        <DiscoveryLink section="hunt" variant="card-cta" className="mt-6" />
       </div>
     );
   }

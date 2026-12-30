@@ -8,6 +8,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { profileService } from "@/lib/profile-service";
 import { TasteBoardEditor } from "@/components/taste/TasteBoardEditor";
 import { blockToSuggestion, isMissingSchema } from "@/lib/taste-master";
+import { discoveryHref } from "@/lib/discovery-nav";
 import { isReservedUsername } from "@/lib/reserved-usernames";
 import { safeInternalPath } from "@/lib/safe-url";
 
@@ -50,7 +51,7 @@ export default async function TasteEditorPage({ params }: { params: { username: 
     );
   }
   if (author?.community_role !== "taste_master") {
-    redirect(safeInternalPath(`/${encodeURIComponent(username)}`, "/explore"));
+    redirect(safeInternalPath(`/${encodeURIComponent(username)}`, discoveryHref("explore")));
   }
 
   const profile = await profileService.getProfile(username);

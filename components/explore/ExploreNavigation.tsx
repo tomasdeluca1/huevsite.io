@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight, Compass, ArrowLeft, ArrowRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
+import { discoveryHref } from "@/lib/discovery-nav";
+import { isPlatformHost } from "@/lib/platform-host";
 
 export function ExploreNavigation({ currentUsername, isCustomDomain = false }: { currentUsername: string; isCustomDomain?: boolean }) {
     const t = useTranslations("explore");
+    const td = useTranslations("discovery");
     const router = useRouter();
     const [list, setList] = useState<string[]>([]);
     const [index, setIndex] = useState(-1);
@@ -42,14 +45,7 @@ export function ExploreNavigation({ currentUsername, isCustomDomain = false }: {
     }, [currentUsername]);
 
     const navigateToProfile = (username: string) => {
-        const isReserved = [
-            'huevsite.io',
-            'www.huevsite.io',
-            'localhost:3000',
-            'huevsite-io.vercel.app'
-        ].includes(window.location.hostname) || window.location.hostname.endsWith('.vercel.app');
-
-        if (isReserved) {
+        if (isPlatformHost(window.location.host)) {
             router.push(`/${username}`);
         } else {
             window.location.href = `https://huevsite.io/${username}`;
@@ -89,31 +85,21 @@ export function ExploreNavigation({ currentUsername, isCustomDomain = false }: {
                 <div className="h-8 w-px bg-white/10" />
 
                 {/* Explorer & Progress */}
-                <button
-                    onClick={() => {
-                        const isReserved = [
-                            'huevsite.io',
-                            'www.huevsite.io',
-                            'localhost:3000',
-                            'huevsite-io.vercel.app'
-                        ].includes(window.location.hostname) || window.location.hostname.endsWith('.vercel.app');
-                        
-                        if (isReserved) {
-                            router.push('/explore');
-                        } else {
-                            window.location.href = 'https://huevsite.io/explore';
-                        }
+                <DiscoveryLink
+                    section="explore"
+                    variant="stacked"
+                    onClick={(event) => {
+                        if (isPlatformHost(window.location.host)) return;
+                        event.preventDefault();
+                        window.location.href = `https://huevsite.io${discoveryHref("explore")}`;
                     }}
-                    className="flex flex-col items-center px-4 hover:bg-white/5 py-2 rounded-2xl transition-colors group"
+                    className="px-4 py-2 hover:bg-white/5"
                 >
-                    <Compass size={18} className="text-[var(--text-muted)] group-hover:text-[var(--accent)] group-hover:rotate-12 transition-all mb-1" />
-                    <div className="flex flex-col items-center">
-                        <span className="text-[9px] font-black uppercase tracking-[0.2em] text-[var(--text-muted)]">{t("navExploreLabel")}</span>
-                        <span className="text-[10px] font-mono text-[var(--text-dim)] bg-white/5 px-2 py-0.5 rounded-full mt-1 border border-white/5">
-                            {index + 1} <span className="opacity-40">/</span> {list.length}
-                        </span>
-                    </div>
-                </button>
+                    {td("navExplore")}
+                    <span className="text-[10px] font-mono text-[var(--text-dim)] bg-white/5 px-2 py-0.5 rounded-full border border-white/5">
+                        {index + 1} <span className="opacity-40">/</span> {list.length}
+                    </span>
+                </DiscoveryLink>
 
                 <div className="h-8 w-px bg-white/10" />
 

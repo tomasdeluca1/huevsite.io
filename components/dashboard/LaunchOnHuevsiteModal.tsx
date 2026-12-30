@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, CalendarClock, Check, ChevronRight, ChevronUp, Rocket, X } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, ChevronRight, ChevronUp, Rocket, X } from "lucide-react";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
 import { ProductFavicon } from "@/components/discovery/ProductFavicon";
 import { ShareActionBar } from "@/components/share/ShareActionBar";
 import { FOCUS_RING, SECONDARY_BUTTON } from "@/components/ui/classes";
 import { useDialog } from "@/components/ui/useDialog";
+import { discoveryHref } from "@/lib/discovery-nav";
 import { WEEKLY_LAUNCH_LIMIT_CODE, formatLaunchDate, launchQuotas } from "@/lib/launch-limit";
 import type { LaunchStatus, SlotLaunch, SlotStatus } from "@/lib/launch-service";
 import {
@@ -247,9 +249,15 @@ function SubmitBuildDialog({
     />
   );
   const viewLink = (id: string, main = false) => (
-    <Link href={`/feed?launch=${id}`} className={main ? primary : `${SECONDARY_BUTTON} w-full`} style={main ? primaryStyle : undefined}>
-      {t("view")} <ArrowUpRight size={15} aria-hidden />
-    </Link>
+    <DiscoveryLink
+      section="hunt"
+      href={`${discoveryHref("hunt")}?launch=${id}`}
+      variant={main ? "card-cta" : "ghost"}
+      className={main ? "min-h-12 w-full" : "w-full"}
+      style={main ? primaryStyle : undefined}
+    >
+      {t("view")}
+    </DiscoveryLink>
   );
 
   let content: ReactNode;

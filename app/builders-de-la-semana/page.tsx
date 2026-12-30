@@ -8,6 +8,7 @@ import { getBdlsSlugIndex } from "@/lib/blog-data";
 import { HallOfFameTabs } from "@/components/discovery/HallOfFameTabs";
 import { getAllBuildWinners } from "@/lib/build-winner-service";
 import { FOCUS_RING } from "@/components/ui/classes";
+import { discoveryHref } from "@/lib/discovery-nav";
 import { getLocale } from "@/lib/locale";
 import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
@@ -82,10 +83,10 @@ export default async function BuildersDeLaSemanaPage({ searchParams }: { searchP
       />
       <DiscoveryHeader currentUserId={user?.id ?? null} username={username} />
 
-      <div className="mx-auto max-w-4xl px-6 pb-24 pt-6">
+      <div className="page-enter mx-auto max-w-4xl px-6 pb-24 pt-6">
         <BackButton
           label={t("back")}
-          fallbackHref="/leaderboard"
+          fallbackHref={discoveryHref("ranking")}
           className={`inline-flex min-h-11 items-center gap-2 rounded-lg text-[13px] font-bold text-white/65 transition-colors hover:text-white ${FOCUS_RING}`}
         />
 

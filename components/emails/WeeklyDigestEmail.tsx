@@ -78,7 +78,7 @@ export const WeeklyDigestEmail: React.FC<WeeklyDigestEmailProps> = ({
     <EmailButton
       href={`${SITE}/leaderboard?utm_source=email&utm_medium=email&utm_campaign=weekly-digest&utm_content=leaderboard`}
     >
-      Ver el leaderboard
+      Ver el ranking
     </EmailButton>
 
     {weekLaunches.length > 0 && (

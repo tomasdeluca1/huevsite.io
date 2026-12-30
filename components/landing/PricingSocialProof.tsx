@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Quote, ArrowUpRight } from "lucide-react";
 import { getFeaturedTestimonials } from "@/lib/testimonial-service";
+import { discoveryHref } from "@/lib/discovery-nav";
 import { safeInternalPath } from "@/lib/safe-url";
 
 /** Server-rendered: reuse moderated testimonials, never imply a paid endorsement. */
@@ -25,7 +26,7 @@ export async function PricingSocialProof() {
             <Quote aria-hidden="true" size={22} className="text-[var(--accent)]" />
             <blockquote className="w-full break-words text-sm leading-relaxed text-[var(--text-dim)]">{testimonial.quote}</blockquote>
             <figcaption className="mt-auto w-full border-t border-white/10 pt-4">
-              <Link href={safeInternalPath(`/${encodeURIComponent(testimonial.username)}`, "/explore")} className="group flex min-h-[44px] items-center justify-between gap-3 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
+              <Link href={safeInternalPath(`/${encodeURIComponent(testimonial.username)}`, discoveryHref("explore"))} className="group flex min-h-[44px] items-center justify-between gap-3 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-white underline-offset-4 group-hover:underline">{testimonial.name || testimonial.username}</span>
                   <span className="block truncate font-mono text-xs text-[var(--text-dim)]">@{testimonial.username}</span>

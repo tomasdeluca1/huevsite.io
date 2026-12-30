@@ -2,12 +2,13 @@
 
 import { useMemo, type MouseEventHandler } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ArrowRight, Compass, Pencil, Rocket, Trophy } from "lucide-react";
+import { ArrowRight, Pencil, Rocket } from "lucide-react";
 import { getContrastColor, type BlockType, type ProfileData } from "@/lib/profile-types";
 import { getBadgeProgress, summarizeQuests, type QuestAction } from "@/lib/badge-progress";
 import type { ProfilePulse } from "@/app/api/profile/pulse/route";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
+import { DISCOVERY_SECTIONS } from "@/lib/discovery-nav";
 import { DashboardSponsor, useWeeklySponsor } from "./DashboardSponsor";
 import { PendingSuggestionBanner } from "@/components/dashboard/PendingSuggestionBanner";
 
@@ -39,7 +40,6 @@ function ctaLabel(action: QuestAction | undefined, t: (key: string) => string) {
 export function DashboardHome({ profile, pulse, visibleBlockCount, onEdit, onAddBlock, onEditProfile, onShare, onUpgrade, onScoreInfo, onOpenStats, onSubmitBuild }: Props) {
   const t = useTranslations("dashboard.shell");
   const tb = useTranslations("dashboard.submitBuild");
-  const td = useTranslations("discovery");
   const router = useRouter();
   const sponsor = useWeeklySponsor();
   const ink = getContrastColor(profile.accentColor);
@@ -72,7 +72,7 @@ export function DashboardHome({ profile, pulse, visibleBlockCount, onEdit, onAdd
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 md:space-y-8">
+    <div className="page-enter mx-auto max-w-5xl space-y-6 md:space-y-8">
       <header>
         <p className="mb-2 text-sm text-white/60">{t("tabHome")}</p>
         <h1 className="text-balance break-words text-3xl font-extrabold tracking-tight text-white md:text-4xl">{t("homeWelcome", { name: profile.displayName || profile.username })}</h1>
@@ -129,10 +129,8 @@ export function DashboardHome({ profile, pulse, visibleBlockCount, onEdit, onAdd
             <button type="button" onClick={(event) => run(event.currentTarget)} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--accent)]">{ctaLabel(top?.action, t)}<ArrowRight size={14} /></button>
           </section>
 
-          <nav aria-label={t("homeCommunity")} className="flex flex-wrap gap-x-5 gap-y-1">
-            {[{ href: "/feed", label: "navBuildersHunt", Icon: Rocket }, { href: "/explore", label: "navExplore", Icon: Compass }, { href: "/leaderboard", label: "navRanking", Icon: Trophy }].map(({ href, label, Icon }) => (
-              <Link key={href} href={href} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-white/60 hover:text-white"><Icon size={14} />{td(label)}</Link>
-            ))}
+          <nav aria-label={t("homeCommunity")} className="relative z-0 flex flex-wrap justify-start gap-2 border-0 bg-transparent p-0 backdrop-blur-none">
+            {DISCOVERY_SECTIONS.map(({ id }) => <DiscoveryLink key={id} section={id} variant="pill" />)}
           </nav>
         </div>
         <DashboardSponsor sponsor={sponsor} />

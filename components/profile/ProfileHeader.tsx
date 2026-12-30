@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Share2 } from "lucide-react";
+import { DiscoveryLink } from "@/components/discovery/DiscoveryLink";
 import { ShareProfileModal } from "@/components/share/ShareProfileModal";
 import { Logo } from "@/components/brand/Logo";
 
@@ -38,12 +39,7 @@ export function ProfileHeader({
           <Link href="/" className="shrink-0" aria-label="huevsite.io">
             <Logo className="h-6 w-auto md:h-7" />
           </Link>
-          <Link
-            href="/explore"
-            className="hidden text-sm font-semibold text-white/45 transition-colors hover:text-white sm:inline"
-          >
-            Explorar
-          </Link>
+          <DiscoveryLink section="explore" className="hidden sm:inline-flex" />
         </div>
 
         <div className="flex items-center gap-2">

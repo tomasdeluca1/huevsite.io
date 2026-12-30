@@ -23,7 +23,7 @@ function render(props: Partial<Parameters<typeof CommunityProof>[0]> = {}, local
     {
       locale,
       timeZone: "UTC",
-      messages: { landing: (locale === "en" ? en : es).landing },
+      messages: { landing: (locale === "en" ? en : es).landing, discovery: (locale === "en" ? en : es).discovery },
       children: createElement(CommunityProof, {
         totalBuilders: 0,
         projectCount: 0,

@@ -1,0 +1,42 @@
+{
+  "route": "/",
+  "run": 6,
+  "cls": 0.0002138779623480218,
+  "events": [
+    {
+      "timestampUs": 4007317064,
+      "score": 0.0002138779623480218,
+      "hadRecentInput": true,
+      "isMainFrame": true,
+      "affectedNodes": [
+        {
+          "selector": "div.landing > header.border-b > div.max-w-[1440px] > div.flex",
+          "previousRect": [
+            195,
+            20,
+            193,
+            31
+          ],
+          "currentRect": [
+            186,
+            20,
+            202,
+            31
+          ]
+        }
+      ]
+    }
+  ],
+  "audit": [
+    {
+      "score": 0.0002138779623480218,
+      "selector": "div.landing > header.border-b > div.max-w-[1440px] > div.flex",
+      "possibleCauses": [
+        {
+          "cause": "Web font loaded",
+          "selector": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,197 @@
+{
+  "target": "local",
+  "origin": "http://localhost:3000",
+  "date": "2026-12-14T15:56:40.025Z",
+  "node": "v22.24.0",
+  "runsPerPage": 5,
+  "cookies": {
+    "NEXT_LOCALE": "en",
+    "hv_hero_variant": "identity"
+  },
+  "pages": {
+    "/": {
+      "runs": [
+        {
+          "performance": 61,
+          "lcpMs": 6774.647249999999,
+          "tbtMs": 340.5,
+          "cls": 0,
+          "jsGzipKB": 448.605,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 2691.5
+        },
+        {
+          "performance": 85,
+          "lcpMs": 3656.6970000000006,
+          "tbtMs": 211.5,
+          "cls": 0,
+          "jsGzipKB": 448.63,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 2785.5
+        },
+        {
+          "performance": 81,
+          "lcpMs": 3944.406,
+          "tbtMs": 269.5925000000002,
+          "cls": 0,
+          "jsGzipKB": 448.64,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 2959.5
+        },
+        {
+          "performance": 83,
+          "lcpMs": 3795.120000000001,
+          "tbtMs": 239.5,
+          "cls": 0,
+          "jsGzipKB": 448.642,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 2977.5
+        },
+        {
+          "performance": 60,
+          "lcpMs": 7076.6675,
+          "tbtMs": 351.11650000000054,
+          "cls": 0,
+          "jsGzipKB": 448.632,
+          "scripts": 20,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 2493.5
+        }
+      ],
+      "summary": {
+        "performance": {
+          "median": 81,
+          "min": 60,
+          "max": 85
+        },
+        "lcpMs": {
+          "median": 3944.406,
+          "min": 3656.6970000000006,
+          "max": 7076.6675
+        },
+        "tbtMs": {
+          "median": 269.5925000000002,
+          "min": 211.5,
+          "max": 351.11650000000054
+        },
+        "cls": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "jsGzipKB": {
+          "median": 448.632,
+          "min": 448.605,
+          "max": 448.642
+        }
+      }
+    },
+    "/tomidelu": {
+      "runs": [
+        {
+          "performance": 59,
+          "lcpMs": 13224.334500000004,
+          "tbtMs": 373,
+          "cls": 0,
+          "jsGzipKB": 493.15,
+          "scripts": 26,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 2974
+        },
+        {
+          "performance": 66,
+          "lcpMs": 12564.752499999997,
+          "tbtMs": 341,
+          "cls": 0,
+          "jsGzipKB": 493.142,
+          "scripts": 26,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 3003.5
+        },
+        {
+          "performance": 61,
+          "lcpMs": 13113.894,
+          "tbtMs": 339,
+          "cls": 0,
+          "jsGzipKB": 493.14,
+          "scripts": 26,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 3007
+        },
+        {
+          "performance": 62,
+          "lcpMs": 11426.843799999999,
+          "tbtMs": 487,
+          "cls": 0,
+          "jsGzipKB": 493.142,
+          "scripts": 26,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 2783.5
+        },
+        {
+          "performance": 57,
+          "lcpMs": 13133.8565,
+          "tbtMs": 438,
+          "cls": 0,
+          "jsGzipKB": 493.115,
+          "scripts": 26,
+          "missingScripts": 0,
+          "chrome": "Chrome/156.0.8078.47",
+          "lighthouse": "13.0.1",
+          "benchmarkIndex": 2846.5
+        }
+      ],
+      "summary": {
+        "performance": {
+          "median": 61,
+          "min": 57,
+          "max": 66
+        },
+        "lcpMs": {
+          "median": 13113.894,
+          "min": 11426.843799999999,
+          "max": 13224.334500000004
+        },
+        "tbtMs": {
+          "median": 373,
+          "min": 339,
+          "max": 487
+        },
+        "cls": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "jsGzipKB": {
+          "median": 493.142,
+          "min": 493.115,
+          "max": 493.15
+        }
+      }
+    }
+  },
+  "buildSeconds": 40.303320500999995,
+  "elapsedSeconds": 136.12803131299998
+}

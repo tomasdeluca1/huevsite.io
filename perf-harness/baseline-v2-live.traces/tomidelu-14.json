@@ -1,0 +1,70 @@
+{
+  "route": "/tomidelu",
+  "run": 14,
+  "cls": 1.0011658721313488,
+  "events": [
+    {
+      "timestampUs": 4310004065,
+      "score": 1,
+      "hadRecentInput": true,
+      "isMainFrame": true,
+      "affectedNodes": [
+        {
+          "selector": "body.antialiased > div.landing > main.min-h-screen",
+          "previousRect": [
+            50,
+            0,
+            312,
+            823
+          ],
+          "currentRect": [
+            0,
+            0,
+            412,
+            823
+          ]
+        }
+      ]
+    },
+    {
+      "timestampUs": 4310020386,
+      "score": 0.001165872131348826,
+      "hadRecentInput": true,
+      "isMainFrame": true,
+      "affectedNodes": [
+        {
+          "selector": "div.order-2 > div.relative > div.flex > div.min-w-0",
+          "previousRect": [
+            26,
+            76,
+            252,
+            26
+          ],
+          "currentRect": [
+            76,
+            76,
+            202,
+            26
+          ]
+        }
+      ]
+    }
+  ],
+  "audit": [
+    {
+      "score": 1,
+      "selector": "body.antialiased > div.landing > main.min-h-screen",
+      "possibleCauses": []
+    },
+    {
+      "score": 0.001165872131348826,
+      "selector": "div.order-2 > div.relative > div.flex > div.min-w-0",
+      "possibleCauses": [
+        {
+          "cause": "Media element lacking an explicit size",
+          "selector": "div.order-2 > div.relative > div.flex > img.h-7"
+        }
+      ]
+    }
+  ]
+}

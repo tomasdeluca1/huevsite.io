@@ -8,6 +8,8 @@ import { createRoot } from "react-dom/client";
 import { createClient } from "@/lib/supabase/client";
 import messages from "@/messages/en.json";
 import FeedPageClient from "@/app/feed/FeedPageClient";
+import { featuredFallback } from "@/lib/featured-fallback";
+import { parseSponsor } from "@/lib/sponsor";
 
 const { feed, discovery, nav, shared } = messages;
 
@@ -202,12 +204,30 @@ test("old links keep working: ?week= opens that week, ?launch= the one it ran, a
   }
 });
 
-test("the Anti Web Slop block is gone, and its old shared anchor still opens the week's list", async (t) => {
+test("without a featured company there is no slot, and the old #build-of-the-week anchor still opens the week's list", async (t) => {
   freeze(t);
   const { container, text } = await renderFeed(t, "#build-of-the-week", server);
   assert.match(text(), /Build 2026-W53/);
   assert.doesNotMatch(container.innerHTML, /anti ?-?web ?-?slop/i);
-  assert.equal(container.querySelector('a[rel~="sponsored"]'), null, "nothing paid shows without a booking");
+  assert.equal(container.querySelector('a[rel~="sponsored"]'), null);
+});
+
+test("Anti Web Slop shows in the same slot as a paid booking, with its logo and a short tagline", async (t) => {
+  freeze(t);
+  const sponsor = featuredFallback("2026-W53", "en")!;
+  const { container, text } = await renderFeed(t, "", async (params) => Response.json({ ...await server(params).json(), sponsor }));
+  const slots = container.querySelectorAll<HTMLAnchorElement>('a[rel~="sponsored"]');
+  assert.equal(slots.length, 1);
+  assert.match(slots[0].textContent!, /^Featured this week\s*Anti Web Slop/);
+  assert.equal(new URL(slots[0].href).origin, "https://antiwebslop.com");
+  assert.equal(slots[0].querySelector("img")?.getAttribute("src"), sponsor.logo_url);
+  assert.doesNotMatch(text(), /sponsor/i);
+  for (const locale of ["es", "en"] as const) {
+    const creative = featuredFallback("2026-W53", locale)!;
+    assert.deepEqual(parseSponsor({ ...creative }), creative, "it passes the same checks as a booking");
+    assert.ok(creative.tagline.length <= 45, "two lines at most on a phone");
+    assert.doesNotMatch(creative.tagline, /—/);
+  }
 });
 
 test("a paid booking shows above the list as Featured, never as a sponsor", async (t) => {

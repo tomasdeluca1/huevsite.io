@@ -40,8 +40,8 @@ async function getLaunches(t: TestContext, responses: Record<string, Response>, 
     if (url.pathname === "/rest/v1/project_launches") {
       // El feed pide una semana ya empezada; el calendario, solo las semanas.
       const calendar = url.searchParams.get("select") === "launch_week";
-      const current = currentLaunchWeek();
-      assert.equal(url.searchParams.get("launch_week"), calendar ? `lte.${nextLaunchWeek()}` : `eq.${current}`);
+      const week = new URLSearchParams(query).get("week") ?? currentLaunchWeek();
+      assert.equal(url.searchParams.get("launch_week"), calendar ? `lte.${nextLaunchWeek()}` : `eq.${week}`);
     }
     assert.ok(responses[url.pathname], `Unexpected Supabase request: ${url}`);
     return responses[url.pathname].clone();
@@ -95,6 +95,50 @@ test("launches API returns the current week's paid sponsor even with no launches
   const body = await response.json();
   assert.deepEqual(body.sponsor, sponsor);
   assert.equal(body.sort, "trending");
+});
+
+/** El `sponsor` que devuelve el feed en ese momento, con lo que conteste sponsor_bookings. */
+async function featuredAt(t: TestContext, now: string, { query = "", bookings = Response.json([]) } = {}) {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(now) });
+  const response = await getLaunches(t, {
+    "/rest/v1/project_launches": Response.json([]),
+    "/rest/v1/sponsor_bookings": bookings,
+  }, query);
+  assert.equal(response.status, 200);
+  return (await response.json()).sponsor;
+}
+
+test("Anti Web Slop is featured from Monday 2026-12-28 until Monday 2027-01-04, UTC", async (t) => {
+  for (const [now, name] of [
+    ["2026-12-27T23:59:59.999Z", undefined],
+    ["2026-12-28T00:00:00.000Z", "Anti Web Slop"],
+    ["2026-12-30T12:00:00.000Z", "Anti Web Slop"],
+    ["2027-01-03T23:59:59.999Z", "Anti Web Slop"],
+    ["2027-01-04T00:00:00.000Z", undefined],
+  ] as const) {
+    await t.test(now, async (t) => assert.equal((await featuredAt(t, now))?.company_name, name));
+  }
+});
+
+test("Anti Web Slop only shows while looking at its own week", async (t) => {
+  for (const [now, query] of [
+    ["2026-12-30T12:00:00.000Z", "?week=2026-W52"],
+    ["2027-01-05T12:00:00.000Z", "?week=2026-W53"],
+  ]) {
+    await t.test(`${query} at ${now}`, async (t) => assert.equal(await featuredAt(t, now, { query }), undefined));
+  }
+});
+
+test("a paid booking wins over Anti Web Slop, and a failed lookup never shows it instead", async (t) => {
+  const now = "2026-12-30T12:00:00.000Z";
+  const paid = { company_name: "Acme", website_url: "https://acme.test/", logo_url: "https://acme.test/logo.png", tagline: "Build." };
+  await t.test("paid", async (t) => assert.deepEqual(await featuredAt(t, now, { bookings: Response.json([paid]) }), paid));
+  await t.test("failed", async (t) => {
+    const logged = t.mock.method(console, "error", () => {});
+    const bookings = Response.json({ code: "08006", message: "connection failure" }, { status: 500 });
+    assert.equal(await featuredAt(t, now, { bookings }), undefined);
+    assert.match(String(logged.mock.calls[0]?.arguments[0]), /sponsor lookup failed/);
+  });
 });
 
 test("launches API honors sort=top and sort=new within the current week", async (t) => {

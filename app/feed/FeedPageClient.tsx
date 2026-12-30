@@ -443,8 +443,8 @@ function FeedContent({ buildWinner }: FeedPageProps) {
           )}
           <span className="min-w-0 flex-1">
             <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">{t("weeklySponsorLabel")}</span>
-            <span className="mt-0.5 block break-words font-extrabold text-white">{sponsor.company_name}</span>
-            <span className="block break-words text-[13px] text-white/70">{sponsor.tagline}</span>
+            <span className="mt-0.5 block text-balance break-words font-extrabold text-white">{sponsor.company_name}</span>
+            <span className="block text-pretty break-words text-[13px] text-white/70">{sponsor.tagline}</span>
           </span>
           <ArrowUpRight size={18} className="shrink-0 text-white/60" aria-hidden="true" />
         </a>

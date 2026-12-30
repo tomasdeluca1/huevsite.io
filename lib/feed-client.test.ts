@@ -12,7 +12,7 @@ import FeedPageClient from "@/app/feed/FeedPageClient";
 const { feed, discovery, nav, shared } = messages;
 
 /** Renderiza /feed con `respond` contestando GET /api/launches. */
-async function renderFeed(t: TestContext, search: string, respond: (params: URLSearchParams, attempt: number) => Response) {
+async function renderFeed(t: TestContext, search: string, respond: (params: URLSearchParams, attempt: number) => Response | Promise<Response>) {
   const { window } = new JSDOM("<main></main>", { url: `http://localhost/feed${search}` });
   const globals = {
     window,
@@ -200,4 +200,23 @@ test("old links keep working: ?week= opens that week, ?launch= the one it ran, a
       assert.match(text(), shown);
     });
   }
+});
+
+test("the Anti Web Slop block is gone, and its old shared anchor still opens the week's list", async (t) => {
+  freeze(t);
+  const { container, text } = await renderFeed(t, "#build-of-the-week", server);
+  assert.match(text(), /Build 2026-W53/);
+  assert.doesNotMatch(container.innerHTML, /anti ?-?web ?-?slop/i);
+  assert.equal(container.querySelector('a[rel~="sponsored"]'), null, "nothing paid shows without a booking");
+});
+
+test("a paid booking shows above the list as Featured, never as a sponsor", async (t) => {
+  freeze(t);
+  const { container, text } = await renderFeed(t, "", async (params) => Response.json({
+    ...await server(params).json(),
+    sponsor: { company_name: "Acme", website_url: "https://acme.example/", logo_url: "https://acme.example/logo.png", tagline: "Build something." },
+  }));
+  assert.match(container.querySelector('a[rel~="sponsored"]')!.textContent!, /^Featured this week\s*Acme/);
+  assert.equal(container.querySelector('a[href="/feed/sponsor"]')?.textContent, "Feature your company on Builders Hunt");
+  assert.doesNotMatch(text(), /sponsor/i);
 });

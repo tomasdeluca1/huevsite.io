@@ -13,8 +13,8 @@ import { safeHref } from "@/lib/safe-url";
 
 /**
  * El último Build of the Week, en la barra lateral. Es el premio que votó la
- * comunidad y lleva laurel. El sponsor (BuildOfTheWeek.tsx) va con borde
- * punteado y su etiqueta.
+ * comunidad y lleva laurel. El Destacado pago de la semana (FeedPageClient.tsx)
+ * va con borde punteado y su etiqueta.
  */
 export function BuildWinnerCard({ build }: { build: BuildWinnerItem }) {
   const t = useTranslations("feed");

@@ -16,7 +16,6 @@ import { currentLaunchWeek, hasLaunchWeekStarted, weekLabel } from "@/lib/launch
 import { ActivityCard, type Activity } from "@/components/discovery/ActivityCard";
 import { DiscoveryRail } from "@/components/discovery/DiscoveryRail";
 import { DiscoveryHeader } from "@/components/discovery/DiscoveryHeader";
-import { BuildOfTheWeek } from "@/components/discovery/BuildOfTheWeek";
 import { LaunchCard } from "@/components/discovery/LaunchCard";
 import { CARD, FOCUS_RING, PAGE_SHELL, PRIMARY_BUTTON, SCROLL_ROW, SECONDARY_BUTTON, STICKY_TOOLBAR } from "@/components/ui/classes";
 import { Segmented } from "@/components/ui/Segmented";
@@ -92,13 +91,11 @@ function ActivitySkeletons({ count }: { count: number }) {
 }
 
 interface FeedPageProps {
-  /** El espacio del sponsor, no el premio. */
-  showBuildOfTheWeek: boolean;
   /** El último Build of the Week. Sin ganador no se muestra nada. */
   buildWinner?: BuildWinnerItem | null;
 }
 
-function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
+function FeedContent({ buildWinner }: FeedPageProps) {
   const t = useTranslations("feed");
   const locale = useLocale();
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -433,8 +430,6 @@ function FeedContent({ showBuildOfTheWeek, buildWinner }: FeedPageProps) {
           <button type="button" onClick={() => chooseWeek(currentWeek)} className={TEXT_LINK}>{t("weekBack")}</button>
         </p>
       )}
-
-      <BuildOfTheWeek enabled={showBuildOfTheWeek} />
 
       {sponsor && sponsorUrl(sponsor.website_url) && (
         <a

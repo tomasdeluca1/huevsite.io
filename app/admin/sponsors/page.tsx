@@ -12,9 +12,9 @@ export default async function AdminSponsors({ searchParams }: { searchParams: { 
 
   return (
     <div className="space-y-5 text-white">
-      <h1 className="text-3xl font-bold">Sponsors de Builders Hunt</h1>
+      <h1 className="text-3xl font-bold">Destacados de Builders Hunt</h1>
       <p className="max-w-prose text-zinc-400">
-        Publicación manual: copiá el bloque del sponsor pago en la edición de Beehiiv de esa semana.
+        Publicación manual: copiá el bloque de la reserva paga de Destacados en la edición de Beehiiv de esa semana.
         Esto no programa ni envía ningún mail.
       </p>
       <form method="get" className="flex flex-wrap items-end gap-3">
@@ -27,7 +27,7 @@ export default async function AdminSponsors({ searchParams }: { searchParams: { 
       {!valid ? <p>Ingresá una semana ISO válida (por ejemplo, 2027-W01).</p> : (
         <section className="space-y-4">
           <h2 className="text-xl font-bold">{weekLabel(week)} · {week}</h2>
-          {!sponsor ? <p className="text-zinc-400">No hay un sponsor pago para esta semana.</p> : (
+          {!sponsor ? <p className="text-zinc-400">No hay una reserva paga de Destacados para esta semana.</p> : (
             <>
               <div className="max-w-xl" dangerouslySetInnerHTML={{ __html: sponsorEmailHtml(sponsor) }} />
               <label className="block text-sm">HTML

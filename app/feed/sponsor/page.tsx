@@ -66,14 +66,14 @@ export default async function SponsorPage({ searchParams }: { searchParams: { ch
       </Link>
       <div className="mt-10 grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
         <div>
-          <p className="font-mono text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent)]">Builders Hunt · Sponsors</p>
-          <h1 className="mt-4 text-5xl font-black leading-[0.98] tracking-tight sm:text-7xl">Sponsoreá una semana de Builders Hunt.</h1>
+          <p className="font-mono text-xs font-bold uppercase tracking-[0.22em] text-[var(--accent)]">Builders Hunt · Destacados</p>
+          <h1 className="mt-4 text-5xl font-black leading-[0.98] tracking-tight sm:text-7xl">Destacá tu empresa en Builders Hunt.</h1>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-zinc-400">
             Mostrá lo que hace tu empresa a la comunidad que construye, lanza y vota en huevsite.
           </p>
           <ul className="mt-8 space-y-4 text-sm text-zinc-300">
             {[
-              "Un solo sponsor por semana, de lunes a domingo (UTC).",
+              "Un solo lugar por semana, de lunes a domingo (UTC).",
               "Tu logo, mensaje y link en Builders Hunt.",
               "La misma mención en la newsletter de esa semana.",
             ].map((item) => (

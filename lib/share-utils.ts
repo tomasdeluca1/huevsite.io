@@ -34,12 +34,6 @@ export function launchShareUrl(launchId: string): string {
   return `${SITE_URL}/feed?launch=${encodeURIComponent(launchId)}`;
 }
 
-export const BUILD_OF_THE_WEEK_ANCHOR = "build-of-the-week";
-
-export function buildOfTheWeekShareUrl(): string {
-  return `${SITE_URL}/feed#${BUILD_OF_THE_WEEK_ANCHOR}`;
-}
-
 export function xIntentUrl({ text, url }: Pick<SharePayload, "text" | "url">): string {
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
 }

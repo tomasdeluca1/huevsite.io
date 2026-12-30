@@ -60,11 +60,6 @@ export function withOutboundUtm(value: unknown, utm: OutboundUtm, { fallback = "
   return url.toString();
 }
 
-/** El producto destacado arriba de Builders Hunt. */
-export function buildOfTheWeekHref(url: unknown): string {
-  return withOutboundUtm(url, { medium: "referral", campaign: "build_of_the_week", content: "feed_featured" });
-}
-
 /** El producto de un lanzamiento en Builders Hunt. */
 export function buildersHuntHref(url: unknown): string {
   return withOutboundUtm(url, { medium: "referral", campaign: "builders_hunt", content: "feed_launch_card" });

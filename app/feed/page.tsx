@@ -7,7 +7,6 @@ import { parseLaunchShareParams } from "@/lib/launch-share";
 import { getLocale } from "@/lib/locale";
 import { keywordsFor, pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
-import { isEnabled } from "@/lib/feature-flags";
 
 // El último Build of the Week se lee en cada visita.
 export const dynamic = "force-dynamic";
@@ -51,5 +50,5 @@ export async function generateMetadata({
 }
 
 export default async function FeedPage() {
-  return <FeedPageClient showBuildOfTheWeek={isEnabled("buildOfTheWeek")} buildWinner={await getLatestBuildWinner()} />;
+  return <FeedPageClient buildWinner={await getLatestBuildWinner()} />;
 }
